@@ -1,4 +1,4 @@
-// Os componentes do design (docs/design.md) que mais de uma tela usa: linha, botões, chip, campo, diálogo, barra do app, faixa de aviso e interruptor.
+// Os componentes do design (docs/design.md) que mais de uma tela usa: linha, botões, chip, diálogo, barra do app, faixa de aviso e interruptor.
 // Tudo em tokens de Tema.kt; a régua da semana e o pop-up do degrau são de uma tela só e ficam com ela.
 package com.implacavel.alarme
 
@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -28,8 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -137,46 +133,6 @@ fun Chip(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, liga
         }
         Text(texto, color = Cores.tinta)
     }
-}
-
-/**
- * O campo: contorno de 1 dp, raio 12, fundo surface. A altura vem de quem usa (a hora, 96; o número, 48); o [sufixo]
- * (a unidade) fica no fim e a [dica] aparece enquanto o campo está vazio.
- */
-@Composable
-fun Campo(
-    valor: String,
-    onMudar: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    estilo: TextStyle = MaterialTheme.typography.bodyLarge,
-    teclado: KeyboardOptions = KeyboardOptions.Default,
-    umaLinha: Boolean = true,
-    sufixo: String? = null,
-    dica: String? = null,
-    altura: Dp = 48.dp,
-) {
-    val forma = MaterialTheme.shapes.small
-    BasicTextField(
-        value = valor,
-        onValueChange = onMudar,
-        modifier = modifier,
-        textStyle = estilo.copy(color = Cores.tinta),
-        cursorBrush = SolidColor(Cores.tinta),
-        keyboardOptions = teclado,
-        singleLine = umaLinha,
-        decorationBox = { campo ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = altura).background(Cores.superficie, forma).border(1.dp, Cores.contorno, forma).padding(horizontal = Espaco.medio, vertical = if (umaLinha) Espaco.pequeno else Espaco.conteudo),
-                verticalAlignment = if (umaLinha) Alignment.CenterVertically else Alignment.Top, // o texto de várias linhas começa no topo, com o recuo do campo
-            ) {
-                Box(Modifier.weight(1f)) {
-                    if (valor.isEmpty() && dica != null) Text(dica, style = estilo, color = Cores.tinta3)
-                    campo()
-                }
-                if (sufixo != null) Text(sufixo, style = estilo, color = Cores.tinta2)
-            }
-        },
-    )
 }
 
 /** Abaixo disso (celular deitado) o [topo] do diálogo comeria o espaço dos botões: centra. */

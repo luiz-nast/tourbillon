@@ -3,14 +3,19 @@
 // só enquanto valem: [memoriaVale]), o que faz a conversa continuar de onde parou, em vez de recomeçar do zero, sem virar uma pilha de dias.
 package com.implacavel.alarme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,11 +69,25 @@ fun TelaDaIa(onVoltar: () -> Unit) {
     }
 }
 
-/** Um dos três campos da tela: o [rotulo] 12 dp acima do campo de várias linhas, de [altura] mínima. */
+/** Um dos três campos da tela: o [rotulo] 12 dp acima do campo de várias linhas (contorno de 1 dp, raio 12), de [altura] mínima; a [dica] aparece com ele vazio. */
 @Composable
 private fun CampoDaIa(rotulo: String, valor: String, onMudar: (String) -> Unit, altura: Dp, dica: String) {
+    val forma = MaterialTheme.shapes.small
+    val estilo = MaterialTheme.typography.bodyLarge
     Column(verticalArrangement = Arrangement.spacedBy(Espaco.conteudo)) {
-        Text(rotulo, style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
-        Campo(valor, onMudar, Modifier.fillMaxWidth(), umaLinha = false, dica = dica, altura = altura)
+        Text(rotulo, style = estilo, color = Cores.tinta2)
+        BasicTextField(
+            value = valor,
+            onValueChange = onMudar,
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = estilo.copy(color = Cores.tinta),
+            cursorBrush = SolidColor(Cores.tinta),
+            decorationBox = { campo ->
+                Box(Modifier.fillMaxWidth().heightIn(min = altura).background(Cores.superficie, forma).border(1.dp, Cores.contorno, forma).padding(horizontal = Espaco.medio, vertical = Espaco.conteudo)) {
+                    if (valor.isEmpty()) Text(dica, style = estilo, color = Cores.tinta3)
+                    campo()
+                }
+            },
+        )
     }
 }
