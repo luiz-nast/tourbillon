@@ -12,7 +12,6 @@ import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import androidx.core.content.ContextCompat
 import org.json.JSONException
 import org.json.JSONObject
 import java.util.Locale

@@ -17,8 +17,7 @@ import java.time.LocalTime
 internal data class LembreteDoChiron(val id: String, val dia: LocalDate, val hora: String, val titulo: String, val feito: Boolean)
 
 object LembretesDoChiron {
-    const val PACOTE = "io.github.luiz_nast.chiron.routine"
-    private val URI: Uri by lazy { Uri.parse("content://$PACOTE.agenda/semana") } // lazy: o teste JVM não tem Uri
+    private val URI: Uri by lazy { Uri.parse("content://${AvisoAoChiron.PACOTE}.agenda/semana") } // lazy: o teste JVM não tem Uri
 
     /** Lê `/semana`. Sem o Chiron, ou sem a permissão: vazio. */
     internal fun ler(ctx: Context): List<LembreteDoChiron> =
@@ -32,7 +31,7 @@ object LembretesDoChiron {
     }.getOrNull().orEmpty().distinctBy { it.id to it.dia }
 
     internal fun abrir(ctx: Context) {
-        ctx.packageManager.getLaunchIntentForPackage(PACOTE)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        ctx.packageManager.getLaunchIntentForPackage(AvisoAoChiron.PACOTE)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
     /** Observa `/semana` até o observador sair; sem o Chiron o Android lança SecurityException, e aí nada é observado. */
