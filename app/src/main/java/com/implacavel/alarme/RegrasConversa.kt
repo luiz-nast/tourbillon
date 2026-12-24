@@ -569,9 +569,8 @@ fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime,
     appendLine("He: \"Hmm, I don't know, whatever.\" You: \"[VAGUE] Lazy answer, sir, wake that brain up. What is the one thing you must finish today?\"")
     appendLine("He: \"The banana drives the car to the moon.\" You: \"[BAD] That was garbage, you dumbass. Straight answer now: what time do you leave home today?\"")
     appendLine()
-    val suas = palavras.take(PALAVRAS_MAX)
-    if (suas.isNotEmpty()) {
-        appendLine("Words he often says, which the speech recognizer may mishear: ${suas.joinToString(", ")}.")
+    if (palavras.isNotEmpty()) {
+        appendLine("Words he often says, which the speech recognizer may mishear: ${palavras.joinToString(", ")}.")
         appendLine()
     }
     val sobre = sobreEle.trim().take(SOBRE_MIM_MAX_LETRAS)
