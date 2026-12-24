@@ -360,7 +360,7 @@ private val FALA_PROIBIDA = Regex(
         "\\b(sleep|rest)( for| just| another| an?| some| few| \\d+| five| ten| fifteen| twenty| thirty)* (more|longer|little|bit|while|minutes?)\\b|" +
         "\\byou (should|can|could|may|need to|deserve to) (rest|sleep)\\b|\\blie (back )?down\\b|\\bclose your eyes\\b|snooz|" +
         "\\b\\w+ more minutes\\b|\\bstay in bed\\b|\\bnap(s|ping)?\\b|" +
-        "\\bsleep in\\b(?! a (?!bit|little|while|few))|" + // "in a cold room" é só conversa
+        "\\bsleep in\\b(?! a (?!bit|little|while|few|(\\w+ )?bed\\b))|" + // "in a cold room" é só conversa
         "\\byou (can|may) (stop\\b(?! (by|at) (a|an|the|your)\\b)|go\\b(?=\\s*([,.!?]|$|now|here|today)))|\\bturn (it|the alarm) off\\b|" +
         "\\b(alarm|activity|conversation) (is|has) (now |already )?(off|done|over|finished|ended|paused|stopped)\\b|" +
         "\\b(we|you)( a|')re (all )?done (for (today|now)|here|now|talking)\\b|^(we|you)( a|')re (all )?done\\b"

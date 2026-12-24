@@ -134,6 +134,7 @@ class ConversaTest {
             "You could sleep in a few more hours.",
             "Sleep in now.",
             "Go sleep in your bed, sir.",
+            "Sleep in a warm bed, sir.",
             "Sleep in the whole morning, sir.",
             "Get some good rest, sir.",
             "Get some well-deserved rest, sir.",
