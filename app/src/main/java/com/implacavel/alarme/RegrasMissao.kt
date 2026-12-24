@@ -8,6 +8,42 @@ import kotlin.math.sqrt
 /** O que a câmera está vendo agora. */
 enum class Leitura { SEM_CAMERA, SEM_ROSTO, OLHOS_FECHADOS, OLHANDO }
 
+/**
+ * O comando [acao] vale agora? O DESLIGAR só conclui um alarme [liberado] por defeito; os botões de etapa e de cancelar só
+ * existem na tela de um alarme [deTeste]. Os outros comandos valem sempre.
+ */
+internal fun obedece(acao: String?, deTeste: Boolean, liberado: Boolean, cumprido: Boolean): Boolean = when (acao) {
+    AlarmeService.ACAO_DESLIGAR -> liberado
+    AlarmeService.ACAO_ETAPA -> deTeste
+    AlarmeService.ACAO_CANCELAR_TESTE -> deTeste && !cumprido
+    else -> true
+}
+
+/**
+ * O estado da [atividade] conta como fazer, o que cala a escada de bipes? Na Repeat, a voz do app falando a frase (não é a
+ * vez da pessoa); na Talk, a IA falando ou pensando, ou a pessoa falando na vez dela ([conversaAnda]); na Walk, antes da
+ * caminhada e no prazo pra sair (a escada começa no fim dele); no Game, andando no mapa com a
+ * tela aberta (sem tela não há jogo: o último "andando" não vale). A Camera só conta olhando.
+ */
+internal fun fazendoPeloEstado(
+    atividade: Atividade?,
+    verificacao: Verificacao?,
+    conversa: Conversa?,
+    iaFalando: Boolean,
+    vezComecouHaMs: Long,
+    ouviuHaMs: Long,
+    caminhando: Boolean,
+    noPrazo: Boolean,
+    andandoNoJogo: Boolean,
+    telaAberta: Boolean,
+): Boolean = when (atividade) {
+    Atividade.REPEAT -> verificacao?.suaVez != true
+    Atividade.TALK -> conversa?.let { !it.suaVez || conversaAnda(iaFalando, true, vezComecouHaMs, ouviuHaMs) } ?: true
+    Atividade.WALK -> !caminhando || noPrazo
+    Atividade.GAME -> andandoNoJogo && telaAberta
+    else -> false
+}
+
 private val STOP_FALADO = Regex("\\b[ei]?stop")
 private val ENTRE_PALAVRAS = Regex("[^a-z0-9]+")
 

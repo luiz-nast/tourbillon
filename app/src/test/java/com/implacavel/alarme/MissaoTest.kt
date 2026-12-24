@@ -159,6 +159,24 @@ class MissaoTest {
         assertEquals(0L, modoValeAte("nenhuma", agora))
     }
 
+    @Test
+    fun desligarNaoEncerraAMissao() {
+        for (deTeste in listOf(false, true)) {
+            assertFalse(obedece(AlarmeService.ACAO_DESLIGAR, deTeste, liberado = false, cumprido = false))
+            assertTrue("liberado por defeito", obedece(AlarmeService.ACAO_DESLIGAR, deTeste, liberado = true, cumprido = false))
+        }
+    }
+
+    @Test
+    fun soATelaDeTesteTrocaDeEtapaOuCancela() {
+        for (acao in listOf(AlarmeService.ACAO_ETAPA, AlarmeService.ACAO_CANCELAR_TESTE)) {
+            assertTrue(acao, obedece(acao, deTeste = true, liberado = false, cumprido = false))
+            // Num alarme de verdade, nem liberado
+            assertFalse(acao, obedece(acao, deTeste = false, liberado = true, cumprido = false))
+        }
+        assertFalse("já cumprido", obedece(AlarmeService.ACAO_CANCELAR_TESTE, deTeste = true, liberado = false, cumprido = true))
+    }
+
     /** O passo que sobra da sacudida (o detector ainda dá passo por 2 s, o GPS vale por 4 s) não zera a escada da Walk. */
     @Test
     fun passoLogoDepoisDeSacudirNaoVale() {

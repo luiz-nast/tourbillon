@@ -1,7 +1,9 @@
 package com.implacavel.alarme
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A escada de bipes única (Escada.kt). */
@@ -142,9 +144,11 @@ class EscadaTest {
             assertEquals("degrau em $marca", r, x)
         }
         assertEquals(ref.first.degrau, irr.first.degrau)
-        // os bipes do irregular caem no primeiro tique depois do instante certo, e nunca antes
-        val certos = ref.second.map { it.first }
-        irr.second.forEach { (instante, _) -> assert(certos.any { it <= instante }) }
+        // cada tique irregular toca só o último dos bipes certos vencidos desde o tique anterior: nunca antes, e nenhum se perde
+        val esperado = (listOf(0L) + irregulares).zipWithNext { antes, agora ->
+            ref.second.lastOrNull { it.first > antes && it.first <= agora }?.let { agora to it.second }
+        }
+        assertEquals(esperado.filterNotNull(), irr.second)
     }
 
     @Test
@@ -153,6 +157,35 @@ class EscadaTest {
         assertEquals(4, p.bipe)
         assertEquals(4, p.escada.degrau)
         assertEquals(29_000L, p.escada.marco)
+    }
+
+    @Test
+    fun oQueContaComoFazerEmCadaAtividade() {
+        fun faz(
+            atividade: Atividade?, verificacao: Verificacao? = null, conversa: Conversa? = null, iaFalando: Boolean = false,
+            ouviuHaMs: Long = 60_000, caminhando: Boolean = true, noPrazo: Boolean = false, andandoNoJogo: Boolean = false, telaAberta: Boolean = true,
+        ) = fazendoPeloEstado(atividade, verificacao, conversa, iaFalando, vezComecouHaMs = 60_000, ouviuHaMs, caminhando, noPrazo, andandoNoJogo, telaAberta)
+
+        val frase = Verificacao("I rise early", 1, 5, suaVez = false)
+        assertTrue("a voz do app fala a frase", faz(Atividade.REPEAT, verificacao = frase))
+        assertFalse("calado na vez dele", faz(Atividade.REPEAT, verificacao = frase.copy(suaVez = true)))
+
+        val conversa = Conversa("Good morning", suaVez = false, pensando = true, conversadoMs = 0, metaMs = 60_000)
+        assertTrue("a conversa ainda não abriu", faz(Atividade.TALK))
+        assertTrue("a IA pensa", faz(Atividade.TALK, conversa = conversa))
+        assertFalse("calado na vez dele", faz(Atividade.TALK, conversa = conversa.copy(suaVez = true)))
+        assertTrue("fala na vez dele", faz(Atividade.TALK, conversa = conversa.copy(suaVez = true), ouviuHaMs = 0))
+        assertTrue("a voz da IA toca", faz(Atividade.TALK, conversa = conversa.copy(suaVez = true), iaFalando = true))
+
+        assertTrue("no prazo pra sair", faz(Atividade.WALK, noPrazo = true))
+        assertTrue("a caminhada ainda não começou", faz(Atividade.WALK, caminhando = false))
+        assertFalse("o prazo acabou", faz(Atividade.WALK))
+        assertTrue("anda no mapa", faz(Atividade.GAME, andandoNoJogo = true))
+        assertFalse("a tela fechou no meio do andar", faz(Atividade.GAME, andandoNoJogo = true, telaAberta = false))
+        assertFalse("parado no mapa", faz(Atividade.GAME))
+        // A Camera só conta olhando (o sinal do tique), e o estado de outra atividade não a segura
+        assertFalse(faz(Atividade.CAMERA, frase, conversa, iaFalando = true, ouviuHaMs = 0, noPrazo = true, andandoNoJogo = true))
+        assertFalse(faz(null))
     }
 
     @Test
