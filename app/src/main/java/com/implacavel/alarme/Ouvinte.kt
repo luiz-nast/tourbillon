@@ -83,9 +83,9 @@ class Ouvinte(
         aguardarResposta()
     }
 
-    /** Qualquer sinal do reconhecedor mostra que ele está vivo: o prazo de [travou] recomeça. */
+    /** Qualquer sinal do reconhecedor mostra que ele está vivo: o prazo de [travou] recomeça. Um sinal atrasado, depois de [parar], não vale. */
     private fun aguardarResposta() {
-        handler.reagendar(travou, ESPERA_RESPOSTA_MS)
+        if (reconhecedor != null) handler.reagendar(travou, ESPERA_RESPOSTA_MS)
     }
 
     private fun escutarDeNovo(esperaMs: Long) {
@@ -93,6 +93,7 @@ class Ouvinte(
     }
 
     private fun conferir(resultado: Bundle?) {
+        if (reconhecedor == null) return
         aguardarResposta()
         // Resultado sem nenhuma palavra (o reconhecedor manda "" com barulho) não é fala de ninguém
         val frases = resultado?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.any(Char::isLetterOrDigit) }
