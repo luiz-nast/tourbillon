@@ -299,7 +299,7 @@ Each provider only reads: writing does nothing, and each app calls `notifyChange
 
 ## Known limitations
 
-- "Force stop" (also `am force-stop`) clears the app's AlarmManager alarms: nothing rings until the app is opened again. Then the alarm in progress comes back (the snapshot is still saved) and `MainActivity` reschedules the others. Clearing the data or uninstalling the app are exits that Android does not let an app block either.
+- "Force stop" (also `am force-stop`) clears the app's AlarmManager alarms: nothing rings until the app's process starts again (the app is opened, or another app reads one of its providers). Then the alarm in progress comes back (the snapshot is still saved) and `App` reschedules the others. Clearing the data or uninstalling the app are exits that Android does not let an app block either.
 - No automatic pause: if no one completes the mission (e.g. no one is home), the alarm rings until the battery runs out.
 - The camera accepts any face with open eyes, including a photo. To close this gap, the next step would be to require blinks (a photo does not blink).
 - System tools that mute everything override the app: Do Not Disturb set to block alarms, and the accessibility option "Mute all sounds".

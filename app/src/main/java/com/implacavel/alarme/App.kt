@@ -31,7 +31,8 @@ fun Handler.reagendar(r: Runnable, ms: Long) {
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
-        Ajustes.carregar(this) // antes dos alarmes: os tempos antigos migram os alarmes antigos
+        // Antes dos alarmes: os tempos antigos migram os alarmes antigos. Um ajuste ilegível não pode calar os alarmes
+        runCatching { Ajustes.carregar(this) }.onFailure { Log.e(TAG, "Ajustes: leitura falhou, o que faltou fica no de começo", it) }
         Alarmes.carregar(this)
         Sons.carregar(this)
         Notificacoes.criarCanal(this)
@@ -59,5 +60,7 @@ class App : Application() {
             runCatching { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, it, 0) }
             Ajustes.volumeParaDevolver = null
         }
+        // O "Forçar parada" apaga os disparos. Partida pelo próprio DISPARAR: o rearmado aqui o [AlarmeReceiver] troca pela próxima vez, ou ignora (de uma vez só)
+        runCatching { Agendador.reagendarTodos(this) }.onFailure { Log.e(TAG, "Partida: não deu pra rearmar os despertadores", it) }
     }
 }

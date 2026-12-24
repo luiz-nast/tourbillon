@@ -2,6 +2,7 @@ package com.implacavel.alarme
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.core.content.edit
 import com.implacavel.alarme.jogo.Mapa
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +32,8 @@ object Ajustes {
      * Gravação ilegível conta como nenhum, pra não derrubar o app.
      */
     var emAndamento: EmAndamento?
-        get() = runCatching { prefs.getString("alarmeEmAndamento", null)?.let { EmAndamento.deJson(JSONObject(it)) } }.getOrNull()
+        get() = runCatching { prefs.getString("alarmeEmAndamento", null)?.let { EmAndamento.deJson(JSONObject(it)) } }
+            .onFailure { Log.e(TAG, "Ajustes: alarme em andamento ilegível", it) }.getOrNull()
         set(valor) = prefs.edit(commit = true) {
             if (valor == null) remove("alarmeEmAndamento") else putString("alarmeEmAndamento", valor.paraJson().toString())
         }
@@ -42,7 +44,8 @@ object Ajustes {
      * devolve o volume ao voltar, e um alarme que dispare nesse meio guarda este como o "de antes".
      */
     var volumeParaDevolver: Int?
-        get() = prefs.getInt("volumeParaDevolver", -1).takeIf { it >= 0 }
+        get() = runCatching { prefs.getInt("volumeParaDevolver", -1).takeIf { it >= 0 } }
+            .onFailure { Log.e(TAG, "Ajustes: volume pra devolver ilegível", it) }.getOrNull()
         set(valor) = prefs.edit(commit = true) { if (valor == null) remove("volumeParaDevolver") else putInt("volumeParaDevolver", valor) }
 
     /**
@@ -59,7 +62,8 @@ object Ajustes {
      * pro alarme do mesmo [Progresso.desde]; gravação ilegível conta como nenhuma.
      */
     var progresso: Progresso?
-        get() = runCatching { prefs.getString("progresso", null)?.let { Progresso.deJson(JSONObject(it)) } }.getOrNull()
+        get() = runCatching { prefs.getString("progresso", null)?.let { Progresso.deJson(JSONObject(it)) } }
+            .onFailure { Log.e(TAG, "Ajustes: progresso ilegível", it) }.getOrNull()
         set(valor) = prefs.edit(commit = true) { if (valor == null) remove("progresso") else putString("progresso", valor.paraJson().toString()) }
 
     private val _volumeDaVoz = MutableStateFlow(VOLUME_DA_VOZ)
@@ -202,7 +206,8 @@ object Ajustes {
         _volumeDaVoz.value = prefs.getFloat("volumeDaVoz", VOLUME_DA_VOZ).coerceIn(VOLUME_DA_VOZ_MIN, 1f)
         _tempos.value = Tempos.deJson(JSONObject(prefs.all)) // as chaves das prefs são as do JSON dos Tempos
         _tocarAntes.value = prefs.getBoolean("tocarAntes", false)
-        _mapaDoTeste.value = prefs.getString("mapaDoTeste", null)?.takeIf { it in Mapa.ids }
+        runCatching { prefs.getString("mapaDoTeste", null)?.takeIf { it in Mapa.ids } }
+            .onSuccess { _mapaDoTeste.value = it }.onFailure { Log.e(TAG, "Ajustes: mapa do teste ilegível", it) }
         prefs.getString("correnteDoTeste", null)?.let { json -> runCatching { correnteDeJson(JSONArray(json)) }.onSuccess { _correnteDoTeste.value = it } }
         prefs.getString("avisosDeRemedio", null)?.let { json ->
             runCatching { JSONArray(json).let { a -> (0 until a.length()).map { AvisoDeRemedio.deJson(a.getJSONObject(it)) } } }.onSuccess { _avisosDeRemedio.value = it }

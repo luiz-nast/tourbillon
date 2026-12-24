@@ -61,7 +61,7 @@ object Alarmes {
     /** Troca a [lista] e avisa quem observa o provider dos alarmes ([FonteDosAlarmes]). */
     private fun publicar(lista: List<Alarme>) {
         _lista.value = lista
-        resolver.notifyChange(URI_ALARMES, null)
+        runCatching { resolver.notifyChange(URI_ALARMES, null) }.onFailure { Log.w(TAG, "Alarmes: o aviso da lista nova falhou", it) }
     }
 }
 
