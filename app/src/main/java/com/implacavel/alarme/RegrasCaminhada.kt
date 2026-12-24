@@ -356,8 +356,8 @@ class Trilho {
 data class Deslocamento(val pelaPosicao: Double, val pelaVelocidade: Double, val confirma: Boolean)
 
 /**
- * O que um fixo diz da caminhada: o [movimento] e por quê ([motivo], curto, pro log e pra tela: "parado", "no
- * lugar"…); quanto ele [soma] no tempo andado (ms: o tempo desde o fixo anterior, mais os segundos que estavam
+ * O que um fixo diz da caminhada: o [movimento] e por quê ([motivo]); quanto ele [soma] no tempo
+ * andado (ms: o tempo desde o fixo anterior, mais os segundos que estavam
  * conferindo, de uma vez); quanto está [conferindo] (ms, ainda sem somar); se [valeProBipe] (sinal de vida: passo no
  * ritmo, ou o GPS vendo velocidade de andar; os bipes de parado calam, somando ou não); quanto há de [confianca] (ms,
  * veja [CONFIANCA_MAX_MS]); e, pro log e pra tela, a [velocidade] do GPS (a mediana, m/s), a [cadencia] (passos por

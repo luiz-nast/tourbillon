@@ -66,7 +66,7 @@ private const val CONFERIR_MS = 250L
 /** De quanto em quanto tempo, andando, o [ContadorDaCaminhada] dá o sinal de vida (aoViver). */
 private const val AVISO_ANDANDO_MS = 1_000L
 
-/** Sem fixo novo por esse tempo (o GPS manda um por segundo), o último deixa de valer: "sem sinal", e parado. */
+/** Sem fixo novo por esse tempo (o GPS manda um por segundo), o último deixa de valer e a tela diz que não há sinal. */
 private const val LEITURA_VELHA_MS = 4_000L
 
 /** Quantos pontos da rota a tela guarda (um por segundo: uma hora de caminhada). */
