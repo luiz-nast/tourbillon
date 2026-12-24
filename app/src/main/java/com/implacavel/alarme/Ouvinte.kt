@@ -35,6 +35,7 @@ class Ouvinte(
     private var reconhecedor: SpeechRecognizer? = null
     private var falhasSeguidas = 0
     private var jaOuvido = "" // com [juntar]: as falas que já terminaram
+    private var ouvido = "" // tudo que já foi ouvido, com o parcial de agora
 
     /** O reconhecedor parou de responder: vale como indisponível, pra aparecer o botão no lugar. */
     private val travou = Runnable {
@@ -63,6 +64,7 @@ class Ouvinte(
     }
 
     private fun escutar() {
+        if (juntar) jaOuvido = ouvido // a sessão pode ter acabado sem resultado final: valem as palavras do último parcial
         val pedido = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
@@ -82,32 +84,27 @@ class Ouvinte(
         handler.postDelayed({ escutar() }, esperaMs)
     }
 
-    /** [terminou]: o resultado final da fala (os outros são parciais, enquanto a pessoa ainda fala). */
-    private fun conferir(resultado: Bundle?, terminou: Boolean) {
+    private fun conferir(resultado: Bundle?) {
         aguardarResposta()
         // Resultado sem nenhuma palavra (o reconhecedor manda "" com barulho) não é fala de ninguém
         val frases = resultado?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().filter { it.any(Char::isLetterOrDigit) }
         if (frases.isEmpty()) return
         Log.i(TAG, "Voz ouviu: $frases")
-        val ouvidas = if (juntar) frases.map { juntarAoOuvido(it) } else frases
-        onOuviu(ouvidas.first())
+        val ouvidas = if (juntar) frases.map { juntarFala(jaOuvido, it) } else frases
+        ouvido = ouvidas.first()
+        onOuviu(ouvido)
         if (ouvidas.any(aceita)) {
             Log.i(TAG, "Voz: $nome reconhecido")
             parar()
             onAceito()
-        } else if (terminou && juntar) {
-            jaOuvido = ouvidas.first()
         }
     }
 
-    private fun juntarAoOuvido(frase: String) =
-        "$jaOuvido $frase".split(" ").filter(String::isNotBlank).takeLast(PALAVRAS_JUNTAS).joinToString(" ")
-
-    override fun onPartialResults(partialResults: Bundle?) = conferir(partialResults, terminou = false)
+    override fun onPartialResults(partialResults: Bundle?) = conferir(partialResults)
 
     override fun onResults(results: Bundle?) {
         falhasSeguidas = 0
-        conferir(results, terminou = true)
+        conferir(results)
         if (reconhecedor != null) escutarDeNovo(100)
     }
 
@@ -140,9 +137,6 @@ class Ouvinte(
 
     private companion object {
         const val LIMITE_FALHAS = 5
-
-        /** Com [juntar], só as últimas palavras ouvidas: uma TV ligada não junta palavras até formar a frase. */
-        const val PALAVRAS_JUNTAS = 20
         const val ESPERA_RESPOSTA_MS = 8_000L
 
         // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED e ERROR_LANGUAGE_UNAVAILABLE (Android 12+)
@@ -150,3 +144,10 @@ class Ouvinte(
         const val ERRO_IDIOMA_INDISPONIVEL = 13
     }
 }
+
+/** Com [Ouvinte.juntar], só as últimas palavras ouvidas: uma TV ligada não junta palavras até formar a frase. */
+private const val PALAVRAS_JUNTAS = 20
+
+/** O [pedaco] de agora depois do que já foi ouvido [antes], até [PALAVRAS_JUNTAS]. */
+internal fun juntarFala(antes: String, pedaco: String) =
+    "$antes $pedaco".split(" ").filter(String::isNotBlank).takeLast(PALAVRAS_JUNTAS).joinToString(" ")
