@@ -10,7 +10,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -61,7 +60,6 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -87,15 +85,13 @@ private const val PONTOS_DA_ROTA = 3_600
 data class LeituraGps(val avaliacao: Avaliacao, val precisao: Float?, val quando: Long)
 
 /**
- * O GPS (um fixo por segundo), o acelerômetro e os satélites da caminhada, com o [detector] que lê os três. Ligados
+ * O GPS (um fixo por segundo) e o acelerômetro da caminhada, com o [detector] que lê os dois. Ligados
  * pelo serviço desde o STOP de uma manhã com caminhada (AlarmeService.ligarSentidos; no TesteDoGps, pela tela, com
  * [rememberSentidosDaCaminhada]): o GPS acerta a mira durante a conversa e, na hora de sair, já está pronto (a ideia
  * do dono; ligado só na caminhada, o 1º minuto dela era o GPS escorregando e saltando). Vivem no serviço, não na tela
  * (serviço com o tipo "location", ganho no STOP com a tela na frente), pra caminhada seguir com a tela fechada ou no
  * bolso, e passam da conversa pra caminhada sem desligar. Só o relógio da caminhada ([ContadorDaCaminhada], via
- * [aoAvaliar]) soma tempo, passos e metros; antes, o caminho anda (pra saber de onde a pessoa saiu) sem contar. Cada fixo vai pro log ([detalheDoFixo],
- * sem coordenadas): numa caminhada à noite só havia o resumo de 30 s, e não deu pra saber por que os passos
- * sumiram.
+ * [aoAvaliar]) soma tempo, passos e metros; antes, o caminho anda (pra saber de onde a pessoa saiu) sem contar. Cada fixo vai pro log ([detalheDoFixo], sem coordenadas).
  */
 class SentidosDaCaminhada {
     val detector = DetectorDeCaminhada()
@@ -147,17 +143,11 @@ class SentidosDaCaminhada {
     /** Posto pelo [ContadorDaCaminhada]: recebe cada avaliação e soma. Null antes dele (o GPS esquentando). */
     internal var aoAvaliar: ((Avaliacao) -> Unit)? = null
 
-    /** O sinal médio dos 4 satélites mais fortes da banda L1 (dB-Hz), pro log; null sem satélite. */
-    internal var ceu: Float? = null
-
-    private val resumo = ResumoDoGps()
-
     internal fun fixo(local: Location) {
         val atual = fixoDe(local)
         val chegou = SystemClock.elapsedRealtime()
         val contando = aoAvaliar != null
         val avaliacao = detector.fixo(atual, chegou, contando)
-        resumo.somar(atual, avaliacao, chegou, ceu)
         leitura = LeituraGps(avaliacao, atual.precisaoM, chegou)
         Log.i(TAG, detalheDoFixo(detector.trilho.origem ?: atual, atual, local, chegou, avaliacao))
         if (!contando) return
@@ -174,13 +164,7 @@ class SentidosDaCaminhada {
 
     private var gps: LocationManager? = null
     private var sensores: SensorManager? = null
-    private val principal = Handler(Looper.getMainLooper())
     private val ouvinte = LocationListenerCompat { fixo(it) } // o Compat: antes do Android 11 o LocationListener puro cai quando a localização liga ou desliga
-    private val satelites = object : GnssStatus.Callback() {
-        override fun onSatelliteStatusChanged(status: GnssStatus) {
-            ceu = sinalDaL1(status)
-        }
-    }
     private val acelerometro = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
             val (x, y, z) = e.values
@@ -193,11 +177,11 @@ class SentidosDaCaminhada {
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
     }
 
-    /** O GPS, os satélites e o acelerômetro estão ligados. */
+    /** O GPS e o acelerômetro estão ligados. */
     private var ligados = false
 
     /**
-     * Liga o GPS (um fixo por segundo), os satélites e o acelerômetro, se a localização está permitida ([permitida],
+     * Liga o GPS (um fixo por segundo) e o acelerômetro, se a localização está permitida ([permitida],
      * relida aqui). Já ligados, não faz nada. Sem permissão, [permitida] fica false e nada liga; sem GPS no celular,
      * [semGps]. Chamado no serviço (a caminhada segue com a tela fechada) e no TesteDoGps.
      */
@@ -209,7 +193,7 @@ class SentidosDaCaminhada {
         val gps = ctx.getSystemService(LocationManager::class.java)
         val sensores = ctx.getSystemService(SensorManager::class.java)
         try {
-            ouvirGps(gps, ouvinte, satelites, principal)
+            ouvirGps(gps, ouvinte)
             sensores.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensores.registerListener(acelerometro, it, SensorManager.SENSOR_DELAY_GAME) }
                 ?: Log.w(TAG, "Caminhada: o celular não tem acelerômetro")
             this.gps = gps
@@ -230,7 +214,6 @@ class SentidosDaCaminhada {
     fun desligar() {
         if (!ligados) return
         gps?.removeUpdates(ouvinte)
-        gps?.unregisterGnssStatusCallback(satelites)
         sensores?.unregisterListener(acelerometro)
         ligados = false
         Log.i(TAG, "Caminhada: GPS e acelerômetro desligados")
@@ -518,60 +501,6 @@ private fun fixoDe(local: Location) = Fixo(
 )
 
 /**
- * O sinal médio (dB-Hz) dos 4 satélites mais fortes usados no fixo, só da banda L1 (o S24 FE ouve também a L5, que
- * mistura a conta); null sem nenhum. Na rua, andando, deu 41 a 46; dentro de casa, parado, 36 a 37: ainda
- * só pro log, pra calibrar um dia um "céu aberto".
- */
-fun sinalDaL1(status: GnssStatus): Float? {
-    val l1 = (0 until status.satelliteCount).filter {
-        status.usedInFix(it) && status.hasCarrierFrequencyHz(it) && status.getCarrierFrequencyHz(it) in 1_559e6f..1_610e6f
-    }
-    return l1.map(status::getCn0DbHz).sortedDescending().take(4).takeIf { it.isNotEmpty() }?.average()?.toFloat()
-}
-
-/**
- * O resumo da caminhada no log a cada 30 s, pra ajustar as regras com o GPS de verdade: quantos fixos, a precisão do
- * meio, a velocidade do GPS e os passos por minuto do meio, o sinal do céu, quanto somou, e o que a regra disse de
- * cada um ([Avaliacao.motivo]). Sem as coordenadas (privacidade): só números.
- */
-private class ResumoDoGps {
-    private var desde = 0L
-    private val precisoes = mutableListOf<Float>()
-    private val velocidades = mutableListOf<Float>()
-    private val cadencias = mutableListOf<Float>()
-    private val ceus = mutableListOf<Float>()
-    private var somado = 0L
-    private val motivos = mutableMapOf<Motivo, Int>()
-
-    fun somar(fixo: Fixo, avaliacao: Avaliacao, agora: Long, ceu: Float?) {
-        if (desde == 0L) desde = agora
-        fixo.precisaoM?.let { precisoes += it }
-        avaliacao.velocidade?.let { velocidades += it }
-        avaliacao.cadencia?.let { cadencias += it }
-        ceu?.let { ceus += it }
-        somado += avaliacao.soma
-        motivos[avaliacao.motivo] = (motivos[avaliacao.motivo] ?: 0) + 1
-        if (agora - desde < 30_000) return
-        fun meio(lista: List<Float>) = lista.sorted().getOrNull(lista.size / 2)
-        Log.i(
-            TAG,
-            String.format(
-                Locale.ROOT, "Caminhada (30 s): %d fixos, precisão ±%s m, GPS %s m/s, %s passos/min, céu %s dB-Hz, somou %d s, conferindo %d s; %s",
-                motivos.values.sum(), meio(precisoes)?.roundToInt(), meio(velocidades)?.let { "%.1f".format(Locale.ROOT, it) },
-                meio(cadencias)?.roundToInt(), meio(ceus)?.roundToInt(), somado / 1000, avaliacao.conferindo / 1000, motivos,
-            ),
-        )
-        desde = agora
-        precisoes.clear()
-        velocidades.clear()
-        cadencias.clear()
-        ceus.clear()
-        somado = 0
-        motivos.clear()
-    }
-}
-
-/**
  * Uma linha do log por fixo: onde o [atual] cru está, em metros a leste e ao norte da [origem] do caminho (sem as
  * coordenadas: privacidade), a precisão, a velocidade e o rumo medidos (com as incertezas), o atraso do fixo; e o que
  * a regra disse: o movimento e o porquê, o ponto do caminho, a velocidade do meio, os passos por minuto, a passada,
@@ -592,13 +521,12 @@ private fun detalheDoFixo(origem: Fixo, atual: Fixo, local: Location, chegou: Lo
 }
 
 /**
- * Pede ao GPS um fixo por segundo, mesmo parado (distância mínima 0), e os satélites, entregues no fio principal.
+ * Pede ao GPS um fixo por segundo, mesmo parado (distância mínima 0), entregue no fio principal.
  * Sem a permissão, lança SecurityException; celular sem GPS, IllegalArgumentException.
  */
 @SuppressLint("MissingPermission") // quem chama trata a falta da permissão
-private fun ouvirGps(gps: LocationManager, ouvinte: LocationListener, satelites: GnssStatus.Callback, principal: Handler) {
+private fun ouvirGps(gps: LocationManager, ouvinte: LocationListener) {
     gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, INTERVALO_GPS_MS, 0f, ouvinte, Looper.getMainLooper())
-    gps.registerGnssStatusCallback(satelites, principal)
 }
 
 /** Abre a localização nas Configurações, numa tarefa separada (como [Poder.abrirConfiguracao]), com um tempo sem a tela do alarme voltar por cima. */
