@@ -139,7 +139,7 @@ class SentidosDaCaminhada {
         val contando = aoAvaliar != null
         val avaliacao = detector.fixo(atual, chegou, contando)
         leitura = LeituraGps(avaliacao, atual.precisaoM, chegou)
-        Log.i(TAG, detalheDoFixo(detector.trilho.origem ?: atual, atual, local, chegou, avaliacao))
+        Log.i(TAG, detalheDoFixo(detector.trilho.origem ?: atual, atual, chegou, avaliacao))
         if (!contando) return
         avaliacao.ponto?.let { ponto ->
             val antes = pontoAntes
@@ -466,13 +466,12 @@ private fun fixoDe(local: Location) = Fixo(
  * quanto andou na janela (pela posição / pela velocidade, ✓ confirmou), quanto somou, quanto está conferindo e a
  * confiança guardada.
  */
-private fun detalheDoFixo(origem: Fixo, atual: Fixo, local: Location, chegou: Long, a: Avaliacao): String {
+private fun detalheDoFixo(origem: Fixo, atual: Fixo, chegou: Long, a: Avaliacao): String {
     val (leste, norte) = emMetros(origem, atual)
     fun num(v: Number?, casas: Int = 1) = v?.let { String.format(Locale.ROOT, "%.${casas}f", it.toDouble()) } ?: "-"
-    val rumoIncerteza = if (local.hasBearingAccuracy()) local.bearingAccuracyDegrees else null
     return String.format(
         Locale.ROOT, "GPS %+7.1f L %+7.1f N ±%s v %s±%s r %s±%s atraso %d -> %s %s | caminho %s %s v %s passos %s passada %s andou %s/%s%s soma %d conf %d confiança %d",
-        leste, norte, num(atual.precisaoM), num(atual.velocidadeMs, 2), num(atual.precisaoVelocidade, 2), num(atual.rumo, 0), num(rumoIncerteza, 0),
+        leste, norte, num(atual.precisaoM), num(atual.velocidadeMs, 2), num(atual.precisaoVelocidade, 2), num(atual.rumo, 0), num(atual.precisaoRumo, 0),
         chegou - atual.tempoMs, a.movimento, a.motivo, num(a.ponto?.first), num(a.ponto?.second), num(a.velocidade, 2), num(a.cadencia, 0),
         num(a.passada, 2), num(a.deslocamento?.pelaPosicao), num(a.deslocamento?.pelaVelocidade),
         if (a.deslocamento?.confirma == true) " ✓" else "", a.soma / 1000, a.conferindo / 1000, a.confianca / 1000,
