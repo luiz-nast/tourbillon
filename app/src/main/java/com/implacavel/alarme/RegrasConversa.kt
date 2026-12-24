@@ -248,17 +248,18 @@ fun conversaAnda(iaFalando: Boolean, suaVez: Boolean, vezComecouHaMs: Long, ouvi
 fun avancarConversa(conversadoMs: Long, anda: Boolean, passoMs: Long): Long = if (anda) conversadoMs + passoMs else conversadoMs
 
 /** As recusas que ganham até de um sim no começo da fala ([SIM_NO_COMECO]). */
-private const val RECUSA_FIRME = "no|nope|nah|not (now|really|today|any ?more)|let'?s not|(?<!not )done|let me go(?! (on|ahead))|" +
-    "(don'?t|do not) (think so|want( to(?=\\W*$| (talk|keep (talking|going)|continue|go on)\\b(?! about))| (any ?)?more))|(can'?t|cannot)(?=\\W*$)|i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega"
+private const val RECUSA_FIRME = "no|nope|nah|not (now|really|today)|(?<!but )not any ?more|let'?s not|(?<!not )done(?=\\W*$|\\W+(talking|with|for|here|now|sir|please|thanks?)\\b)|let me go(?! (on|ahead))|" +
+    "(don'?t|do not) (think so|want( to(?=\\W*$| (talk|keep(?! (you|talking about)\\b)|continue|go on)\\b(?! about))| (any ?)?more))|^(\\w+\\W+){1,4}(can'?t|cannot)(?=\\W*$)|i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega"
 private val NAO_FIRME = Regex("\\b($RECUSA_FIRME)\\b")
+private const val E_SEGUE = ".* (so yes|so sure|let'?s (keep|talk|continue|go on))\\b" // "I'm not tired, let's keep going"
 private val NAO_CONTINUA = Regex(
     // "why not?", "why don't we", "I don't mind", "I can't wait" e "not done yet" são sins
-    "\\b($RECUSA_FIRME|(?<!why )(not|don'?t)(?! (mind|done))|won'?t|(can'?t|cannot)(?! wait))\\b"
+    "\\b($RECUSA_FIRME|(?<!why )(not|don'?t)(?! (mind|done)|$E_SEGUE)|won'?t|(can'?t|cannot)(?! wait|$E_SEGUE))\\b"
 )
-private val SIM_NO_COMECO = Regex("^\\W*((oh|well|i think|i guess)\\W+)*(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course(?! not)|go on|keep going|let'?s)\\b")
+private val SIM_NO_COMECO = Regex("^\\W*((oh|well|um+|uh+|hm+|ah|so|and|but|actually|i mean|i think|i guess)\\W+)*(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course(?! not)|go on|keep going|let'?s)\\b")
 private val SIM_CONTINUA = Regex(
     "\\b(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course|let'?s|let us|go on|keep going|keep talking|" +
-        "not done|continue|go ahead|why not|sim|claro|bora|quero|vamos)\\b|" +
+        "(not done|continue|go ahead|why not)(?!.*\\b(tomorrow|later|another|next|finish|but|sleep(ing)?)\\b)|sim|claro|bora|quero|vamos)\\b|" +
         "^\\W*(please|i do( want to)?|absolutely|definitely|(i( want|'?d like| would like) (to talk )?)?((just|maybe) )?(a (little|bit|little bit|few) )?more( minutes)?)(\\W+(please|sir))*\\W*$" // só a fala inteira: "I do need to go" não é sim
 )
 
@@ -356,11 +357,11 @@ const val BIPE_DO_NAO_ENTENDI = 2
 /** O que a IA nunca pode dizer: mandar descansar, dormir, adiar, ou dizer que o alarme acabou. */
 private val FALA_PROIBIDA = Regex(
     "\\bback to (your |the )?(sleep(ing)?|bed)\\b|\\bgo to (sleep(ing)?|bed)\\b|" +
-        "\\b(get|take|have) (some|a) ((more |little |short |quick |bit of )?(rest|sleep|break(?! from))|(good |well[- ]deserved )(rest|sleep(?! (routine|score))))\\b|" +
+        "\\b(get|take|have) (some|a) ((more |little |short |quick |bit of )?(rest|sleep|break(?! from))|(good |well[- ]deserved )(rest(?! of)|sleep(?! (routine|score|schedule))|break(?! (from|over|after))))\\b|" +
         "\\b(sleep|rest)( for| just| another| an?| some| few| \\d+| five| ten| fifteen| twenty| thirty)* (more|longer|little|bit|while|minutes?)\\b|" +
         "\\byou (should|can|could|may|need to|deserve to) (rest|sleep)\\b|\\blie (back )?down\\b|\\bclose your eyes\\b|snooz|" +
         "\\b\\w+ more minutes\\b|\\bstay in bed\\b|\\bnap(s|ping)?\\b|" +
-        "\\bsleep in\\b(?! a (?!bit|little|while|few|(\\w+ )?bed\\b))|" + // "in a cold room" é só conversa
+        "\\bsleep in\\b(?! a (?!bit|little|while|few|([\\w-]+,? ){0,3}bed\\b))|" + // "in a cold room" é só conversa
         "\\byou (can|may) (stop\\b(?! (by|at) (a|an|the|your)\\b)|go\\b(?=\\s*([,.!?]|$|now|here|today)))|\\bturn (it|the alarm) off\\b|" +
         "\\b(alarm|activity|conversation) (is|has) (now |already )?(off|done|over|finished|ended|paused|stopped)\\b|" +
         "\\b(we|you)( a|')re (all )?done (for (today|now)|here|now|talking)\\b|^(we|you)( a|')re (all )?done\\b"

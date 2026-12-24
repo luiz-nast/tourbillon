@@ -569,7 +569,7 @@ internal fun retorno(leitura: LeituraGps?): Pair<Boolean, String> {
             else -> "Stopped: walk!"
         }
         Movimento.RAPIDO_DEMAIS -> false to "Too fast: only on foot counts"
-        Movimento.IMPRECISO -> false to if (avaliacao.motivo == Motivo.ATRASADO) "GPS is catching up…"
+        Movimento.IMPRECISO -> false to if (avaliacao.motivo == Motivo.ATRASADO) "GPS is catching up: keep walking"
         else "Weak GPS${leitura.precisao?.let { " (±${it.roundToInt()} m)" }.orEmpty()}: go outside, away from buildings"
         Movimento.FALSO -> false to "Fake location does not count"
     }

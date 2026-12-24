@@ -519,7 +519,7 @@ class CaminhadaTest {
     fun aTelaDizOPorqueDeCadaLeitura() {
         fun tela(movimento: Movimento, motivo: Motivo, precisao: Float? = 34.6f) = retorno(LeituraGps(Avaliacao(movimento, motivo), precisao, 0L))
         assertEquals(false to "No GPS signal: go outside, away from buildings", retorno(null))
-        assertEquals(false to "GPS is catching up…", tela(Movimento.IMPRECISO, Motivo.ATRASADO))
+        assertEquals(false to "GPS is catching up: keep walking", tela(Movimento.IMPRECISO, Motivo.ATRASADO))
         assertEquals(false to "Weak GPS (±35 m): go outside, away from buildings", tela(Movimento.IMPRECISO, Motivo.IMPRECISO))
         assertEquals(false to "Weak GPS: go outside, away from buildings", tela(Movimento.IMPRECISO, Motivo.IMPRECISO, null))
         assertEquals(true to "Steps, but the GPS does not see you move yet: open sky helps", tela(Movimento.CONFERINDO, Motivo.NO_LUGAR))

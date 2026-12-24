@@ -242,7 +242,7 @@ private fun SeletorDias(dias: Set<Int>, modifier: Modifier, onMudar: (Set<Int>) 
 
 /** Quando o alarme repete; sem dias, o dia em que toca (hoje ou amanhã) e que depois se desliga. */
 internal fun textoDosDias(dias: Set<Int>, hora: Int, minuto: Int, agora: ZonedDateTime): String {
-    if (dias.isNotEmpty()) return resumoDias(dias)
+    if (dias.isNotEmpty()) return resumoDias(dias).let { if (dias.size == 1 || ',' in it) "Every $it" else it }
     val hoje = Alarme(0, hora, minuto).proximoDisparo(agora).toLocalDate() == agora.toLocalDate()
     return "Once, ${if (hoje) "today" else "tomorrow"}. Then it turns itself off."
 }

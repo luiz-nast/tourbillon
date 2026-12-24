@@ -69,11 +69,11 @@ targets are 48 dp or more; the one exception is the seven days of the editor (ci
 Shared ones live in `Componentes.kt`; the week ruler and the step pop-up belong to one screen each and live with it.
 
 1. **Week ruler** (Main): seven columns of 44 dp, circle 40; under the date a 12 x 3 dash (Tourbillon alarm, ink-2) and a 6 dp dot
-   (Chiron reminder, #245A87), one empty slot when a mark is missing. Today: filled accent. Selected: 2 dp ink ring.
+   (Chiron reminder, #245A87), one empty slot when a mark is missing. Today: filled accent, or ink while a permission is missing (rule 3: the accent is on "Needed"). Selected: 2 dp ink ring.
 2. **Row** (`Linha`): 72 dp, divider 24..336, none after the last. Alarm: hour, label, chain, switch at x=336. Chiron: same
    geometry, second line the word "Chiron" ("Chiron, done" when done) in #245A87, no switch; a tap opens the Chiron. Permission: only the missing ones, name, "Needed" (accent) and why;
-   none missing, one row without a tap, "All allowed" / "The alarm can ring, listen and see you." (ink-2). Main shows one row for all, above everything:
-   the only one missing, or "3 permissions" with their names below, and the arrow to Settings. Test: "Test ..." with `ic_play` (ink-3), none highlighted.
+   none missing, one row without a tap, "All allowed" / "The alarm can ring, hear and see you" (ink-2). Main shows one row for all, above everything:
+   the only one missing, or "3 permissions" with their names below, and the arrow to Settings beside "Needed". Test: "Test ..." with `ic_play` (ink-3), none highlighted.
    Chain: handle at x=336; open row has the number field and three text buttons ("Move up", "Move down", "Remove").
 3. **Chip** (`Chip`): 96 x 48, radius 28, surface with a 1 dp outline. On: 2 dp ink border and a check (and `selected` for the screen reader). Settings > Tests > "Game map" (`LinhaQueAbre`, below "Test game", value in ink-2, with the same arrow as the rows that open a screen, an accepted exception: the value on the line already says it is a choice) opens a `Dialogo` with Random and the five maps as chips, two per row, the current one on; "Cancel" in ink.
 4. **Buttons** (`BotaoCheio`, `BotaoDeTexto`): full 312 x 48 (56 on "Done"), accent, the only full button of the screen; text buttons of
@@ -128,8 +128,9 @@ then the activities, then the celebration; none of them has a way out by touch.
 The AI screen (three stacked fields: "About you", "Your words", "What the AI remembers"; the note "Saved as you type." (written at every letter); no Save)
 has no mockup here, because the mockup shows the owner's own first name. The Chiron side of the bridge belongs to the Chiron repo.
 
-Newer than the mockups: on Main, above the week ruler, "Next alarm **Thu 23:30**, in 6 h 47 min" or "No alarm is on." (body, ink-2, day and
-hour in ink Medium, 8 dp above and below); on the Editor, under the days, when it repeats ("Weekdays", "Once, today. Then it turns itself
-off."; body-s, ink-2, 12 dp above and 24 dp down to "Sound").
+Newer than the mockups: on Main, above the week ruler, when it rings next: "**Thu 23:30** in 6 h 47 min" (time-row in ink, then
+body in ink-2, same baseline) or "**No alarm is on**" (time-row, ink); 8 dp above and below, 24 above when the permission row shows. On the
+Editor, under the days, when it repeats ("Weekdays", "Every Mon, Fri", "Once, today. Then it turns itself off."; body-s, ink-2, 12 dp above
+and 24 dp down to "Sound").
 
 Known limit of the navigation stack: it lives in `remember`, so rotating the phone or changing the font size reopens on Main (as the editor's unsaved edits already did).

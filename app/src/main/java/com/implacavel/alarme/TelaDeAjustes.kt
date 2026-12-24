@@ -106,17 +106,17 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                 val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
                 // O vão até o grupo seguinte é o da maquete, medido do texto da última linha: 3 dp a mais depois do volume e da linha de duas linhas
                 Grupo("Permissions", duasLinhas = true, recuoFim = if (samsung) 0.dp else (-3).dp) {
-                    faltam.forEach { LinhaDoPoder(it.titulo, "${it.explicacao} Tap to allow.", divisor = samsung || it != faltam.last()) { liberar(it) } }
+                    faltam.forEach { LinhaDoPoder(it.titulo, "${it.explicacao}. Tap to allow.", divisor = samsung || it != faltam.last()) { liberar(it) } }
                     if (faltam.isEmpty()) {
                         Linha(divisor = samsung) {
                             Text("All allowed", style = MaterialTheme.typography.bodyLarge)
-                            Text("The alarm can ring, listen and see you.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+                            Text("The alarm can ring, hear and see you", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
                         }
                     }
                     if (samsung) {
                         Nota(
-                            "Samsung: in Settings › Battery › Background usage limits, check that the app " +
-                                "is not in \"Sleeping apps\" or \"Deep sleeping apps\".",
+                            "The app cannot check one thing: in Settings › Battery › Background usage limits, " +
+                                "keep it out of \"Sleeping apps\" and \"Deep sleeping apps\".",
                         )
                     }
                 }
@@ -251,13 +251,14 @@ private fun LinhaQueAbre(titulo: String, resumo: String, onClick: () -> Unit, di
     }
 }
 
-/** A linha do que falta liberar, aqui e na principal: o [titulo], a palavra "Needed" (destaque) e o [resumo]. */
+/** A linha do que falta liberar, aqui e na principal (que abre esta tela: [seta]): o [titulo], a palavra "Needed" (destaque) e o [resumo]. */
 @Composable
-internal fun LinhaDoPoder(titulo: String, resumo: String, divisor: Boolean = true, fim: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
-    Linha(onClick = onClick, divisor = divisor, fim = fim) {
-        Row(Modifier.fillMaxWidth()) {
+internal fun LinhaDoPoder(titulo: String, resumo: String, divisor: Boolean, seta: Boolean = false, onClick: () -> Unit) {
+    Linha(onClick = onClick, divisor = divisor) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(titulo, style = tipo(MaterialTheme.typography.bodyLarge), modifier = Modifier.weight(1f).alignByBaseline())
             Text("Needed", style = tipo(MaterialTheme.typography.bodyMedium), fontWeight = FontWeight.Medium, color = Cores.destaque, modifier = Modifier.alignByBaseline())
+            if (seta) Seta()
         }
         Text(resumo, style = tipo(MaterialTheme.typography.bodyMedium), color = Cores.tinta2)
     }

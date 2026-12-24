@@ -12,6 +12,7 @@
 package com.implacavel.alarme
 
 import android.annotation.SuppressLint
+import android.graphics.Color
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -26,7 +27,9 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -102,6 +105,7 @@ class TesteDoGps : ComponentActivity() {
     @SuppressLint("MissingPermission") // conferida antes de ligar
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -141,7 +145,7 @@ class TesteDoGps : ComponentActivity() {
                 ) {
                     Column(Modifier.fillMaxWidth()) {
                         EtapaCaminhada(sentidos, prazoAte = 0)
-                        Text("GPS test: no beeps", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta3)
+                        Text("GPS test: no beeps", Modifier.padding(top = Espaco.conteudo), style = MaterialTheme.typography.bodyMedium, color = Cores.tinta3)
                         Spacer(Modifier.height(Espaco.bloco))
                         RodapeDaAtividade(rodapeDoTempo(andadoMs, minutos * 60_000L, conferindoMs))
                     }

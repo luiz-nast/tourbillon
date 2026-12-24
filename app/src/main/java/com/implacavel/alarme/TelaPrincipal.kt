@@ -52,14 +52,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle as EstiloDeTexto
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -84,12 +82,10 @@ internal fun semanaDe(hoje: LocalDate): List<LocalDate> = (0L..6L).map { hoje.wi
 internal fun Alarme.tocaEm(dia: LocalDate, agora: ZonedDateTime): Boolean =
     if (dias.isEmpty()) minOf(proximoDisparo(agora).toLocalDate(), agora.toLocalDate().with(DayOfWeek.SUNDAY)) == dia else dia.dayOfWeek.value in dias
 
-/** Quando toca o primeiro dos alarmes ligados, com o dia e a hora em destaque: "Next alarm Mon 04:50, in 6 h 50 min". */
-internal fun textoDoProximo(alarmes: List<Alarme>, agora: ZonedDateTime) = buildAnnotatedString {
-    val proximo = alarmes.filter { it.ativo }.minOfOrNull { it.proximoDisparo(agora) } ?: return@buildAnnotatedString append("No alarm is on.")
-    append("Next alarm ")
-    withStyle(SpanStyle(Cores.tinta, fontWeight = FontWeight.Medium)) { append(proximo.format(DIA_E_HORA)) }
-    append(", ${tempoAte(agora, proximo)}")
+/** Quando toca o primeiro dos alarmes ligados: "Mon 04:50" e "in 6 h 50 min". Sem nenhum, só a frase que avisa. */
+internal fun textoDoProximo(alarmes: List<Alarme>, agora: ZonedDateTime): Pair<String, String> {
+    val proximo = alarmes.filter { it.ativo }.minOfOrNull { it.proximoDisparo(agora) } ?: return "No alarm is on" to ""
+    return proximo.format(DIA_E_HORA) to tempoAte(agora, proximo)
 }
 
 /** O alarme novo ou editado de uma lista pra outra; só ligar ou desligar não conta. */
@@ -187,20 +183,19 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
                 if (faltam.isNotEmpty()) {
                     item {
                         val so = faltam.singleOrNull()
-                        LinhaDoPoder(so?.titulo ?: "${faltam.size} permissions", so?.explicacao ?: faltam.joinToString { it.titulo }, fim = { Seta() }, onClick = onAjustes)
+                        LinhaDoPoder(so?.titulo ?: "${faltam.size} permissions", so?.explicacao ?: faltam.joinToString { it.titulo }, divisor = false, seta = true, onClick = onAjustes)
                     }
                 }
                 item {
-                    Text(
-                        textoDoProximo(alarmes, agora),
-                        style = tipo(MaterialTheme.typography.bodyLarge),
-                        color = Cores.tinta2,
-                        modifier = Modifier.padding(horizontal = Espaco.margem, vertical = Espaco.pequeno),
-                    )
+                    val (hora, falta) = textoDoProximo(alarmes, agora)
+                    Box(
+                        Modifier.padding(horizontal = Espaco.margem).padding(top = if (faltam.isEmpty()) Espaco.pequeno else Espaco.bloco, bottom = Espaco.pequeno)
+                            .clearAndSetSemantics { contentDescription = if (falta.isEmpty()) hora else "Next alarm $hora, $falta" },
+                    ) { HoraERotulo(hora, falta, Cores.tinta, Cores.tinta2) }
                 }
                 item {
                     Regua(
-                        semana, hoje, dia,
+                        semana, hoje, dia, if (faltam.isEmpty()) Cores.destaque else Cores.tinta,
                         comAlarme = semana.filter { d -> alarmes.any { it.ativo && it.tocaEm(d, agora) } }.toSet(),
                         comChiron = doChiron.map { it.dia }.toSet(),
                     ) { escolhido = it }
@@ -273,9 +268,9 @@ private fun DialogoDoRemedio(avisos: List<AvisoDeRemedio>) {
     }
 }
 
-/** A semana: sete colunas de 44 dp com a sigla, a data (hoje: cheio em destaque; escolhido: anel de tinta) e as marcas, que não dependem do dia escolhido. */
+/** A semana: sete colunas de 44 dp com a sigla, a data (hoje: cheio na [corDeHoje], que cede o destaque da tela ao "Needed"; escolhido: anel de tinta) e as marcas, que não dependem do dia escolhido. */
 @Composable
-private fun Regua(semana: List<LocalDate>, hoje: LocalDate, escolhido: LocalDate, comAlarme: Set<LocalDate>, comChiron: Set<LocalDate>, onEscolher: (LocalDate) -> Unit) {
+private fun Regua(semana: List<LocalDate>, hoje: LocalDate, escolhido: LocalDate, corDeHoje: Color, comAlarme: Set<LocalDate>, comChiron: Set<LocalDate>, onEscolher: (LocalDate) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = Espaco.pequeno)) {
         semana.forEach { d ->
             val ehHoje = d == hoje
@@ -289,7 +284,7 @@ private fun Regua(semana: List<LocalDate>, hoje: LocalDate, escolhido: LocalDate
                 Box(
                     Modifier.padding(top = Espaco.minimo).size(36.dp)
                         .drawBehind { if (d == escolhido) drawCircle(Cores.tinta, radius = 21.dp.toPx(), style = Stroke(2.dp.toPx())) }
-                        .background(if (ehHoje) Cores.destaque else Color.Transparent, CircleShape),
+                        .background(if (ehHoje) corDeHoje else Color.Transparent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
