@@ -129,11 +129,7 @@ object Sons {
     fun uriDoAlarme(alarme: Alarme): String? = somDoAlarme(alarme)?.let { Uri.fromFile(it.arquivo).toString() }
 
     /** O som que o [alarme] toca ([uriDoAlarme]), ou null (o toque do celular). */
-    fun somDoAlarme(alarme: Alarme): Som? {
-        val sons = _lista.value // uma leitura só: a lista pode mudar entre a escolha e a busca
-        val nome = somQueToca(alarme.som, _padrao.value, sons.map { it.nome })
-        return sons.firstOrNull { it.nome == nome }
-    }
+    fun somDoAlarme(alarme: Alarme): Som? = alarme.som?.let(::achar) ?: _padrao.value?.let(::achar)
 
     private fun nomeDoArquivo(ctx: Context, uri: Uri): String? = runCatching {
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -141,10 +137,6 @@ object Sons {
         }
     }.getOrNull() ?: uri.lastPathSegment
 }
-
-/** O nome do som que toca, entre os [nomes] da biblioteca: o [doAlarme]; senão o [padrao]; senão null (o toque do celular). */
-internal fun somQueToca(doAlarme: String?, padrao: String?, nomes: Collection<String>): String? =
-    listOfNotNull(doAlarme, padrao).firstOrNull { it in nomes }
 
 /** Um nome de arquivo seguro pra biblioteca: sem barras, sem caracteres de controle, sem "." ou ".." e sem ficar vazio. */
 fun nomeSeguro(nome: String?): String {
