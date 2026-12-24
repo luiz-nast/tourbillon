@@ -90,6 +90,11 @@ fun Linha(
     }
 }
 
+/** Um texto de apoio na margem da tela, a [topo] do que vem antes. */
+@Composable
+fun Nota(texto: String, topo: Dp = Espaco.conteudo, estilo: TextStyle = MaterialTheme.typography.bodyMedium, cor: Color = Cores.tinta2) =
+    Text(texto, Modifier.padding(start = Espaco.margem, top = topo, end = Espaco.margem), style = tipo(estilo), color = cor)
+
 /** O botão cheio (Save, Run test, Done): 48 dp de altura (56 no Done), a largura do que o contém; o único cheio da tela. */
 @Composable
 fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, altura: Dp = 48.dp, habilitado: Boolean = true) {

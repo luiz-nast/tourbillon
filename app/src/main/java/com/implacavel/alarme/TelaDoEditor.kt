@@ -252,12 +252,8 @@ internal fun textoDosDias(dias: Set<Int>, hora: Int, minuto: Int, agora: ZonedDa
 
 /** O [textoDosDias] sob os dias. Composable à parte pra o relógio não recompor o editor inteiro. */
 @Composable
-private fun TextoDosDias(dias: Set<Int>, hora: Int, minuto: Int) = Text(
-    textoDosDias(dias, hora, minuto, remember(relogioACada(60_000), hora, minuto) { ZonedDateTime.now() }),
-    style = tipo(MaterialTheme.typography.bodyMedium),
-    color = Cores.tinta2,
-    modifier = Modifier.padding(start = Espaco.margem, top = Espaco.conteudo, end = Espaco.margem),
-)
+private fun TextoDosDias(dias: Set<Int>, hora: Int, minuto: Int) =
+    Nota(textoDosDias(dias, hora, minuto, remember(relogioACada(60_000), hora, minuto) { ZonedDateTime.now() }))
 
 /** O rodapé fixo: divisor de 1 dp e o único botão cheio da tela. */
 @Composable
@@ -280,20 +276,10 @@ fun TelaDoTeste(onVoltar: () -> Unit) = ComLinhaInteira {
     Column(Modifier.fillMaxSize().imePadding()) {
         BarraDoApp("Test a chain", rolavel = rolagem, onVoltar = onVoltar)
         Column(Modifier.weight(1f).verticalScroll(rolagem).padding(bottom = Espaco.bloco)) {
-            Text(
-                "Nothing is saved.",
-                style = tipo(MaterialTheme.typography.bodyLarge),
-                color = Cores.tinta2,
-                modifier = Modifier.padding(start = Espaco.margem, top = Espaco.conteudo, end = Espaco.margem),
-            )
+            Nota("Nothing is saved.", estilo = MaterialTheme.typography.bodyLarge)
             EditorDaCorrente(corrente, Ajustes::escolherCorrenteDoTeste, antes = Espaco.conteudo, teste = true)
             if (!iaPronta) {
-                Text(
-                    "Without the phone AI, Talk becomes Walk.",
-                    style = tipo(MaterialTheme.typography.bodySmall),
-                    color = Cores.tinta3,
-                    modifier = Modifier.padding(start = Espaco.margem, top = Espaco.bloco, end = Espaco.margem),
-                )
+                Nota("Without the phone AI, Talk becomes Walk.", Espaco.bloco, MaterialTheme.typography.bodySmall, Cores.tinta3)
             }
         }
         RodapeFixo("Run test") {

@@ -114,12 +114,9 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                         }
                     }
                     if (samsung) {
-                        Text(
+                        Nota(
                             "Samsung: in Settings › Battery › Background usage limits, check that the app " +
                                 "is not in \"Sleeping apps\" or \"Deep sleeping apps\".",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Cores.tinta2,
-                            modifier = Modifier.padding(start = Espaco.margem, end = Espaco.margem, top = Espaco.conteudo),
                         )
                     }
                 }
@@ -152,12 +149,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                         ) { Text("Test ${atividade.rotulo.lowercase()}", style = MaterialTheme.typography.bodyLarge) }
                         if (atividade == Atividade.GAME) LinhaQueAbre("Game map", mapaDoTeste?.let(Mapa::nomeDe) ?: "Random", { escolhendoMapa = true }, divisor = true)
                     }
-                    Text(
-                        "Test beeps are quiet. Back, Cancel test and Next move between the steps.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Cores.tinta2,
-                        modifier = Modifier.padding(start = Espaco.margem, end = Espaco.margem, top = Espaco.conteudo),
-                    )
+                    Nota("Test beeps are quiet. Back, Cancel test and Next move between the steps.")
                 }
             }
         }
