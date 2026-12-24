@@ -1,4 +1,4 @@
-// A tela principal: a semana (segunda a domingo) com as marcas, a lista do dia escolhido (alarmes e lembretes do Chiron por hora), o "+", o desfazer e o aviso do remédio.
+// A tela principal: a permissão que falta, o próximo alarme, a semana (segunda a domingo) com as marcas, a lista do dia escolhido (alarmes e lembretes do Chiron por hora), o "+", o desfazer e o aviso do remédio.
 package com.implacavel.alarme
 
 import android.content.Intent
@@ -84,6 +84,25 @@ internal fun Alarme.tocaEm(dia: LocalDate, agora: ZonedDateTime): Boolean =
 /** Os lembretes de [dia]; o id repetido no mesmo dia vale um só (a chave da lista não pode repetir). */
 internal fun List<LembreteDoChiron>.doDia(dia: LocalDate): List<LembreteDoChiron> = filter { it.dia == dia }.distinctBy { it.id }
 
+/** Quando toca o primeiro dos alarmes ligados: "Next alarm Mon 04:50, in 6 h 50 min". */
+internal fun textoDoProximo(alarmes: List<Alarme>, agora: ZonedDateTime): String {
+    val proximo = alarmes.filter { it.ativo }.minOfOrNull { it.proximoDisparo(agora) } ?: return "No alarm is on."
+    return "Next alarm ${proximo.format(DIA_E_HORA)}, ${tempoAte(agora, proximo)}"
+}
+
+/** O alarme novo ou editado de uma lista pra outra; só ligar ou desligar não conta. */
+internal fun salvoEntre(antes: List<Alarme>, depois: List<Alarme>): Alarme? =
+    depois.firstOrNull { novo -> antes.firstOrNull { it.id == novo.id }?.copy(ativo = novo.ativo) != novo }
+
+/** O alarme que saiu de uma lista pra outra. */
+internal fun excluidoEntre(antes: List<Alarme>, depois: List<Alarme>): Alarme? = antes.firstOrNull { velho -> depois.none { it.id == velho.id } }
+
+/** O primeiro dia da [semana], de [hoje] em diante, em que o [salvo] toca; se só tocou antes de hoje, esse dia (senão o alarme novo não apareceria na lista). Nulo = hoje. */
+internal fun diaDoSalvo(salvo: Alarme, semana: List<LocalDate>, hoje: LocalDate, agora: ZonedDateTime): LocalDate? {
+    val dias = semana.filter { salvo.tocaEm(it, agora) }
+    return (dias.firstOrNull { it >= hoje } ?: dias.firstOrNull()).takeIf { it != hoje }
+}
+
 /** Uma linha da lista do dia: um alarme ou um lembrete do Chiron, os dois ordenados pela hora. */
 private sealed interface ItemDoDia {
     val hora: String
@@ -102,6 +121,7 @@ private sealed interface ItemDoDia {
 
 private val DIA_CURTO = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 private val DIA_LONGO = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
+private val DIA_E_HORA = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH)
 
 /** A tela principal. [onEditar] recebe o alarme a editar, ou um novo (id de [Alarmes.novoId], ainda fora da lista); [onAjustes] abre os ajustes. */
 @Composable
@@ -122,7 +142,8 @@ private fun CorpoDaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) 
     val alarmes by Alarmes.lista.collectAsStateWithLifecycle()
     val tocando by AlarmeService.tocando.collectAsStateWithLifecycle()
     val avisosDeRemedio by Ajustes.avisosDeRemedio.collectAsStateWithLifecycle()
-    val agora = agoraACada(60_000) // vira o dia sozinha
+    val agora = lidoAoVoltar(relogioACada(60_000)) { ZonedDateTime.now() } // vira o dia sozinha; relida na volta, porque a espera para no sono profundo
+    val faltam = lidoAoVoltar { Poder.entries.filterNot { it.liberado(ctx) } }
     val hoje = agora.toLocalDate()
     val semana = semanaDe(hoje)
     val doChiron = lembretesDoChiron()
@@ -137,18 +158,16 @@ private fun CorpoDaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) 
     LaunchedEffect(alarmes) {
         val antes = anterior
         anterior = alarmes
-        alarmes.firstOrNull { novo -> antes.firstOrNull { it.id == novo.id }?.copy(ativo = novo.ativo) != novo }?.let { salvo ->
-            // o primeiro dia desta semana, de hoje em diante, em que ele toca; se só tocou antes de hoje, esse dia (senão o alarme novo não apareceria na lista)
-            escolhido = (semana.firstOrNull { it >= hoje && salvo.tocaEm(it, agora) } ?: semana.first { salvo.tocaEm(it, agora) }).takeIf { it != hoje }
-        }
-        val excluido = antes.firstOrNull { velho -> alarmes.none { it.id == velho.id } } ?: return@LaunchedEffect
+        salvoEntre(antes, alarmes)?.let { escolhido = diaDoSalvo(it, semana, hoje, agora) }
+        val excluido = excluidoEntre(antes, alarmes) ?: return@LaunchedEffect
         // o snackbar de 5 s: sem o limite, ficaria até o dono tocar
         // no escopo da tela, não no efeito: outra mudança na lista nesses 5 s reinicia o efeito e não pode cancelar o desfazer
         escopo.launch {
             avisos.currentSnackbarData?.dismiss() // o 2º aviso não espera a vez do 1º (a espera comeria os 5 s dele)
             val resposta = withTimeoutOrNull(5_000) { avisos.showSnackbar("Deleted.", "Undo", duration = SnackbarDuration.Indefinite) }
             if (resposta == SnackbarResult.ActionPerformed) {
-                salvarEAgendar(ctx, excluido)
+                // um alarme criado nesses 5 s pode ter pegado o id do excluído: salvar com o mesmo id o apagaria
+                salvarEAgendar(ctx, if (Alarmes.buscar(excluido.id) == null) excluido else excluido.copy(id = Alarmes.novoId()))
                 anterior = Alarmes.lista.value // devolver não é salvar: a semana fica onde está
             }
         }
@@ -166,6 +185,22 @@ private fun CorpoDaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) 
                 BotaoCheio("${alarme.nome} ringing, open", { ctx.startActivity(Intent(ctx, AlarmeActivity::class.java)) }, Modifier.padding(horizontal = Espaco.margem, vertical = Espaco.pequeno))
             }
             LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)) {
+                if (faltam.isNotEmpty()) {
+                    item {
+                        Linha(onClick = onAjustes, divisor = false, fim = { Seta() }) {
+                            Text("Permissions needed", style = tipo(MaterialTheme.typography.bodyLarge))
+                            Text(faltam.joinToString { it.titulo }, style = tipo(MaterialTheme.typography.bodyMedium), color = Cores.tinta2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                item {
+                    Text(
+                        textoDoProximo(alarmes, agora),
+                        style = tipo(MaterialTheme.typography.bodyMedium),
+                        color = Cores.tinta2,
+                        modifier = Modifier.padding(horizontal = Espaco.margem, vertical = Espaco.pequeno),
+                    )
+                }
                 item {
                     Regua(
                         semana, hoje, dia,
@@ -299,7 +334,7 @@ private fun LinhaDoAlarme(alarme: Alarme, divisor: Boolean, onLigar: (Boolean) -
         onClick = onClick,
         divisor = divisor,
         fim = {
-            Interruptor(alarme.ativo, onLigar, Modifier.padding(start = Espaco.conteudo))
+            Interruptor(alarme.ativo, onLigar, Modifier.padding(start = Espaco.conteudo).semantics { contentDescription = "${alarme.horario} ${alarme.nome}" })
         },
     ) {
         HoraERotulo(alarme.horario, alarme.rotulo, if (apagado) Cores.tinta3 else Cores.tinta, if (apagado) Cores.tinta3 else Cores.tinta2)
