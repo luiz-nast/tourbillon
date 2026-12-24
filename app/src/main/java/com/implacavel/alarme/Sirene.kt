@@ -128,7 +128,7 @@ class Sirene(private val ctx: Context) {
         if (audio.getStreamVolume(AudioManager.STREAM_ALARM) < volume) runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0) }
     }
 
-    /** Os sons de aviso saem sempre no volume do fim da subida (40%), mesmo com ela no começo; a voz, no da tela principal ([Ajustes.volumeDaVoz], 30% de começo). */
+    /** Os sons de aviso saem sempre no volume do fim da subida (40%), mesmo com ela no começo; a voz, no escolhido em Settings ([Ajustes.volumeDaVoz], 30% de começo). */
     private fun volumeDosAvisos() = foto?.volumeDosAvisos(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)) ?: 0
     private fun volumeDaVoz() = foto?.volumeDaVoz(audio.getStreamMaxVolume(AudioManager.STREAM_ALARM), Ajustes.volumeDaVoz.value) ?: 0
 

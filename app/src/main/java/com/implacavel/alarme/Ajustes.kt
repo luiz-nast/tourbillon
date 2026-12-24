@@ -68,7 +68,7 @@ object Ajustes {
 
     private val _volumeDaVoz = MutableStateFlow(VOLUME_DA_VOZ)
 
-    /** Volume da voz do app, de 0,1 a 1 do volume de alarme, escolhido na tela principal (Settings). De começo, [VOLUME_DA_VOZ]. */
+    /** Volume da voz do app, de 0,1 a 1 do volume de alarme, escolhido em Settings. De começo, [VOLUME_DA_VOZ]. */
     val volumeDaVoz: StateFlow<Float> = _volumeDaVoz.asStateFlow()
 
     fun escolherVolumeDaVoz(fracao: Float) {
@@ -79,7 +79,7 @@ object Ajustes {
 
     private val _tempos = MutableStateFlow(TEMPOS_PADRAO)
 
-    /** O volume da música dos despertadores ([Tempos]), escolhido na tela principal (Settings). */
+    /** O volume da música dos despertadores ([Tempos]), escolhido em Settings. */
     val tempos: StateFlow<Tempos> = _tempos.asStateFlow()
 
     fun escolherTempos(novos: Tempos) {

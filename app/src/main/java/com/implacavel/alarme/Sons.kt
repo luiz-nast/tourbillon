@@ -1,4 +1,4 @@
-// A biblioteca de sons do app: todo som escolhido, pela tela principal ou pelo editor de um
+// A biblioteca de sons do app: todo som escolhido, em Settings (Sound library) ou no editor de um
 // alarme, é COPIADO pra dentro do app, e fica: o dia em que o arquivo sair da pasta Downloads, o app já tem a versão
 // dele. Cada alarme escolhe o seu ([Alarme.som], o nome do arquivo na biblioteca); sem escolha, vale o padrão
 // ([Sons.padrao]); sem padrão, o toque de alarme do celular (Sirene). A pasta é protegida (como os alarmes): dá pra
@@ -106,7 +106,7 @@ object Sons {
         File.createTempFile("chegando", ".tmp", ctx.createDeviceProtectedStorageContext().cacheDir)
 
     /** O som [nome], se está na biblioteca (só nomes da lista: nada de caminho vindo de fora). */
-    fun achar(nome: String): Som? = existente(nome)
+    fun achar(nome: String): Som? = _lista.value.firstOrNull { it.nome == nome }
 
     /** Apaga o som [nome] da biblioteca: os alarmes que o usavam passam a tocar o padrão (e, se era ele o padrão, o toque do celular). */
     @Synchronized
@@ -129,9 +129,11 @@ object Sons {
     fun uriDoAlarme(alarme: Alarme): String? = somDoAlarme(alarme)?.let { Uri.fromFile(it.arquivo).toString() }
 
     /** O som que o [alarme] toca ([uriDoAlarme]), ou null (o toque do celular). */
-    fun somDoAlarme(alarme: Alarme): Som? = alarme.som?.let(::existente) ?: _padrao.value?.let(::existente)
-
-    private fun existente(nome: String): Som? = _lista.value.firstOrNull { it.nome == nome }
+    fun somDoAlarme(alarme: Alarme): Som? {
+        val sons = _lista.value // uma leitura só: a lista pode mudar entre a escolha e a busca
+        val nome = somQueToca(alarme.som, _padrao.value, sons.map { it.nome })
+        return sons.firstOrNull { it.nome == nome }
+    }
 
     private fun nomeDoArquivo(ctx: Context, uri: Uri): String? = runCatching {
         ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -139,6 +141,10 @@ object Sons {
         }
     }.getOrNull() ?: uri.lastPathSegment
 }
+
+/** O nome do som que toca, entre os [nomes] da biblioteca: o [doAlarme]; senão o [padrao]; senão null (o toque do celular). */
+internal fun somQueToca(doAlarme: String?, padrao: String?, nomes: Collection<String>): String? =
+    listOfNotNull(doAlarme, padrao).firstOrNull { it in nomes }
 
 /** Um nome de arquivo seguro pra biblioteca: sem barras, sem caracteres de controle, sem "." ou ".." e sem ficar vazio. */
 fun nomeSeguro(nome: String?): String {

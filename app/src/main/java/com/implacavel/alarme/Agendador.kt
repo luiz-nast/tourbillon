@@ -43,7 +43,7 @@ object Agendador {
      */
     const val JANELA_PERDIDO_MS = 12 * 60 * 60_000L
 
-    /** O despertador perdido toca daqui a este tempo: o suficiente pro boot assentar, e ainda pelo mesmo caminho do alarme normal. */
+    /** O despertador perdido é pedido pra daqui a este tempo, pelo mesmo caminho do alarme normal; o Android o entrega em uns 5 s (o mínimo do AlarmManager), e o boot assenta. */
     private const val PERDIDO_TOCA_EM_MS = 2_000L
 
     /**
@@ -119,9 +119,9 @@ object Agendador {
      * A retomada é refeita pelo [App].
      *
      * O despertador ativo que devia ter tocado há até [JANELA_PERDIDO_MS] ([tocaComoPerdido]) toca agora: rearma o mesmo DISPARAR
-     * daqui a 2 s, sem passar pelo [agendar]. Quando ele chegar, o [AlarmeReceiver] arma a próxima ocorrência (ou desliga o
+     * daqui a [PERDIDO_TOCA_EM_MS] (chega em uns 5 s), sem passar pelo [agendar]. Quando ele chegar, o [AlarmeReceiver] arma a próxima ocorrência (ou desliga o
      * alarme de uma vez só), e é aí que a hora guardada muda: até lá ela continua velha, então um segundo reagendamento
-     * nesses 2 s só empurra o mesmo DISPARAR (mesmo PendingIntent), sem tocar em dobro.
+     * nesse meio só empurra o mesmo DISPARAR (mesmo PendingIntent), sem tocar em dobro.
      */
     fun reagendarTodos(ctx: Context) {
         val agora = ZonedDateTime.now()
