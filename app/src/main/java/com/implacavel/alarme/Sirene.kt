@@ -38,6 +38,12 @@ import kotlin.math.sqrt
 /** O mudo do cabo só cala um alarme de teste: um de verdade que dispara no meio dele toca e vibra. */
 internal fun mudoVale(deTeste: Boolean?) = mudoPeloCabo && deTeste == true
 
+/** A ordem em que os sons são tentados depois de tantas [quedas] da música: a cada [Sirene.QUEDAS_POR_SOM], o próximo toma a frente. */
+internal fun <T> vezDosSons(candidatos: List<T>, quedas: Int): List<T> {
+    val vez = (quedas / Sirene.QUEDAS_POR_SOM) % candidatos.size
+    return candidatos.drop(vez) + candidatos.take(vez)
+}
+
 /**
  * O barulho do alarme: música ou toque em loop, falas e bipes, vibração contínua, e do começo ao fim
  * (inclusive com a música calada depois do "stop") outras mídias pausadas. Enquanto a música ou uma
@@ -78,10 +84,13 @@ class Sirene(private val ctx: Context) {
         private set
 
     private val ouvinteDoBalanco = object : SensorEventListener {
+        private var recebidas = 0
+
         override fun onSensorChanged(e: SensorEvent) {
             val (x, y, z) = e.values
             amostras.addLast(sqrt(x * x + y * y + z * z) + balancoDeTeste * sin(e.timestamp * 6 * PI / 1e9).toFloat())
             if (amostras.size > AMOSTRAS_DO_BALANCO) amostras.removeFirst()
+            if (++recebidas % 5 != 0) return // umas 10 contas por segundo bastam: a escada lê a cada 250 ms
             balancando = balancandoForte(amostras)
             if (balancando) balancouEm = SystemClock.elapsedRealtime()
         }
@@ -445,8 +454,7 @@ class Sirene(private val ctx: Context) {
             RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
             somDoApp(R.raw.alarme_reserva),
         )
-        val vez = (quedas / QUEDAS_POR_SOM) % candidatos.size
-        for (uri in candidatos.drop(vez) + candidatos.take(vez)) {
+        for (uri in vezDosSons(candidatos, quedas)) {
             player = tocarArquivo(uri, emLoop = true)?.apply {
                 setOnErrorListener { p, _, _ -> if (player === p) musicaCaiu(); true } // depois do "stop" o [player] é null: um erro tardio não religa a música
             }
