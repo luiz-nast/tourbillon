@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -33,14 +34,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -55,7 +59,7 @@ private val FOLGA_DO_ADD = 3.dp // "Add a step" desce isto abaixo da última lin
 
 /**
  * A [corrente] com tudo pra mexer nela; [onMudar] recebe a nova. [antes] é o vão acima do cabeçalho. No [teste] a etapa mostra o
- * que o teste toca de verdade (tempos curtos fixos, [meta]), então o valor não se edita: só Move up, Move down e Remove.
+ * que o teste toca de verdade ([meta]): tempos curtos fixos, sem campo do valor; só o Game, que vale o que o dono pôs, tem o campo.
  */
 @Composable
 fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, antes: Dp, teste: Boolean = false) {
@@ -123,10 +127,11 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
                 Text(descricao(etapa, teste), style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
             }
             if (aberta == i) {
+                val editavel = !teste || etapa.atividade == Atividade.GAME
                 Linha(divisor = !ultima) {
                     // Campo colado ao cabeçalho (0 acima, 24 abaixo); se não couber na largura (fonte grande), os botões descem pra linha de baixo
-                    FlowRow(Modifier.offset(x = if (teste) -FOLGA_DO_BOTAO else 0.dp, y = -FOLGA_DA_LINHA), verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
-                        if (!teste) {
+                    FlowRow(Modifier.offset(x = if (editavel) 0.dp else -FOLGA_DO_BOTAO, y = -FOLGA_DA_LINHA), verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+                        if (editavel) {
                             CampoDoValor(etapa.valor) { onMudar(corrente.toMutableList().also { l -> l[i] = etapa.copy(valor = it) }) }
                             Spacer(Modifier.size(FOLGA_DO_BOTAO))
                         }
@@ -162,8 +167,9 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
 /** O campo do valor da linha aberta: 56 x 48, cabe 1000; a corrente só recebe números da [FAIXA_DA_ETAPA]. */
 @Composable
 private fun CampoDoValor(valor: Int, onValor: (Int) -> Unit) {
-    // O que está digitado: vazio ou em construção até virar um número da faixa
+    // O que está digitado: vazio ou em construção até virar um número da faixa; sem foco, volta ao valor de verdade
     var texto by remember(valor) { mutableStateOf(valor.toString()) }
+    val tirarFoco = LocalFocusManager.current
     val forma = MaterialTheme.shapes.small
     BasicTextField(
         value = texto,
@@ -171,11 +177,12 @@ private fun CampoDoValor(valor: Int, onValor: (Int) -> Unit) {
             texto = novo.filter(Char::isDigit).take(4)
             texto.toIntOrNull()?.let { onValor(it.coerceIn(FAIXA_DA_ETAPA)) }
         },
-        modifier = Modifier.size(56.dp, 48.dp).clip(forma).background(Cores.superficie).border(1.dp, Cores.contorno, forma),
+        modifier = Modifier.onFocusChanged { if (!it.isFocused) texto = valor.toString() }.size(56.dp, 48.dp).clip(forma).background(Cores.superficie).border(1.dp, Cores.contorno, forma),
         textStyle = tipo(MaterialTheme.typography.bodyLarge).copy(color = Cores.tinta, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(Cores.tinta),
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { tirarFoco.clearFocus() }),
         decorationBox = { campo -> Box(Modifier.size(56.dp, 48.dp), contentAlignment = Alignment.Center) { campo() } },
     )
 }
