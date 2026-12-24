@@ -158,25 +158,10 @@ data class Fixo(
 /** O que um fixo do GPS diz da caminhada. CONFERINDO: andando, mas ainda sem ter saído do lugar (não somou ainda). */
 enum class Movimento { FALSO, IMPRECISO, PARADO, CONFERINDO, ANDANDO, RAPIDO_DEMAIS }
 
-/** O porquê de cada [Movimento]; o [texto] é como ele sai no log. */
-enum class Motivo(val texto: String) {
-    FALSO("falso"),
-    IMPRECISO("impreciso"),
-    ATRASADO("atrasado"),
-    RAPIDO("rápido"),
-    PASSADA_LONGA("passada longa"),
-    SEM_PASSO("sem passo"),
-    PARADO("parado"),
-    ESQUENTANDO("esquentando"),
-    ANDANDO("andando"),
-    PELO_GPS("pelo GPS"),
-    PELOS_PASSOS("pelos passos"),
-    NAO_SAIU_DO_LUGAR("não saiu do lugar"),
-    COMECANDO("começando"),
-    NO_LUGAR("no lugar"),
-    CONFERINDO("conferindo");
-
-    override fun toString() = texto
+/** O porquê de cada [Movimento]. */
+enum class Motivo {
+    FALSO, IMPRECISO, ATRASADO, RAPIDO, PASSADA_LONGA, SEM_PASSO, PARADO, ESQUENTANDO, ANDANDO, PELO_GPS, PELOS_PASSOS,
+    NAO_SAIU_DO_LUGAR, COMECANDO, NO_LUGAR, CONFERINDO,
 }
 
 /** O fixo vale pra conta: não é localização falsa e tem precisão de rua ([PRECISAO_MAX_M]). */

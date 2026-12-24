@@ -527,7 +527,6 @@ class CaminhadaTest {
         assertEquals(true to "Walking… checking", tela(Movimento.CONFERINDO, Motivo.SEM_PASSO))
         assertEquals(false to "Only on foot counts", tela(Movimento.PARADO, Motivo.SEM_PASSO))
         assertEquals(true to "Walking by your steps", tela(Movimento.ANDANDO, Motivo.PELOS_PASSOS))
-        assertEquals("não saiu do lugar", "${Motivo.NAO_SAIU_DO_LUGAR}") // no log sai o texto, não o nome
     }
 
     @Test
