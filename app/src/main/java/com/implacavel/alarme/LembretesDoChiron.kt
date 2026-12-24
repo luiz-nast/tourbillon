@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Uma ocorrência de lembrete do Chiron: [hora] "HH:MM", [feito] é o do lembrete (quem repete é sempre falso). */
 internal data class LembreteDoChiron(val id: String, val dia: LocalDate, val hora: String, val titulo: String, val feito: Boolean)
@@ -42,7 +43,7 @@ object LembretesDoChiron {
     }
 
     private fun Cursor.lembrete() = LembreteDoChiron(
-        texto("id"), LocalDate.parse(texto("dia")), texto("hora").also { require(Regex("""\d\d:\d\d""").matches(it)) }, texto("titulo"),
+        texto("id"), LocalDate.parse(texto("dia")), texto("hora").also { require(it.length == 5); LocalTime.parse(it) }, texto("titulo"),
         getInt(getColumnIndexOrThrow("feito")) == 1,
     )
 

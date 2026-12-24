@@ -72,11 +72,12 @@ class PonteTest {
             listOf("b", "ontem", "08:00", "Dia ruim", 0),
             listOf("c", "2026-11-11", "25h", "Hora ruim", 0),
             listOf("d", "2026-11-11", "10:30", "Dentista", 1),
+            listOf("e", "2026-11-11", "25:00", "Hora impossível", 0),
         ))
         val erros = mutableListOf<Throwable>()
         val lidos = LembretesDoChiron.lerDe({ c }) { erros += it }
         assertEquals(listOf(LembreteDoChiron("a", LocalDate.of(2026, 11, 11), "08:00", "Tomar água", false), LembreteDoChiron("d", LocalDate.of(2026, 11, 11), "10:30", "Dentista", true)), lidos)
-        assertEquals(2, erros.size)
+        assertEquals(3, erros.size)
     }
 
     @Test fun idRepetidoNoMesmoDiaFicaUmSo() {

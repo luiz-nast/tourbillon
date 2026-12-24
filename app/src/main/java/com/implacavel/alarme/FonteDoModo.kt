@@ -16,9 +16,12 @@ class FonteDoModo : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, ordem: String?): Cursor {
         // a etapa fingida pelo cabo só vale sem alarme de verdade: a manhã real sempre manda
-        val modo = fingido?.takeIf { AlarmeService.tocando.value == null && System.currentTimeMillis() < it.second }?.first
+        val agora = System.currentTimeMillis()
+        val falso = fingido?.takeIf { AlarmeService.tocando.value == null && agora < it.second }
+        val modo = falso?.first
             ?: modoDaManha(emAtividade = AlarmeService.tocando.value != null && !AlarmeService.liberado.value, atividade = AlarmeService.atividadeAgora())
-        return MatrixCursor(arrayOf("etapa", "valeAte")).apply { addRow(arrayOf<Any>(modo, modoValeAte(modo, System.currentTimeMillis()))) }
+        val valeAte = minOf(modoValeAte(modo, agora), falso?.second ?: Long.MAX_VALUE)
+        return MatrixCursor(arrayOf("etapa", "valeAte")).apply { addRow(arrayOf<Any>(modo, valeAte)) }
     }
 
     companion object {

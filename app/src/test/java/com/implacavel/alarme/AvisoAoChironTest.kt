@@ -9,7 +9,10 @@ class AvisoAoChironTest {
     private val t0 = 1_000_000L
 
     @Test
-    fun oPrimeiroAvisoSai() = assertTrue(AvisoAoChiron.deveAvisar(t0, 0L))
+    fun oPrimeiroAvisoSai() = assertTrue(AvisoAoChiron.deveAvisar(t0, AvisoAoChiron.NUNCA))
+
+    @Test
+    fun logoDepoisDeLigarOPrimeiroAvisoSai() = assertTrue(AvisoAoChiron.deveAvisar(0L, AvisoAoChiron.ultimo))
 
     @Test
     fun cinquentaENoveSegundosDepoisNaoSai() = assertFalse(AvisoAoChiron.deveAvisar(t0 + 59_000, t0))
