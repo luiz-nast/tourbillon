@@ -210,28 +210,30 @@ class Escuta(
     /** Uma sessão nova do reconhecedor (um reconhecedor novo, com um cano novo). Na thread principal. */
     private fun abrirSessao() {
         if (!ativa) return
-        fecharSessao()
-        val (lado, ponta) = ParcelFileDescriptor.createPipe()
-        leitura = lado
-        cano = ParcelFileDescriptor.AutoCloseOutputStream(ponta)
-        val esta = sessao
-        val r = SpeechRecognizer.createSpeechRecognizer(ctx).also { reconhecedor = it }
-        r.setRecognitionListener(Ouvido { esta == sessao && ativa })
-        val pedido = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5) // as outras hipóteses vão pra IA ([alternativas])
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, lado)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TAXA)
+        runCatching {
+            fecharSessao()
+            val (lado, ponta) = ParcelFileDescriptor.createPipe()
+            leitura = lado
+            cano = ParcelFileDescriptor.AutoCloseOutputStream(ponta)
+            val esta = sessao
+            val r = SpeechRecognizer.createSpeechRecognizer(ctx).also { reconhecedor = it }
+            r.setRecognitionListener(Ouvido { esta == sessao && ativa })
+            val pedido = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5) // as outras hipóteses vão pra IA ([alternativas])
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, lado)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TAXA)
                 // A sessão só acaba quando o cano fecha: nada de recomeçar a cada frase
-            .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
-        // O reconhecedor tende às palavras dele (um que não sabe, ignora)
-        if (palavras.isNotEmpty()) pedido.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(palavras))
-        r.startListening(pedido)
+                .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+            // O reconhecedor tende às palavras dele (um que não sabe, ignora)
+            if (palavras.isNotEmpty()) pedido.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(palavras))
+            r.startListening(pedido)
+        }.onFailure { recomecar("não abriu: ${it.javaClass.simpleName}") }
     }
 
     /** Fecha a sessão de agora: o cano, a nossa ponta dele e o reconhecedor (que não avisa mais nada). */
