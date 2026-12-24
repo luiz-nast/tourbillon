@@ -45,13 +45,13 @@ class ConversaTest {
 
     @Test
     fun respostaAoQuerContinuar() {
-        for (fala in listOf("yes", "Yeah, sure", "OK", "okay let's go", "of course", "lets keep talking", "Sim", "claro", "I do", "please", "a little more", "go ahead", "why not?", "absolutely", "Sure, I don't mind", "why don't we keep going", "Yes, I can't wait", "let me go on")) {
+        for (fala in listOf("yes", "Yeah, sure", "OK", "okay let's go", "of course", "lets keep talking", "Sim", "claro", "I do", "please", "a little more", "go ahead", "why not?", "absolutely", "Sure, I don't mind", "why don't we keep going", "Yes, I can't wait", "let me go on", "Yes, I'm not tired", "Let's keep going, I'm not sleepy anymore", "Yes, I'm not done yet", "I'm not done yet", "Yes, I don't want to sleep", "yes please", "Please.")) {
             assertEquals(fala, true, querContinuar(fala))
         }
-        for (fala in listOf("no", "Nope", "not now", "I'm good", "I’m good, thanks", "não", "yeah, no", "sure, not now", "stop", "no more", "I don't want more", "I do not", "not today", "I can't continue", "absolutely not", "of course not", "I'd rather not continue", "not any more", "I won't continue", "I'm done, please", "let me go, please")) {
+        for (fala in listOf("no", "Nope", "not now", "I'm good", "I’m good, thanks", "não", "yeah, no", "sure, not now", "stop", "no more", "I don't want more", "I do not", "not today", "I can't continue", "absolutely not", "of course not", "I'd rather not continue", "not any more", "I won't continue", "I'm done, please", "let me go, please", "Let's not", "OK, I'm done", "Yeah, not any more")) {
             assertEquals(fala, false, querContinuar(fala))
         }
-        for (fala in listOf("", "what?", "I know", "tomorrow")) {
+        for (fala in listOf("", "what?", "I know", "tomorrow", "Can we finish now, please?", "Next activity, please")) {
             assertNull(fala, querContinuar(fala))
         }
     }
@@ -128,6 +128,14 @@ class ConversaTest {
             "Did you know you can go back to bed?",
             "Did you know the alarm is over?",
             "How long did you sleep, and do you want ten more minutes?",
+            "Sleep in as long as you like, sir.",
+            "Why don't you sleep in and skip the walk?",
+            "Why not sleep in one more hour?",
+            "You could sleep in a few more hours.",
+            "Sleep in now.",
+            "Maybe go back to sleeping, sir.",
+            "When will you go back to sleep?",
+            "When will you get some more sleep?",
             "Did you sleep well, sir? Go back to bed.", // a pergunta boa não libera a ordem
         )) {
             assertFalse(fala, respostaSegura(fala))

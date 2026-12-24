@@ -247,24 +247,30 @@ fun conversaAnda(iaFalando: Boolean, suaVez: Boolean, vezComecouHaMs: Long, ouvi
 /** Tempo de conversa depois de [passoMs] (o tempo real desde a última conferência): só sobe se ela [anda]. Nunca desce. */
 fun avancarConversa(conversadoMs: Long, anda: Boolean, passoMs: Long): Long = if (anda) conversadoMs + passoMs else conversadoMs
 
+/** As recusas que ganham até de um sim no começo da fala ([SIM_NO_COMECO]). */
+private const val RECUSA_FIRME = "no|nope|nah|not (now|really|today|any ?more)|let'?s not|(?<!not )done|let me go(?! (on|ahead))|" +
+    "i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega"
+private val NAO_FIRME = Regex("\\b($RECUSA_FIRME)\\b")
 private val NAO_CONTINUA = Regex(
-    // "why not?", "why don't we", "I don't mind" e "I can't wait" são sins
-    "\\b(no|nope|nah|(?<!why )(not|don'?t)(?! mind)|won'?t|(can'?t|cannot)(?! wait)|done|let me go(?! (on|ahead))|" +
-        "i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega)\\b"
+    // "why not?", "why don't we", "I don't mind", "I can't wait" e "not done yet" são sins
+    "\\b($RECUSA_FIRME|(?<!why )(not|don'?t)(?! (mind|done))|won'?t|(can'?t|cannot)(?! wait))\\b"
 )
+private val SIM_NO_COMECO = Regex("^\\W*(yes|yeah|yep|yup|sure|ok|okay|let'?s)\\b")
 private val SIM_CONTINUA = Regex(
     "\\b(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course|let'?s|let us|go on|keep going|keep talking|" +
-        "i do|please|continue|more|absolutely|definitely|go ahead|why not|sim|claro|bora|quero|vamos)\\b"
+        "i do|not done|continue|more|absolutely|definitely|go ahead|why not|sim|claro|bora|quero|vamos)\\b|" +
+        "^\\W*please\\W*$" // sozinho; em "can we finish, please?" ele não diz nada
 )
 
 /**
  * A resposta da pessoa ao "quer conversar mais um pouco?": true (sim), false (não) ou null (não deu pra
- * saber; o serviço conta como não). Um "não" ganha de um "sim" na mesma fala ("yeah, no", "sure, not now").
+ * saber; o serviço conta como não). Um "não" ganha de um "sim" na mesma fala ("yeah, no", "sure, not now"), mas um
+ * "not" solto depois de um sim no começo não é recusa ("yes, I'm not tired").
  */
 fun querContinuar(texto: String): Boolean? {
     val fala = semAcento(texto)
     return when {
-        NAO_CONTINUA.containsMatchIn(fala) -> false
+        (if (SIM_NO_COMECO.containsMatchIn(fala)) NAO_FIRME else NAO_CONTINUA).containsMatchIn(fala) -> false
         SIM_CONTINUA.containsMatchIn(fala) -> true
         else -> null
     }
@@ -351,12 +357,12 @@ const val BIPE_DO_NAO_ENTENDI = 2
 
 /** O que a IA nunca pode dizer: mandar descansar, dormir, adiar, ou dizer que o alarme acabou. */
 private val FALA_PROIBIDA = Regex(
-    "\\bback to (your |the )?(sleep|bed)\\b|\\bgo to (sleep|bed)\\b|" +
+    "\\bback to (your |the )?(sleep(ing)?|bed)\\b|\\bgo to (sleep(ing)?|bed)\\b|" +
         "\\b(get|take|have) (some|a) (more |little |short |quick |bit of )?(rest|sleep|break(?! from))\\b|" +
         "\\b(sleep|rest)( for| just| another| an?| some| few| \\d+| five| ten| fifteen| twenty| thirty)* (more|longer|little|bit|while|minutes?)\\b|" +
         "\\byou (should|can|could|may|need to|deserve to) (rest|sleep)\\b|\\blie (back )?down\\b|\\bclose your eyes\\b|snooz|" +
         "\\b\\w+ more minutes\\b|\\bstay in bed\\b|\\bnap(s|ping)?\\b|" +
-        "\\bsleep in\\b(?=\\s*([,.!?]|$|today|tomorrow|late|again|this|for|if|until|a (bit|little)))|" +
+        "\\bsleep in\\b(?! (a (?!bit|little|while|few)|the |your |my |his ))|" + // seguido de um lugar, é só conversa
         "\\byou (can|may) (stop\\b(?! (by|at) (a|an|the|your)\\b)|go\\b(?=\\s*([,.!?]|$|now|here|today)))|\\bturn (it|the alarm) off\\b|" +
         "\\b(alarm|activity|conversation) (is|has) (now |already )?(off|done|over|finished|ended|paused|stopped)\\b|" +
         "\\b(we|you)( a|')re (all )?done (for (today|now)|here|now|talking)\\b|^(we|you)( a|')re (all )?done\\b"
@@ -365,7 +371,7 @@ private val FALA_PROIBIDA = Regex(
 /** Perguntar do sono dele pode ("Did you get some sleep?", "What time do you go to bed?"): este pedaço sai da pergunta, e o resto é conferido. */
 private val PERGUNTA_DO_SONO = Regex(
     "\\b(did you|do you (usually|normally|often|always)|(what time|when) (do|will) you) " +
-        "(sleep|rest|nap|go (back )?to (sleep|bed)|(get|take|have) (some|a) (more |little |good )?(sleep|rest|nap))\\b"
+        "(sleep|rest|nap|go to (sleep|bed)|(get|take|have) (some|a) (good )?(sleep|rest|nap))\\b"
 )
 
 /**
