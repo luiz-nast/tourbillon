@@ -1000,8 +1000,16 @@ class AlarmeService : Service() {
 
     /** O reconhecedor das frases, se estava ouvindo, para. */
     private fun pararOuvinteDaFrase() {
+        handler.removeCallbacks(comecarVez)
         ouvinteDaFrase?.parar()
         ouvinteDaFrase = null
+    }
+
+    /** A vez da pessoa repetir a frase: do microfone aberto, do primeiro texto ouvido ou, no máximo, de [ESPERA_DO_MICROFONE_MS]. */
+    private val comecarVez = Runnable {
+        val v = _verificacao.value?.takeIf { !it.suaVez && ouvinteDaFrase != null } ?: return@Runnable
+        _verificacao.value = v.copy(suaVez = true)
+        vezComecou = SystemClock.elapsedRealtime()
     }
 
     /**
@@ -1024,7 +1032,7 @@ class AlarmeService : Service() {
         }
     }
 
-    /** A voz fala a frase [i] (a tela também mostra); quando termina, é a vez da pessoa repetir. */
+    /** A voz fala a frase [i] (a tela também mostra); quando termina, o microfone abre pra pessoa repetir. */
     private fun falarFrase(i: Int) {
         val rodada = rodadaVerificacao
         val frase = frases[i]
@@ -1032,10 +1040,7 @@ class AlarmeService : Service() {
         val dita: (File?) -> Unit = { arquivo ->
             if (rodada == rodadaVerificacao) {
                 sirene.falar(arquivo) {
-                    if (rodada != rodadaVerificacao) return@falar
-                    _verificacao.value = _verificacao.value?.copy(suaVez = true)
-                    vezComecou = SystemClock.elapsedRealtime()
-                    ouvirFrase(frase, rodada)
+                    if (rodada == rodadaVerificacao) ouvirFrase(frase, rodada)
                 }
             }
         }
@@ -1044,18 +1049,19 @@ class AlarmeService : Service() {
     }
 
     /**
-     * A vez da pessoa repetir a [frase]: o reconhecedor do serviço escuta em inglês até ela repetir ([repetiu]); a tela
-     * mostra o que ele ouve ([Verificacao.ouvido]). Falar (mesmo sem acertar a frase) é o "fazendo" da Repeat: zera a escada de
+     * A pessoa repete a [frase]: o reconhecedor do serviço escuta em inglês até ela repetir ([repetiu]), e a vez dela
+     * ([comecarVez]) começa com o microfone aberto; a tela mostra o que ele ouve ([Verificacao.ouvido]). Falar (mesmo sem acertar a frase) é o "fazendo" da Repeat: zera a escada de
      * bipes até o prazo da frase. Sem reconhecimento de voz (ex.: inglês sem internet), a etapa é pulada. Era da tela: foi pro
      * serviço pra Repeat seguir com a tela fechada.
      */
     private fun ouvirFrase(frase: String, rodada: Int) {
         pararOuvinteDaFrase()
         // As falas se juntam: uma pausa no meio da frase não perde as palavras já ditas
-        ouvinteDaFrase = Ouvinte(
+        val ouvinte = Ouvinte(
             this, "frase", aceita = { repetiu(frase, it) },
             onOuviu = { ouvido ->
                 if (rodada != rodadaVerificacao) return@Ouvinte
+                comecarVez.run() // sem a vez, a frase aceita seria ignorada em [repetiuFrase] e a etapa não acabaria
                 _verificacao.value = _verificacao.value?.copy(ouvido = ouvido)
                 // Falar na vez dele é fazer a Repeat, até o prazo da frase; o balanço não é fala
                 if (_verificacao.value?.suaVez == true && !sirene.balancando && SystemClock.elapsedRealtime() - vezComecou < PRAZO_FRASE_MS) fez = true
@@ -1068,8 +1074,12 @@ class AlarmeService : Service() {
                     proximaEtapa()
                 }
             },
-            idioma = "en-US", juntar = true,
-        ).also { it.comecar() }
+            idioma = "en-US", juntar = true, onPronto = comecarVez::run,
+        )
+        // Antes de começar: ele pode avisar na hora que não há reconhecimento, e o [pararOuvinteDaFrase] desfaz os dois
+        ouvinteDaFrase = ouvinte
+        handler.reagendar(comecarVez, ESPERA_DO_MICROFONE_MS)
+        ouvinte.comecar()
     }
 
     /** A pessoa repetiu a frase da vez: o "plim" e a próxima frase, ou o fim da etapa depois da última. */

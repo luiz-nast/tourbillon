@@ -15,7 +15,7 @@ import android.util.Log
  * Escuta o microfone sem parar até ouvir o que [aceita] (o "stop", em [disseStop]; a frase da
  * verificação, em [repetiu]). Usa o reconhecedor de voz do sistema (no Galaxy, o do Google), no
  * [idioma] pedido (null = o do sistema), de preferência offline, e recomeça sozinho depois de cada frase,
- * silêncio ou erro passageiro. [onOuviu] recebe tudo que ele ouve, ainda no meio da fala. Com [juntar],
+ * silêncio ou erro passageiro. [onOuviu] recebe tudo que ele ouve, ainda no meio da fala; [onPronto], uma vez só, que o microfone abriu. Com [juntar],
  * vale também o que ele já ouviu antes (até [PALAVRAS_JUNTAS]): a frase pode sair em pedaços, com
  * pausa no meio; e o reconhecedor que falhou dá lugar a um novo. Depois de [LIMITE_FALHAS] erros
  * seguidos (ou na hora, sem o idioma), ou se o reconhecedor ficar [ESPERA_RESPOSTA_MS] sem dar sinal de
@@ -31,6 +31,7 @@ class Ouvinte(
     private val onIndisponivel: () -> Unit,
     private val idioma: String? = null,
     private val juntar: Boolean = false,
+    private var onPronto: (() -> Unit)? = null,
 ) : RecognitionListener {
     private val handler = Handler(Looper.getMainLooper())
     private var reconhecedor: SpeechRecognizer? = null
@@ -144,6 +145,9 @@ class Ouvinte(
     override fun onReadyForSpeech(params: Bundle?) {
         aguardarResposta()
         Log.i(TAG, "Voz: pronto em ${SystemClock.elapsedRealtime() - pedidoEm} ms")
+        val avisar = onPronto.takeIf { reconhecedor != null } ?: return
+        onPronto = null
+        avisar()
     }
 
     override fun onBeginningOfSpeech() = aguardarResposta()

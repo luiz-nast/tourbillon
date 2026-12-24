@@ -111,6 +111,9 @@ fun modoValeAte(modo: String, agora: Long): Long = if (modo == "nenhuma") 0L els
  */
 const val PRAZO_FRASE_MS = 30_000L
 
+/** A vez da pessoa na Repeat espera o microfone abrir por no máximo este tempo: enquanto não é a vez dela, a escada não bipa. */
+const val ESPERA_DO_MICROFONE_MS = 2_500L
+
 /**
  * A pessoa repetiu a [frase] no que o reconhecedor [ouviu]: pelo menos 70% das palavras dela, aceitando
  * uma letra trocada nas palavras grandes (o reconhecedor erra sotaque) e as contrações ("I'm" = "I am").
