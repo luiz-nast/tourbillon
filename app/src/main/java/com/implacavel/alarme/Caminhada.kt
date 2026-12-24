@@ -216,8 +216,7 @@ class SentidosDaCaminhada {
  * que está conferindo mudam; [aoViver] a cada [AVISO_ANDANDO_MS] com sinal de vida ([Avaliacao.valeProBipe]: passo
  * ou velocidade no GPS, somando ou não) e no instante em que o sinal para (os bipes de parado contam daí);
  * [aoConcluir] uma vez, com [metaMs] somados (a meta pode subir no meio: alarme de verdade no lugar do teste);
- * [aoDefeito] num celular sem GPS nenhum (um defeito não prende ninguém). Era o laço da tela da caminhada: foi pro
- * serviço pra caminhada seguir com a tela fechada, no bolso.
+ * [aoDefeito] num celular sem GPS nenhum (um defeito não prende ninguém).
  */
 class ContadorDaCaminhada(
     private val ctx: Context,
