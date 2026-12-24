@@ -14,8 +14,6 @@ import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Build
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -57,6 +55,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.location.LocationCompat
+import androidx.core.location.LocationListenerCompat
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
@@ -75,7 +75,7 @@ private const val CONFERIR_MS = 250L
 private const val AVISO_ANDANDO_MS = 1_000L
 
 /** Sem fixo novo por esse tempo (o GPS manda um por segundo), o último deixa de valer: "sem sinal", e parado. */
-private const val FIXO_VELHO_MS = 4_000L
+private const val LEITURA_VELHA_MS = 4_000L
 
 /** De quanto em quanto tempo os sentidos releem a permissão da localização (liberada ou tirada no meio). */
 private const val RELER_PERMISSAO_MS = 1_000L
@@ -136,6 +136,10 @@ class SentidosDaCaminhada {
     var permitida by mutableStateOf(true)
         internal set
 
+    /** A localização do celular está ligada ([gpsLigado]), conferida pelo [ContadorDaCaminhada]. */
+    var localizacaoLigada by mutableStateOf(true)
+        internal set
+
     /** O celular não tem GPS nenhum (defeito: a caminhada não prende ninguém). */
     var semGps by mutableStateOf(false)
         internal set
@@ -171,17 +175,7 @@ class SentidosDaCaminhada {
     private var gps: LocationManager? = null
     private var sensores: SensorManager? = null
     private val principal = Handler(Looper.getMainLooper())
-    private val ouvinte = object : LocationListener {
-        override fun onLocationChanged(local: Location) = fixo(local)
-
-        // Antes do Android 11 estes três não têm corpo pronto: sem eles, o app cai quando a localização liga ou desliga
-        override fun onProviderEnabled(provider: String) {}
-
-        override fun onProviderDisabled(provider: String) {}
-
-        @Deprecated("Chamado só antes do Android 10")
-        override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-    }
+    private val ouvinte = LocationListenerCompat { fixo(it) } // o Compat: antes do Android 11 o LocationListener puro cai quando a localização liga ou desliga
     private val satelites = object : GnssStatus.Callback() {
         override fun onSatelliteStatusChanged(status: GnssStatus) {
             ceu = sinalDaL1(status)
@@ -208,12 +202,10 @@ class SentidosDaCaminhada {
      * [semGps]. Chamado no serviço (a caminhada segue com a tela fechada) e no TesteDoGps.
      */
     fun ligar(ctx: Context) {
+        val permitidaAntes = permitida
         permitida = Poder.LOCALIZACAO.liberado(ctx)
-        if (ligados) return
-        if (!permitida) {
-            Log.w(TAG, "Caminhada: sem permissão de localização, o tempo não anda")
-            return
-        }
+        if (permitidaAntes && !permitida) Log.w(TAG, "Caminhada: sem permissão de localização, o tempo não anda")
+        if (ligados || semGps || !permitida) return
         val gps = ctx.getSystemService(LocationManager::class.java)
         val sensores = ctx.getSystemService(SensorManager::class.java)
         try {
@@ -266,12 +258,9 @@ class ContadorDaCaminhada(
 ) {
     var andadoMs = andadoInicialMs
         private set
-    var conferindoMs = 0L
-        private set
     private val principal = Handler(Looper.getMainLooper())
     private var ultimoAviso = 0L
     private var andavaAntes = false
-    private var ligadaAntes = true
     private var acabou = false
     private val tique = object : Runnable {
         override fun run() {
@@ -286,8 +275,7 @@ class ContadorDaCaminhada(
         sentidos.zerarContagem(manter)
         sentidos.aoAvaliar = { avaliacao ->
             andadoMs += avaliacao.soma
-            conferindoMs = avaliacao.conferindo
-            aoSomar(andadoMs, conferindoMs)
+            aoSomar(andadoMs, avaliacao.conferindo)
         }
         principal.post(tique)
     }
@@ -301,8 +289,8 @@ class ContadorDaCaminhada(
     private fun conferir() {
         val agora = SystemClock.elapsedRealtime()
         val ligada = gpsLigado(ctx)
-        if (ligada != ligadaAntes) Log.i(TAG, "Caminhada: localização ${if (ligada) "ligada" else "desligada"}")
-        ligadaAntes = ligada
+        if (ligada != sentidos.localizacaoLigada) Log.i(TAG, "Caminhada: localização ${if (ligada) "ligada" else "desligada"}")
+        sentidos.localizacaoLigada = ligada
         if (sentidos.semGps) {
             acabou = true
             return aoDefeito()
@@ -374,11 +362,10 @@ fun ColumnScope.EtapaCaminhada(
     val ctx = LocalContext.current
     val activity = LocalActivity.current
     val agora = relogioACada(CONFERIR_MS)
-    val ligada = remember(agora) { gpsLigado(ctx) }
 
     val (vaiBem, status) = when {
         !sentidos.permitida -> false to "Location has no permission"
-        !ligada -> false to "Turn on location"
+        !sentidos.localizacaoLigada -> false to "Turn on location"
         else -> retorno(recente(sentidos.leitura, agora))
     }
     val naPrazo = !detalhar && agora < prazoAte
@@ -421,7 +408,7 @@ fun ColumnScope.EtapaCaminhada(
     if (!sentidos.permitida) {
         Spacer(Modifier.height(Espaco.bloco))
         BotaoCheio("Allow location", pedirPoder(Poder.LOCALIZACAO))
-    } else if (!ligada) {
+    } else if (!sentidos.localizacaoLigada) {
         Spacer(Modifier.height(Espaco.bloco))
         BotaoCheio("Turn on location", { desbloquear(activity) { abrirLocalizacao(ctx) } })
     }
@@ -446,11 +433,13 @@ private fun Rota(rota: List<Pair<Double, Double>>) {
         val margem = 24.dp.toPx()
         val minX = rota.minOf { it.first }
         val minY = rota.minOf { it.second }
+        val maxX = rota.maxOf { it.first }
+        val maxY = rota.maxOf { it.second }
         // Pelo menos 20 m de lado: o tremido do GPS parado não vira uma volta enorme
-        val lado = maxOf(rota.maxOf { it.first } - minX, rota.maxOf { it.second } - minY, 20.0)
+        val lado = maxOf(maxX - minX, maxY - minY, 20.0)
         val escala = ((minOf(size.width, size.height) - 2 * margem) / lado).toFloat()
-        val dx = (size.width - (rota.maxOf { it.first } - minX).toFloat() * escala) / 2
-        val dy = (size.height + (rota.maxOf { it.second } - minY).toFloat() * escala) / 2
+        val dx = (size.width - (maxX - minX).toFloat() * escala) / 2
+        val dy = (size.height + (maxY - minY).toFloat() * escala) / 2
         fun ponto(p: Pair<Double, Double>) = Offset(dx + (p.first - minX).toFloat() * escala, dy - (p.second - minY).toFloat() * escala)
         val caminho = Path()
         rota.forEachIndexed { i, p -> ponto(p).let { if (i == 0) caminho.moveTo(it.x, it.y) else caminho.lineTo(it.x, it.y) } }
@@ -511,8 +500,8 @@ private fun Ondas(modifier: Modifier) {
  */
 fun gpsLigado(ctx: Context): Boolean = ctx.getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER)
 
-/** A última leitura, se ainda vale (chegou há até [FIXO_VELHO_MS]); senão null: sem sinal. */
-private fun recente(leitura: LeituraGps?, agora: Long): LeituraGps? = leitura?.takeIf { agora - it.quando <= FIXO_VELHO_MS }
+/** A última leitura, se ainda vale (chegou há até [LEITURA_VELHA_MS]); senão null: sem sinal. */
+private fun recente(leitura: LeituraGps?, agora: Long): LeituraGps? = leitura?.takeIf { agora - it.quando <= LEITURA_VELHA_MS }
 
 /** O fixo do Android sem o Android, pras regras de RegrasCaminhada.kt. */
 private fun fixoDe(local: Location) = Fixo(
@@ -523,7 +512,7 @@ private fun fixoDe(local: Location) = Fixo(
     precisaoM = if (local.hasAccuracy()) local.accuracy else null,
     velocidadeMs = if (local.hasSpeed()) local.speed else null,
     precisaoVelocidade = if (local.hasSpeedAccuracy()) local.speedAccuracyMetersPerSecond else null,
-    falso = localizacaoFalsa(local),
+    falso = LocationCompat.isMock(local),
     rumo = if (local.hasBearing()) local.bearing else null,
     precisaoRumo = if (local.hasBearingAccuracy()) local.bearingAccuracyDegrees else null,
 )
@@ -601,10 +590,6 @@ private fun detalheDoFixo(origem: Fixo, atual: Fixo, local: Location, chegou: Lo
         if (a.deslocamento?.confirma == true) " ✓" else "", a.soma / 1000, a.conferindo / 1000, a.confianca / 1000,
     )
 }
-
-/** O fixo veio de um app de localização falsa (opção de desenvolvedor). */
-@Suppress("DEPRECATION") // isFromMockProvider, o único jeito antes do Android 12
-private fun localizacaoFalsa(local: Location): Boolean = if (Build.VERSION.SDK_INT >= 31) local.isMock else local.isFromMockProvider
 
 /**
  * Pede ao GPS um fixo por segundo, mesmo parado (distância mínima 0), e os satélites, entregues no fio principal.
