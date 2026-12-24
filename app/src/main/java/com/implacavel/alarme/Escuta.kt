@@ -32,6 +32,60 @@ import kotlin.concurrent.thread
 import kotlin.math.log10
 import kotlin.math.sqrt
 
+/** O resultado de uma frase chega até ~1 s depois do fim dela: por esse tempo, o da vez anterior ainda pode chegar. */
+private const val FRASE_ABERTA_MS = 2_000L
+
+/**
+ * O que a pessoa disse na vez de agora, como o reconhecedor escreve: as frases terminadas e a que ainda está [aberto].
+ * O fim atrasado de uma frase da vez anterior não entra ([novaVez]). O tempo (`agora`) é o SystemClock.elapsedRealtime.
+ */
+class FalasDaVez {
+    private var frases = "" // as terminadas, juntas
+    private var outras: List<String> = emptyList() // as outras hipóteses, só com uma frase terminada
+    private var descartarAte = 0L // até lá, o que chega ainda é da vez anterior
+
+    /** O parcial da frase que ainda não teve resultado. */
+    var aberto = ""
+        private set
+
+    val texto get() = "$frases $aberto".trim()
+
+    fun novaVez(agora: Long) {
+        descartarAte = if (aberto.isNotEmpty() || agora < descartarAte) agora + FRASE_ABERTA_MS else 0
+        frases = ""
+        outras = emptyList()
+        aberto = ""
+    }
+
+    /** A pessoa voltou a fazer som: o que chegar pode ter palavra nova. */
+    fun somNovo() {
+        descartarAte = 0
+    }
+
+    fun pedaco(texto: String, agora: Long) {
+        if (agora >= descartarAte) aberto = texto
+    }
+
+    fun terminou(hipoteses: List<String>, agora: Long) {
+        if (agora < descartarAte) descartarAte = 0 // era o fim da frase da vez anterior
+        else guardar(hipoteses.first(), hipoteses.drop(1))
+    }
+
+    /** A frase aberta acabou sem resultado (veio vazio, ou a sessão fechou): vale o que já foi escrito dela. */
+    fun fechouSemResultado() {
+        descartarAte = 0
+        if (aberto.isNotEmpty()) guardar(aberto, emptyList())
+    }
+
+    fun alternativas(): List<String> = if (aberto.isEmpty()) outras else emptyList()
+
+    private fun guardar(frase: String, hipoteses: List<String>) {
+        outras = if (frases.isEmpty()) hipoteses else emptyList()
+        frases = "$frases $frase".trim()
+        aberto = ""
+    }
+}
+
 /**
  * Escuta a conversa: [onSom] quando a pessoa começa (true, com o volume do começo do som, em dB) e para (false) de
  * fazer som; [nivelDoUltimoSom], o volume do começo do som de agora (ou do último); [onTexto] com tudo que ela
@@ -48,8 +102,7 @@ class Escuta(
     private val onIndisponivel: () -> Unit,
     private val palavras: List<String> = emptyList(), // as dele ([Ajustes.palavras]): o reconhecedor tende a elas
 ) {
-    private var hipotesesDaFrase: List<String> = emptyList() // as outras hipóteses da última frase terminada
-    private var frasesDaVez = 0 // frases terminadas desde a [novaVez]
+    private val falas = FalasDaVez() // só na thread principal
     private val handler = Handler(Looper.getMainLooper())
     private val detector = DetectorDeSom()
     private val fila = ArrayBlockingQueue<ShortArray>(FILA_QUADROS)
@@ -64,7 +117,6 @@ class Escuta(
     private var reconhecedor: SpeechRecognizer? = null // um por sessão: o de uma sessão velha não fala mais
     private var sessao = 0 // muda a cada sessão aberta ou fechada: aviso de uma sessão velha não vale
     private val reabrir = Runnable { abrirSessao() }
-    private var frases = "" // as terminadas desde a [novaVez]
     private var falhasSeguidas = 0
 
     /** Liga o microfone e o reconhecedor. Falso (e [onIndisponivel] logo depois) se não deu. */
@@ -113,17 +165,13 @@ class Escuta(
     }
 
     /** A vez nova da pessoa: o que ela disse antes não conta mais. */
-    fun novaVez() {
-        frases = ""
-        frasesDaVez = 0
-        hipotesesDaFrase = emptyList()
-    }
+    fun novaVez() = falas.novaVez(SystemClock.elapsedRealtime())
 
     /**
      * O que o reconhecedor também achou que ouviu na vez de agora (as outras hipóteses, da mais provável pra menos),
      * pra IA escolher a que faz sentido. Só quando a vez foi uma frase só, já terminada; senão, nada.
      */
-    fun alternativas(): List<String> = if (frasesDaVez == 1) hipotesesDaFrase else emptyList()
+    fun alternativas(): List<String> = falas.alternativas()
 
     /** O volume do começo do som de agora, ou do último que acabou (dB): o mesmo que vai no [onSom], pra comparar igual com igual. */
     fun nivelDoUltimoSom(): Float = nivelDoSom
@@ -169,7 +217,13 @@ class Escuta(
                         sons++
                         nivelDoSom = db
                     }
-                    mudou?.let { comecou -> handler.post { if (ativa) onSom(comecou, db) } }
+                    mudou?.let { comecou ->
+                        handler.post {
+                            if (!ativa) return@post
+                            if (comecou) falas.somNovo()
+                            onSom(comecou, db)
+                        }
+                    }
                     // Muito som e nenhuma palavra: o reconhecedor travou sem avisar (ou não está ouvindo o cano)
                     if (detector.falando && ++somSemTexto >= SOM_SEM_TEXTO_QUADROS) {
                         somSemTexto = 0
@@ -195,14 +249,18 @@ class Escuta(
     private fun mandarProCano() {
         val bytes = ByteBuffer.allocate(AMOSTRAS * 2).order(ByteOrder.LITTLE_ENDIAN)
         while (ativa) {
+            val saida = cano
+            if (saida == null) { // entre duas sessões, o som espera na fila
+                Thread.sleep(QUADRO_MS.toLong())
+                continue
+            }
             val pedaco = fila.poll(200, TimeUnit.MILLISECONDS) ?: continue
-            val saida = cano ?: continue
             bytes.clear()
             pedaco.forEach { bytes.putShort(it) }
             try {
                 saida.write(bytes.array())
             } catch (e: IOException) {
-                if (cano === saida) cano = null // a sessão acabou do lado de lá: a próxima traz outro cano
+                // A sessão fechou no meio da escrita: a próxima traz outro cano
             }
         }
     }
@@ -245,6 +303,7 @@ class Escuta(
         leitura = null
         reconhecedor?.destroy()
         reconhecedor = null
+        falas.fechouSemResultado()
     }
 
     /**
@@ -271,17 +330,14 @@ class Escuta(
         somSemTexto = 0
     }
 
-    private fun publicar(pedacoDeAgora: String) {
-        onTexto("$frases $pedacoDeAgora".trim())
-    }
-
     /** Os avisos de uma sessão do reconhecedor; [vale] é falso depois que ela fecha. */
     private inner class Ouvido(private val vale: () -> Boolean) : RecognitionListener {
         override fun onPartialResults(partialResults: Bundle?) {
             if (!vale()) return
             val texto = textoDe(partialResults) ?: return
             escreveu()
-            publicar(texto)
+            falas.pedaco(texto, SystemClock.elapsedRealtime())
+            onTexto(falas.texto)
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {
@@ -298,12 +354,10 @@ class Escuta(
 
         private fun fraseTerminada(resultado: Bundle?) {
             val hipoteses = hipotesesDe(resultado)
-            val texto = hipoteses.firstOrNull() ?: return
+            if (hipoteses.isEmpty()) return falas.fechouSemResultado()
             escreveu()
-            frases = "$frases $texto".trim()
-            frasesDaVez++
-            hipotesesDaFrase = hipoteses.drop(1)
-            publicar("")
+            falas.terminou(hipoteses, SystemClock.elapsedRealtime())
+            onTexto(falas.texto)
         }
 
         override fun onEndOfSegmentedSession() {
@@ -339,7 +393,7 @@ class Escuta(
         const val TAXA = 16_000
         const val AMOSTRAS = TAXA * QUADRO_MS / 1_000
 
-        /** Até 3 s de som esperando o reconhecedor ler. */
+        /** Até 3 s de som esperando o reconhecedor ler, ou a próxima sessão abrir. */
         const val FILA_QUADROS = 150
 
         /** Depois de o app falar ou bipar, o eco e a reverberação ainda chegam no microfone por isso. */
