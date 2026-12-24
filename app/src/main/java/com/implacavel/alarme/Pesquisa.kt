@@ -4,7 +4,7 @@
 // (as mais recentes). Antes de ir pra IA, o texto é tratado ([fatosRelevantes]): vira frases, cada uma ganha nota pelas
 // palavras da busca, e só as melhores vão.
 // O modelo continua no celular, sem internet: só o que ele pede pra procurar vai pela rede. Sem internet, vem null e a
-// IA responde com o que sabe. A leitura das respostas é pura (testada em ConversaTest); a busca roda na thread do modelo.
+// IA responde com o que sabe. A leitura das respostas é pura (testada em ConversaTest e PesquisaTest); a busca roda na thread do modelo.
 package com.implacavel.alarme
 
 import android.util.Log
@@ -73,8 +73,8 @@ fun enderecoDasNoticias(consulta: String): String =
 
 /**
  * Os textos da resposta da Wikipédia ([json]): pra cada artigo, (título, texto), na ordem em que a busca os pôs. O
- * texto é o trecho onde a busca bateu (em HTML, vira texto simples), seguido do que a API mandou do artigo (o começo
- * ou ele inteiro, até [ARTIGO_MAX_LETRAS]). Sem nada, lista vazia.
+ * texto é o que a API mandou do artigo (o começo ou ele inteiro, até [ARTIGO_MAX_LETRAS]), seguido do trecho onde a
+ * busca bateu (em HTML, vira texto simples): a 1ª frase do artigo é a que ganha nota em [fatosRelevantes]. Sem nada, lista vazia.
  */
 fun paginasDaWikipedia(json: String): List<Pair<String, String>> {
     val consulta = runCatching { JSONObject(json).getJSONObject("query") }.getOrNull() ?: return emptyList()
@@ -89,7 +89,7 @@ fun paginasDaWikipedia(json: String): List<Pair<String, String>> {
             val titulo = p.optString("title")
             val artigo = p.optString("extract").take(ARTIGO_MAX_LETRAS)
             val trecho = trechos[titulo].orEmpty()
-            val texto = listOf(trecho, artigo).filter { it.isNotBlank() }.joinToString("\n").trim()
+            val texto = listOf(artigo, trecho).filter { it.isNotBlank() }.joinToString("\n").trim()
             if (texto.isEmpty()) null else titulo to texto
         }
 }
@@ -120,13 +120,14 @@ private const val FRASE_MAX_LETRAS = 400
  * was invented in 1947…". Frase sem nenhuma palavra da busca não vai.
  */
 fun fatosRelevantes(fontes: List<Pair<String, String>>, consulta: String, max: Int = FATOS_MAX): List<String> {
-    val procuradas = palavrasDaBusca(consulta).map { it.take(5) }
+    val procuradas = palavrasDaBusca(consulta).map { it.take(5) }.toSet()
     if (procuradas.isEmpty()) return emptyList()
     data class Frase(val texto: String, val titulo: String, val nota: Double, val ordem: Int)
     var ordem = 0
     val frases = fontes.flatMap { (titulo, texto) ->
-        texto.replace(Regex("\\s+"), " ")
-            .split(Regex("(?<=[.!?])\\s+(?=[A-Z0-9\"“(])"))
+        // Linha por linha: o título de uma seção ("== History ==") e o trecho da busca não têm ponto final
+        texto.lines().filterNot { it.startsWith("=") }
+            .flatMap { it.replace(Regex("\\s+"), " ").split(Regex("(?<=[.!?])\\s+(?=[\\p{Lu}0-9\"“(])")) }
             .map { it.trim() }
             .filter { it.length in FRASE_MIN_LETRAS..FRASE_MAX_LETRAS }
             .mapIndexed { i, frase ->
@@ -145,19 +146,23 @@ fun fatosRelevantes(fontes: List<Pair<String, String>>, consulta: String, max: I
 
 /**
  * O que vai pra IA: os [fatos] tratados e as [noticias] (sem o nome do jornal, no fim de cada título), até
- * [RESULTADO_MAX_LETRAS] no total; null sem nada.
+ * [RESULTADO_MAX_LETRAS] no total; null sem nada. As notícias têm lugar garantido: os fatos (o 1º sempre) entram
+ * inteiros, em ordem, enquanto cabem no que resta.
  */
 fun resultadoDaBusca(fatos: List<String>, noticias: List<String>): String? {
     if (fatos.isEmpty() && noticias.isEmpty()) return null
+    val novas = buildString {
+        if (noticias.isNotEmpty()) appendLine("Recent news:")
+        noticias.forEach { appendLine("- ${it.substringBeforeLast(" - ").trim()}") }
+    }
     val texto = buildString {
-        if (fatos.isNotEmpty()) {
-            appendLine("Best facts found:")
-            fatos.forEach { appendLine("- $it") }
+        if (fatos.isNotEmpty()) appendLine("Best facts found:")
+        for ((i, fato) in fatos.withIndex()) {
+            val linha = "- $fato\n"
+            if (i > 0 && length + linha.length + novas.length > RESULTADO_MAX_LETRAS) break
+            append(linha)
         }
-        if (noticias.isNotEmpty()) {
-            appendLine("Recent news:")
-            noticias.forEach { appendLine("- ${it.substringBeforeLast(" - ").trim()}") }
-        }
+        append(novas)
     }.trim()
     return texto.take(RESULTADO_MAX_LETRAS)
 }

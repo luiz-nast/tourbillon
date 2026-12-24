@@ -6,10 +6,12 @@ package com.implacavel.alarme
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import java.io.Reader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 
 /** Principais notícias do Brasil, em português (RSS do Google Notícias). */
@@ -18,26 +20,47 @@ private const val ENDERECO_DAS_NOTICIAS = "https://news.google.com/rss?hl=pt-BR&
 /** Tempo pra conectar e pra cada leitura nas buscas de notícias e metas. */
 private const val ESPERA_BUSCA_MS = 5_000
 
+/** O máximo que as manchetes e as metas esperam, juntas: a abertura da conversa depende delas. */
+private const val NOTICIAS_MAX_MS = 6_000L
+
 /** O máximo que uma busca lê (o RSS tem uns 100 mil letras): um endereço errado não enche a memória. */
 private const val TEXTO_MAX_LETRAS = 500_000
 
 object Noticias {
     private val handler = Handler(Looper.getMainLooper())
 
+    /** Quem espera a busca em curso (vazia = nenhuma busca). Só na thread principal. */
+    private val esperando = mutableListOf<(List<String>, String) -> Unit>()
+
     /**
      * Busca as manchetes do dia (até [MANCHETES_MAX]) e as metas, ao mesmo tempo, e entrega as duas juntas
-     * na thread principal ([aoChegar]), em até uns 10 s. Falhou, vem vazio: a conversa segue sem elas.
+     * na thread principal ([aoChegar]), em até [NOTICIAS_MAX_MS]. Falhou ou demorou, vem vazio: a conversa segue sem
+     * elas. Com uma busca em curso, espera o resultado dela. Chamar na thread principal.
      */
     fun buscar(aoChegar: (manchetes: List<String>, metas: String) -> Unit) {
+        esperando += aoChegar
+        if (esperando.size > 1) return
         thread(isDaemon = true, name = "noticias") {
+            val inicio = SystemClock.elapsedRealtime()
+            val manchetes = AtomicReference(emptyList<String>())
+            val metas = AtomicReference("")
             // Numa thread de fundo, um erro sem tratar derrubaria o app (e o alarme): todo erro vira "vazio"
-            var metas = ""
-            val buscaDasMetas = thread(isDaemon = true, name = "metas") { metas = runCatching { baixarMetas() }.getOrDefault("") }
-            val manchetes = runCatching { baixarTexto(ENDERECO_DAS_NOTICIAS)?.let { manchetesDoRss(it) } }.getOrNull().orEmpty()
-            buscaDasMetas.join()
-            Log.i(TAG, "Conversa: ${manchetes.size} manchetes e metas com ${metas.length} letras")
-            handler.post { aoChegar(manchetes, metas) }
+            runCatching {
+                val buscas = listOf(
+                    thread(isDaemon = true, name = "manchetes") { runCatching { baixarTexto(ENDERECO_DAS_NOTICIAS)?.let { manchetes.set(manchetesDoRss(it)) } } },
+                    thread(isDaemon = true, name = "metas") { runCatching { metas.set(baixarMetas()) } },
+                )
+                for (b in buscas) b.join((NOTICIAS_MAX_MS - (SystemClock.elapsedRealtime() - inicio)).coerceAtLeast(1))
+            }
+            handler.post { entregar(manchetes.get(), metas.get()) } // sempre: sem este post, nenhuma outra busca começaria
         }
+    }
+
+    private fun entregar(manchetes: List<String>, metas: String) {
+        Log.i(TAG, "Conversa: ${manchetes.size} manchetes e metas com ${metas.length} letras")
+        val prontos = esperando.toList()
+        esperando.clear()
+        prontos.forEach { it(manchetes, metas) }
     }
 
     /** As metas do endereço do local.properties (METAS_URL), em texto simples; sem endereço, em branco. */

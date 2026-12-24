@@ -140,7 +140,7 @@ class ConversaTest {
             {"pageid":1,"ns":0,"title":"Transistor","index":1,"extract":"A transistor is a semiconductor device."},
             {"pageid":3,"ns":0,"title":"Empty","index":3,"extract":"  "}]}}"""
         assertEquals(
-            listOf("Transistor" to "The first working transistor was invented in 1947 by Bardeen & Brattain\nA transistor is a semiconductor device.", "Second" to "Second article.\nMore."),
+            listOf("Transistor" to "A transistor is a semiconductor device.\nThe first working transistor was invented in 1947 by Bardeen & Brattain", "Second" to "Second article.\nMore."),
             paginasDaWikipedia(json),
         )
         assertTrue(paginasDaWikipedia("{\"batchcomplete\":true}").isEmpty()) // nada achado: sem "query"
