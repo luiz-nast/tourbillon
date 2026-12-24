@@ -66,7 +66,7 @@ O teto de 64 tokens cabe a maior resposta medida ao Chiron (~54 tokens), com a f
   e `adb logcat -s Implacavel`.
 - O modelo compartilhado (o do Chiron e da manhã) só na CPU, sem rodar o teste:
   `adb shell am broadcast -n com.implacavel.alarme/.TesteDaIa --es modelo cpu`; de volta à GPU:
-  `adb shell am broadcast -n com.implacavel.alarme/.TesteDaIa --es modelo gpu`. Vale até o "gpu" ou até o processo morrer.
+  `adb shell am broadcast -n com.implacavel.alarme/.TesteDaIa --es modelo gpu`. Vale por 1 h, até o "gpu" ou até o processo morrer.
   Não roda com alarme em andamento.
 - O log das perguntas de fora: `adb logcat -s Implacavel | grep "IA do celular"` ("sem resposta (prazo vencido)",
   "(alarme na frente)", "(modelo na CPU)", "respondida em … ms", "conversa reserva … pronta").

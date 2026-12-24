@@ -11,7 +11,7 @@ The look of Tourbillon Alarm, in one page. The code that carries it: `Tema.kt` (
 2. **Rhythm: 12 / 24 / 48 between blocks.** 12 from a title to its content, 24 between blocks and down to the footer, 48 before a new
    group. Inside a component: 4, 8, 16.
 3. **One highlight per screen.** The accent marks today, now or a pending action, and nothing else. One fact never shows in two accents.
-4. **State by shape and text, never by color alone.** A check, a border, a word ("Selected", "Needed", "Allowed", "Listening").
+4. **State by shape and text, never by color alone.** A check, a border, a word ("Selected", "Needed", "All allowed", "Listening").
 5. **No exit by touch while an alarm rings.** The ringing screen and every activity have no stop, snooze, skip or back button; the way out
    is the activity itself.
 6. **Icons are vector, never a letter.** No decorative dot, no " · " between texts.
@@ -71,7 +71,8 @@ Shared ones live in `Componentes.kt`; the week ruler and the step pop-up belong 
 1. **Week ruler** (Main): seven columns of 44 dp, circle 40; under the date a 12 x 3 dash (Tourbillon alarm, ink-2) and a 6 dp dot
    (Chiron reminder, #245A87), one empty slot when a mark is missing. Today: filled accent. Selected: 2 dp ink ring.
 2. **Row** (`Linha`): 72 dp, divider 24..336, none after the last. Alarm: hour, label, chain, switch at x=336. Chiron: same
-   geometry, second line the word "Chiron" ("Chiron, done" when done) in #245A87, no switch; a tap opens the Chiron. Permission: name and "Needed" (accent) or "Allowed" (ink-2).
+   geometry, second line the word "Chiron" ("Chiron, done" when done) in #245A87, no switch; a tap opens the Chiron. Permission: only the missing ones, name, "Needed" (accent) and why;
+   none missing, one row without a tap, "All allowed" / "8 permissions" (ink-2). Test: "Test ..." with `ic_play` (ink-3), none highlighted.
    Chain: handle at x=336; open row has the number field and three text buttons ("Move up", "Move down", "Remove").
 3. **Chip** (`Chip`): 96 x 48, radius 28, surface with a 1 dp outline. On: 2 dp ink border and a check (and `selected` for the screen reader). Settings > Tests > "Game map" (`LinhaQueAbre`, below "Test game", value in ink-2, with the same arrow as the rows that open a screen, an accepted exception: the value on the line already says it is a choice) opens a `Dialogo` with Random and the five maps as chips, two per row, the current one on; "Cancel" in ink.
 4. **Buttons** (`BotaoCheio`, `BotaoDeTexto`): full 312 x 48 (56 on "Done"), accent, the only full button of the screen; text buttons of
@@ -123,7 +124,7 @@ then the activities, then the celebration; none of them has a way out by touch.
 | Shake, Game | ![Shake in the Game](design/07-sacudir-game.png) |
 | Celebration | ![Celebration](design/08-comemoracao.png) |
 
-The AI screen (three stacked fields: "About you", "Your words", "What the AI remembers"; the note "Saved when you go back." (written on leaving, and 800 ms after the last letter); no Save)
+The AI screen (three stacked fields: "About you", "Your words", "What the AI remembers"; the note "Saved as you type." (written at every letter); no Save)
 has no mockup here, because the mockup shows the owner's own first name. The Chiron side of the bridge belongs to the Chiron repo.
 
 Known limit of the navigation stack: it lives in `remember`, so rotating the phone or changing the font size reopens on Main (as the editor's unsaved edits already did).
