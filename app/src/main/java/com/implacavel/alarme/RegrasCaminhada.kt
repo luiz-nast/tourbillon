@@ -557,10 +557,7 @@ internal fun retorno(leitura: LeituraGps?): Pair<Boolean, String> {
     if (leitura == null) return false to "No GPS signal: go outside, away from buildings"
     val avaliacao = leitura.avaliacao
     return when (avaliacao.movimento) {
-        Movimento.ANDANDO -> true to when (avaliacao.motivo) {
-            Motivo.PELOS_PASSOS -> "Walking by your steps"
-            else -> "Keep walking. GPS is locked."
-        }
+        Movimento.ANDANDO -> true to if (avaliacao.motivo == Motivo.PELOS_PASSOS) "Walking by your steps" else "Keep walking. GPS is locked."
         Movimento.CONFERINDO -> true to when (avaliacao.motivo) {
             Motivo.COMECANDO -> "Starting to walk…"
             Motivo.NO_LUGAR -> "Steps, but the GPS does not see you move yet: open sky helps"
@@ -572,10 +569,8 @@ internal fun retorno(leitura: LeituraGps?): Pair<Boolean, String> {
             else -> "Stopped: walk!"
         }
         Movimento.RAPIDO_DEMAIS -> false to "Too fast: only on foot counts"
-        Movimento.IMPRECISO -> false to when (avaliacao.motivo) {
-            Motivo.ATRASADO -> "GPS is catching up…"
-            else -> "Weak GPS${leitura.precisao?.let { " (±${it.roundToInt()} m)" }.orEmpty()}: go outside, away from buildings"
-        }
+        Movimento.IMPRECISO -> false to if (avaliacao.motivo == Motivo.ATRASADO) "GPS is catching up…"
+        else "Weak GPS${leitura.precisao?.let { " (±${it.roundToInt()} m)" }.orEmpty()}: go outside, away from buildings"
         Movimento.FALSO -> false to "Fake location does not count"
     }
 }
