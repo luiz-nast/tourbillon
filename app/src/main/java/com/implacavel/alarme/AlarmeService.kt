@@ -1411,7 +1411,7 @@ class AlarmeService : Service() {
             }
         }
         if (!bipar) return falar()
-        val bipe = sirene.bipe(BIPE_DO_JUIZO)
+        val bipe = sirene.bipe(BIPE_DO_NAO_ENTENDI)
         if (Build.VERSION.SDK_INT >= 33) escuta?.surdoPor(bipe + ATRASO_DO_BIPE_MS)
         handler.postDelayed({ if (rodada == rodadaConversa) falar() }, bipe + ATRASO_DO_BIPE_MS)
     }

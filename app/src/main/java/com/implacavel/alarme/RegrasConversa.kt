@@ -334,9 +334,6 @@ fun comVeredito(veredito: Veredito, fala: String): String = when (veredito) {
 /** Respostas enroladas seguidas até o bipe: a primeira leva só o xingamento; a segunda, o bipe também. */
 const val VAGAS_ATE_O_BIPE = 2
 
-/** O bipe do juízo: o mesmo degrau leve pra médio do "não entendi" ([BIPE_DO_NAO_ENTENDI]), nunca o alto. */
-const val BIPE_DO_JUIZO = 2
-
 /** Com o [veredito] de agora e [vagasAntes] respostas enroladas seguidas: bipa antes da fala? E quantas enroladas seguidas ficam. */
 fun bipeDoJuizo(veredito: Veredito, vagasAntes: Int): Pair<Boolean, Int> = when (veredito) {
     Veredito.BOM -> false to 0
@@ -353,6 +350,7 @@ fun listaDePalavras(texto: String): List<String> =
 
 const val PALAVRAS_MAX = 30
 
+/** O bipe do "não entendi" e o do juízo ([bipeDoJuizo]): leve pra médio, nunca o alto. */
 const val BIPE_DO_NAO_ENTENDI = 2
 
 /** O que a IA nunca pode dizer: mandar descansar, dormir, adiar, ou dizer que o alarme acabou. */
