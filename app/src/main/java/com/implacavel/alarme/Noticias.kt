@@ -6,12 +6,13 @@ package com.implacavel.alarme
 
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.util.Log
 import java.io.Reader
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** Principais notícias do Brasil, em português (RSS do Google Notícias). */
@@ -41,18 +42,14 @@ object Noticias {
         esperando += aoChegar
         if (esperando.size > 1) return
         thread(isDaemon = true, name = "noticias") {
-            val inicio = SystemClock.elapsedRealtime()
-            val manchetes = AtomicReference(emptyList<String>())
-            val metas = AtomicReference("")
-            // Numa thread de fundo, um erro sem tratar derrubaria o app (e o alarme): todo erro vira "vazio"
-            runCatching {
-                val buscas = listOf(
-                    thread(isDaemon = true, name = "manchetes") { runCatching { baixarTexto(ENDERECO_DAS_NOTICIAS)?.let { manchetes.set(manchetesDoRss(it)) } } },
-                    thread(isDaemon = true, name = "metas") { runCatching { metas.set(baixarMetas()) } },
-                )
-                for (b in buscas) b.join((NOTICIAS_MAX_MS - (SystemClock.elapsedRealtime() - inicio)).coerceAtLeast(1))
-            }
-            handler.post { entregar(manchetes.get(), metas.get()) } // sempre: sem este post, nenhuma outra busca começaria
+            val pool = Executors.newFixedThreadPool(2)
+            // Numa thread de fundo, um erro sem tratar derrubaria o app (e o alarme): todo erro, e quem passou do prazo, vira "vazio"
+            val (manchetes, metas) = runCatching {
+                val buscas = listOf(Callable { baixarTexto(ENDERECO_DAS_NOTICIAS)?.let(::manchetesDoRss).orEmpty() }, Callable { listOf(baixarMetas()) })
+                pool.invokeAll(buscas, NOTICIAS_MAX_MS, TimeUnit.MILLISECONDS).map { runCatching { it.get() }.getOrDefault(emptyList()) }
+            }.getOrDefault(listOf(emptyList(), emptyList()))
+            pool.shutdown()
+            handler.post { entregar(manchetes, metas.firstOrNull().orEmpty()) } // sempre: sem este post, nenhuma outra busca começaria
         }
     }
 
