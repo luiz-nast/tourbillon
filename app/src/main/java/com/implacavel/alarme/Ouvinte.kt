@@ -123,7 +123,7 @@ class Ouvinte(
             // Silêncio ou fala que não virou texto: normal, só escutar de novo
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> falhasSeguidas = 0
             // Sem permissão, ou sem o idioma pedido (ex.: inglês sem internet e sem o pacote offline)
-            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, ERRO_IDIOMA_NAO_SUPORTADO, ERRO_IDIOMA_INDISPONIVEL -> falhasSeguidas = LIMITE_FALHAS
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> falhasSeguidas = LIMITE_FALHAS
             else -> falhasSeguidas++
         }
         Log.i(TAG, "Voz: erro $error do reconhecedor (falhas seguidas: $falhasSeguidas)")
@@ -157,10 +157,6 @@ class Ouvinte(
     private companion object {
         const val LIMITE_FALHAS = 5
         const val ESPERA_RESPOSTA_MS = 8_000L
-
-        // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED e ERROR_LANGUAGE_UNAVAILABLE (Android 12+)
-        const val ERRO_IDIOMA_NAO_SUPORTADO = 12
-        const val ERRO_IDIOMA_INDISPONIVEL = 13
     }
 }
 
