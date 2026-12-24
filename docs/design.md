@@ -78,7 +78,7 @@ Shared ones live in `Componentes.kt`; the week ruler and the step pop-up belong 
 4. **Buttons** (`BotaoCheio`, `BotaoDeTexto`): full 312 x 48 (56 on "Done"), accent, the only full button of the screen; text buttons of
    48 dp ("Cancel", "Got it", "Discard"). The editor's "Delete alarm" (with the trash can) is its own button in `TelaDoEditor`.
 5. **Switch** (`Interruptor`, Main and Settings › Ring first): on = ink track and a white thumb with a check; off = bg track with a 2 dp outline.
-6. **Field** (`Campo`): 1 dp outline, radius 12, surface. Only the hour and the number of an open chain row have an outline; Sound and
+6. **Field** (`CampoDaIa`): 1 dp outline, radius 12, surface. Only the hour and the number of an open chain row have an outline; Sound and
    Label are plain rows.
 7. **Dialog** (`Dialogo`): surface, radius 12, padding 24, over an ink scrim at 32%; "Delete" in accent, "Cancel" in ink.
 8. **Notice strip**: the snackbar (`FaixaDeAviso`: flat ink, 48 dp tall, radius 12, "Undo" in `sobreTintaDestaque`) and the step pop-up (40 dp, radius 12,
