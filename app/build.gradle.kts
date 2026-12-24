@@ -62,6 +62,9 @@ android {
     }
 }
 
+// O ManifestoTest lê o manifesto do disco: sem isto, mudar só ele não rodaria os testes de novo
+tasks.withType<Test>().configureEach { inputs.file("src/main/AndroidManifest.xml") }
+
 dependencies {
     implementation(project(":jogo"))
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
