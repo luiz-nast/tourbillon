@@ -63,11 +63,7 @@ class TesteDoGps : ComponentActivity() {
     // Os satélites do último aviso do GPS: usados no fixo, vistos, e o sinal médio dos 4 mais fortes usados (dB-Hz)
     private var satelites = "sat -"
 
-    // O acelerômetro no último segundo: soma e soma dos quadrados do tamanho da aceleração
-    private var amostras = 0
-    private var soma = 0.0
-    private var somaDosQuadrados = 0.0
-    private val tamanhos = StringBuilder() // o tamanho de cada amostra no último segundo, em décimos de m/s²
+    private val tamanhos = mutableListOf<Double>() // o tamanho de cada aceleração do último segundo, em m/s²
 
     private val sentidos = SentidosDaCaminhada()
     private var marcas = 0
@@ -84,11 +80,7 @@ class TesteDoGps : ComponentActivity() {
 
     private val acelerometro = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
-            val tamanho = sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble())
-            amostras++
-            soma += tamanho
-            somaDosQuadrados += tamanho * tamanho
-            tamanhos.append(' ').append(Math.round(tamanho * 10))
+            tamanhos += sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble())
         }
 
         override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -97,14 +89,11 @@ class TesteDoGps : ComponentActivity() {
     // A cada segundo: os satélites e o quanto o celular balançou (desvio do tamanho da aceleração, m/s²)
     private val porSegundo = object : Runnable {
         override fun run() {
-            val media = if (amostras > 0) soma / amostras else 0.0
-            val desvio = if (amostras > 1) sqrt((somaDosQuadrados / amostras - media * media).coerceAtLeast(0.0)) else 0.0
-            Log.i(TAG, String.format(Locale.ROOT, "Teste GPS: %s, balanço %.2f (%d amostras)", satelites, desvio, amostras))
-            Log.i(TAG, "Acel:$tamanhos")
-            tamanhos.setLength(0)
-            amostras = 0
-            soma = 0.0
-            somaDosQuadrados = 0.0
+            val media = tamanhos.average()
+            val desvio = if (tamanhos.size > 1) sqrt(tamanhos.sumOf { (it - media) * (it - media) } / tamanhos.size) else 0.0
+            Log.i(TAG, String.format(Locale.ROOT, "Teste GPS: %s, balanço %.2f (%d amostras)", satelites, desvio, tamanhos.size))
+            Log.i(TAG, tamanhos.joinToString("", "Acel:") { " ${Math.round(it * 10)}" }) // em décimos de m/s²
+            tamanhos.clear()
             sentidos.ligar(this@TesteDoGps) // já ligados, não faz nada; liberada nas Configurações no meio, liga
             principal.postDelayed(this, 1_000)
         }
