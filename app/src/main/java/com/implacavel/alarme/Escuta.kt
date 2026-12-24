@@ -338,7 +338,7 @@ class Escuta(
     private inner class Ouvido(private val vale: () -> Boolean) : RecognitionListener {
         override fun onPartialResults(partialResults: Bundle?) {
             if (!vale()) return
-            val texto = textoDe(partialResults) ?: return
+            val texto = hipotesesDe(partialResults).firstOrNull() ?: return
             escreveu()
             parcialEm = SystemClock.elapsedRealtime()
             falas.pedaco(texto, parcialEm)
@@ -393,10 +393,7 @@ class Escuta(
         override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 
-    /** O texto mais provável de um resultado do reconhecedor, se tiver alguma palavra (com barulho ele manda ""). */
-    private fun textoDe(resultado: Bundle?): String? = hipotesesDe(resultado).firstOrNull()
-
-    /** As hipóteses de um resultado, da mais provável pra menos, só as com alguma palavra. */
+    /** As hipóteses de um resultado, da mais provável pra menos, só as com alguma palavra (com barulho ele manda ""). */
     private fun hipotesesDe(resultado: Bundle?): List<String> =
         resultado?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().map { it.trim() }.filter { t -> t.any(Char::isLetterOrDigit) }
 
