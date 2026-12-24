@@ -3,7 +3,6 @@
 // não anda; parado, os bipes não param (com a localização ligada, o passo no ritmo cala, mesmo sem sinal). As regras e os tempos ficam em RegrasCaminhada.kt; a escada de bipes de quem fica parado, no AlarmeService.
 package com.implacavel.alarme
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -11,7 +10,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
@@ -185,7 +183,7 @@ class SentidosDaCaminhada {
         val gps = ctx.getSystemService(LocationManager::class.java)
         val sensores = ctx.getSystemService(SensorManager::class.java)
         try {
-            ouvirGps(gps, ouvinte)
+            gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, INTERVALO_GPS_MS, 0f, ouvinte, Looper.getMainLooper())
             sensores.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensores.registerListener(acelerometro, it, SensorManager.SENSOR_DELAY_GAME) }
                 ?: Log.w(TAG, "Caminhada: o celular não tem acelerômetro")
             this.gps = gps
@@ -479,15 +477,6 @@ private fun detalheDoFixo(origem: Fixo, atual: Fixo, local: Location, chegou: Lo
         num(a.passada, 2), num(a.deslocamento?.pelaPosicao), num(a.deslocamento?.pelaVelocidade),
         if (a.deslocamento?.confirma == true) " ✓" else "", a.soma / 1000, a.conferindo / 1000, a.confianca / 1000,
     )
-}
-
-/**
- * Pede ao GPS um fixo por segundo, mesmo parado (distância mínima 0), entregue no fio principal.
- * Sem a permissão, lança SecurityException; celular sem GPS, IllegalArgumentException.
- */
-@SuppressLint("MissingPermission") // quem chama trata a falta da permissão
-private fun ouvirGps(gps: LocationManager, ouvinte: LocationListener) {
-    gps.requestLocationUpdates(LocationManager.GPS_PROVIDER, INTERVALO_GPS_MS, 0f, ouvinte, Looper.getMainLooper())
 }
 
 /** Abre a localização nas Configurações, numa tarefa separada (como [Poder.abrirConfiguracao]), com um tempo sem a tela do alarme voltar por cima. */
