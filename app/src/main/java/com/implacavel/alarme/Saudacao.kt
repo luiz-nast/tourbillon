@@ -67,6 +67,9 @@ const val FALA_PROCURAR = "Good question, sir. Let me check that."
  */
 const val FALA_NAO_ENTENDI = "I did not get that, sir. Say it again."
 
+/** O maior prazo de quem chama [Voz.gravar] (SAUDACAO_MAX_MS, no AlarmeService): nenhuma fala de hoje fica com menos tempo. */
+private const val PRAZO_DA_GRAVACAO_MS = 20_000L
+
 /**
  * O sintetizador de voz do celular, em inglês, com uma voz instalada no celular ([vozSemInternet]): grava igual
  * com ou sem internet, sem esperar servidor. Criado quando o
@@ -115,6 +118,7 @@ class Voz(ctx: Context, fixas: Map<String, String>) {
     /**
      * Grava [texto] e chama [aoGravar] na thread principal com o arquivo (ou null, se não deu). Cada
      * pedido precisa de um [id] novo: uma gravação velha, que terminou depois, não chega no pedido seguinte.
+     * Sem resposta em [PRAZO_DA_GRAVACAO_MS], é null.
      */
     fun gravar(id: String, texto: String, aoGravar: (File?) -> Unit) {
         comecou[id] = SystemClock.elapsedRealtime()
@@ -124,6 +128,14 @@ class Voz(ctx: Context, fixas: Map<String, String>) {
             true -> sintetizar(id, texto)
         }
         esperando[id] = aoGravar
+        // Sintetizador mudo (nem onDone nem onError): sem o prazo, a Repeat ficava parada e sem bipes
+        handler.postDelayed({
+            naFila.remove(id)
+            esperando.remove(id)?.let {
+                Log.w(TAG, "Voz: \"$id\" sem resposta em ${PRAZO_DA_GRAVACAO_MS / 1000} s, segue sem a fala")
+                it(null)
+            }
+        }, PRAZO_DA_GRAVACAO_MS)
     }
 
     /** A música voltou: ninguém mais espera pelas falas em gravação. */
