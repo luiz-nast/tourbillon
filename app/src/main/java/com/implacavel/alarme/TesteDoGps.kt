@@ -42,8 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,6 +104,7 @@ class TesteDoGps : ComponentActivity() {
         }
     }
 
+    @SuppressLint("MissingPermission") // conferida antes de ligar
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
@@ -142,7 +141,7 @@ class TesteDoGps : ComponentActivity() {
                     onDispose { contador.desligar() }
                 }
                 Column(
-                    Modifier.fillMaxSize().background(Color(0xFFFDECEA)).verticalScroll(rememberScrollState()).padding(16.dp),
+                    Modifier.fillMaxSize().background(Cores.fundo).verticalScroll(rememberScrollState()).padding(Espaco.margem),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -159,23 +158,11 @@ class TesteDoGps : ComponentActivity() {
                 }
             }
         }
-        principal.postDelayed({ finish() }, minutos * 60_000L)
-    }
-
-    @SuppressLint("MissingPermission") // conferida no onCreate
-    override fun onStart() {
-        super.onStart()
-        if (isFinishing) return
+        // Aqui, e não no onStart: apagar a tela (o celular no bolso) não desliga os três
         gps.registerGnssStatusCallback(satelitesOuvinte, principal)
         sensores.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensores.registerListener(acelerometro, it, SensorManager.SENSOR_DELAY_GAME) }
         principal.post(porSegundo)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        gps.unregisterGnssStatusCallback(satelitesOuvinte)
-        sensores.unregisterListener(acelerometro)
-        principal.removeCallbacks(porSegundo)
+        principal.postDelayed({ finish() }, minutos * 60_000L)
     }
 
     // Os botões de volume marcam a troca de etapa do teste (e não mexem no volume)
@@ -187,6 +174,8 @@ class TesteDoGps : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        gps.unregisterGnssStatusCallback(satelitesOuvinte)
+        sensores.unregisterListener(acelerometro)
         principal.removeCallbacksAndMessages(null)
         Log.i(TAG, "Teste GPS: fechou")
         // Um instante pro gravador pegar a última linha
