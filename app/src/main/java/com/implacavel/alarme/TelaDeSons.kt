@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -54,7 +56,9 @@ private fun CorpoDosSons(escolhido: String?, onEscolher: (String?) -> Unit, para
     val ctx = LocalContext.current
     val escopo = rememberCoroutineScope()
     val sons by Sons.lista.collectAsStateWithLifecycle()
+    val nomes = remember(sons) { sons.map(Sons.Som::nome) }
     val padrao by Sons.padrao.collectAsStateWithLifecycle()
+    var removendo by remember { mutableStateOf<Sons.Som?>(null) }
     val adicionarSom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) escopo.launch {
             val novo = withContext(Dispatchers.IO) { Sons.adicionar(ctx, uri) }
@@ -66,21 +70,29 @@ private fun CorpoDosSons(escolhido: String?, onEscolher: (String?) -> Unit, para
     val player = remember { MediaPlayer() }
     var tocando by remember { mutableStateOf<String?>(null) }
     DisposableEffect(Unit) { onDispose { player.release() } }
-    fun tocar(chave: String, uri: Uri) {
+    fun parar() {
         player.reset()
-        if (tocando == chave) {
-            tocando = null
-            return
-        }
+        tocando = null
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { parar() }
+    fun naoTocou() {
+        tocando = null
+        Toast.makeText(ctx, "Could not play that sound.", Toast.LENGTH_LONG).show()
+    }
+    fun tocar(chave: String, uri: Uri) {
+        if (tocando == chave) return parar()
+        player.reset()
         runCatching {
             player.setDataSource(ctx, uri)
             player.setOnCompletionListener { tocando = null }
             player.setOnPreparedListener { it.start() }
+            // Sem ele, o erro do prepareAsync cai calado no OnCompletion
+            player.setOnErrorListener { _, _, _ ->
+                naoTocou()
+                true
+            }
             player.prepareAsync()
-        }.onSuccess { tocando = chave }.onFailure {
-            tocando = null
-            Toast.makeText(ctx, "Could not play that sound.", Toast.LENGTH_LONG).show()
-        }
+        }.onSuccess { tocando = chave }.onFailure { naoTocou() }
     }
     // O editor, que fica por baixo desta tela, também escuta o voltar do sistema (pra perguntar do "Discard changes?"): aqui o voltar é só este
     BackHandler(onBack = onVoltar)
@@ -96,14 +108,37 @@ private fun CorpoDosSons(escolhido: String?, onEscolher: (String?) -> Unit, para
             )
             sons.forEach { som ->
                 LinhaDoSom(
-                    nomeDoSom(som.nome, sons.map(Sons.Som::nome)), escolhido == som.nome, tocando == som.nome, { onEscolher(som.nome) },
-                    onRemover = if (paraUmAlarme) null else ({ Sons.remover(som.nome) }),
+                    nomeDoSom(som.nome, nomes), escolhido == som.nome, tocando == som.nome, { onEscolher(som.nome) },
+                    onRemover = if (paraUmAlarme) null else ({ removendo = som }),
                     onTocar = { tocar(som.nome, Uri.fromFile(som.arquivo)) },
                 )
             }
             Linha(onClick = { adicionarSom.launch(arrayOf("audio/*")) }, divisor = false, fim = { Icon(painterResource(R.drawable.ic_add), contentDescription = null, tint = Cores.tinta) }) {
                 Text("Add a sound from the phone", style = tipo(MaterialTheme.typography.bodyLarge))
             }
+        }
+    }
+
+    removendo?.let { som ->
+        val alarmes by Alarmes.lista.collectAsStateWithLifecycle()
+        val usam = alarmes.count { it.som == som.nome }
+        Dialogo(
+            "Remove this sound?",
+            onFechar = { removendo = null },
+            confirmar = {
+                BotaoDeTexto("Remove", {
+                    if (tocando == som.nome) parar()
+                    Sons.remover(som.nome)
+                    removendo = null
+                }, cor = Cores.destaque)
+            },
+            cancelar = { BotaoDeTexto("Cancel", { removendo = null }) },
+        ) {
+            Text(
+                "${nomeDoSom(som.nome, nomes)} will be deleted from the app." +
+                    (if (usam > 0) " $usam alarm${if (usam == 1) "" else "s"} will go back to the default sound." else "") +
+                    (if (padrao == som.nome) " The default will go back to the phone alarm ringtone." else ""),
+            )
         }
     }
 }

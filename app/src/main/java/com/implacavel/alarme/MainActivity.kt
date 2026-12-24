@@ -59,7 +59,8 @@ private fun Navegacao() {
     val ctx = LocalContext.current
     // Todas as telas da pilha ficam compostas (só a de cima aparece e responde): o editor guarda o que o dono já mexeu enquanto ele escolhe o som
     val pilha = remember { mutableStateListOf<Tela>(Tela.Principal) }
-    val voltar = { pilha.removeAt(pilha.lastIndex) }
+    // Dois toques podem chegar antes de a tela sair (Save grava na thread da tela): a Principal nunca sai
+    val voltar = { if (pilha.size > 1) pilha.removeAt(pilha.lastIndex) }
     BackHandler(pilha.size > 1) { voltar() }
 
     // No primeiro uso, o diálogo do sistema da permissão de notificação (o alarme é uma notificação de tela cheia)
