@@ -52,7 +52,7 @@ class CaminhadaTest {
 
         /**
          * [segundos] assim: passos a [hz] (0 = sem passo), indo a [v] m/s pro [rumo] (graus). O GPS mede a posição
-         * com [erro] (leste, norte) no segundo i, a velocidade [vGps] (null = a de verdade) e o rumo [rumoGps] (null
+         * com [erro] (leste, norte) no segundo i, a velocidade [vGps] (null = a de verdade; devolvendo null, o fixo vem sem velocidade) e o rumo [rumoGps] (null
          * = o de verdade, se andando), com [precisao]; [semFixo] pula o fixo do segundo.
          */
         fun fazer(
@@ -82,7 +82,7 @@ class CaminhadaTest {
                 val (el, en) = erro(i)
                 val f = fixo(
                     t, norteM = norte + en, lesteM = leste + el, precisao = precisao,
-                    velocidade = vGps?.invoke(i) ?: v.toFloat(), falso = falso,
+                    velocidade = if (vGps != null) vGps(i) else v.toFloat(), falso = falso,
                     rumo = if (rumoGps != null) rumoGps(i) else if (v >= 0.3) rumoAgora.toFloat() else null,
                 )
                 estas += detector.fixo(f, chegouMs = t + 150, contando = contando)
@@ -332,6 +332,37 @@ class CaminhadaTest {
         fraco.fazer(30, precisao = 30f)
         assertEquals(Movimento.IMPRECISO, fraco.fazer(60, hz = 1.8, v = 1.2, precisao = 30f).last().movimento)
         assertEquals(0L, fraco.somado)
+    }
+
+    @Test
+    fun passoComGpsFracoCalaOBipeESomaNada() {
+        // Debaixo de um prédio, o GPS a ±30 m: o passo no ritmo é sinal de vida, mas o tempo não anda
+        val p = Pessoa()
+        assertTrue(p.fazer(20, precisao = 30f).none { it.valeProBipe })
+        assertTrue(p.fazer(60, hz = 1.8, v = 1.2, precisao = 30f).drop(5).all { it.valeProBipe })
+        // O fixo atrasado também não esconde o passo
+        val ultimo = p.detector.passos.ultimoPasso!!
+        val atrasado = p.detector.fixo(fixo(ultimo - 5_000), chegouMs = ultimo, contando = true)
+        assertEquals("atrasado", atrasado.motivo)
+        assertTrue(atrasado.valeProBipe)
+        assertEquals(0L, p.somado + atrasado.soma)
+        // A localização falsa não cala nada, nem com passos
+        assertTrue(p.fazer(20, hz = 1.8, v = 1.2, falso = true).none { it.valeProBipe })
+        // O acelerômetro calou no meio do passo: `andando` fica preso, o sinal de vida não
+        val fim = p.detector.passos.ultimoPasso!!
+        assertTrue(p.detector.passoVivo(fim + 3_000))
+        assertFalse(p.detector.passoVivo(fim + 3_001))
+        assertTrue(p.detector.passos.andando)
+    }
+
+    @Test
+    fun passosSemVelocidadeNoGpsConferemMasNaoSomam() {
+        val p = Pessoa()
+        p.fazer(30)
+        val andando = p.fazer(30, hz = 1.8, v = 1.2, vGps = { null }).drop(5)
+        assertTrue(andando.all { it.valeProBipe && it.movimento == Movimento.CONFERINDO })
+        assertNull(andando.last().velocidade)
+        assertEquals(0L, p.somado)
     }
 
     @Test

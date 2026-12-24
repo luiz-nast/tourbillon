@@ -411,11 +411,18 @@ class DetectorDeCaminhada {
 
     fun acelerometro(tempoMs: Long, tamanho: Float) = passos.amostra(tempoMs, tamanho)
 
+    /** Passo no ritmo de quem anda, e recente: sem amostras do acelerômetro, [DetectorDePassos.andando] não cai sozinho. */
+    fun passoVivo(agora: Long): Boolean {
+        val ultimo = passos.ultimoPasso ?: return false
+        val cadencia = passos.cadencia ?: return false
+        return passos.andando && cadencia in CADENCIA_MIN..CADENCIA_MAX && agora - ultimo <= PARADO_SEM_PASSO_MS
+    }
+
     /** O [atual], que chegou em [chegouMs] (o mesmo relógio do fixo). */
     fun fixo(atual: Fixo, chegouMs: Long, contando: Boolean): Avaliacao {
         if (atual.falso) return Avaliacao(Movimento.FALSO, "falso")
-        if (!fixoValido(atual)) return Avaliacao(Movimento.IMPRECISO, "impreciso")
-        if (chegouMs - atual.tempoMs > FIXO_VELHO_MS) return Avaliacao(Movimento.IMPRECISO, "atrasado")
+        if (!fixoValido(atual)) return Avaliacao(Movimento.IMPRECISO, "impreciso", valeProBipe = passoVivo(chegouMs))
+        if (chegouMs - atual.tempoMs > FIXO_VELHO_MS) return Avaliacao(Movimento.IMPRECISO, "atrasado", valeProBipe = passoVivo(chegouMs))
         val t = atual.tempoMs
         val dt = ultimoTempo?.let { (t - it).coerceIn(0, PASSO_MAX_MS) } ?: 0L
         ultimoTempo = t
@@ -441,7 +448,7 @@ class DetectorDeCaminhada {
             rapidoDesde = null
         }
         val comecando = passos.andandoDesde?.let { t - it < COMECANDO_MS } == true
-        val comPasso = passos.andando && cadencia != null && cadencia in CADENCIA_MIN..CADENCIA_MAX
+        val comPasso = passoVivo(t)
         val gpsAnda = velocidade != null && velocidade >= VELOCIDADE_MIN && (incerteza ?: 0f) <= PRECISAO_VELOCIDADE_MAX
         val rapido = t < semContarAte || velocidade != null && velocidade > VELOCIDADE_MAX
         val porque = when {

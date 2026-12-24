@@ -1,6 +1,6 @@
 // Tela da etapa Walk da corrente, mostrada pela AlarmeActivity: o prazo pra sair de casa e a caminhada contada pelo
 // GPS e pelos passos (passos e metros, o que falta e a barra). Sem plano B: dentro de casa, sem sinal, com a localização desligada ou sem a permissão dela, o tempo
-// não anda e os bipes não param. As regras e os tempos ficam em RegrasCaminhada.kt; a escada de bipes de quem fica parado, no AlarmeService.
+// não anda; parado, os bipes não param (com a localização ligada, o passo no ritmo cala, mesmo sem sinal). As regras e os tempos ficam em RegrasCaminhada.kt; a escada de bipes de quem fica parado, no AlarmeService.
 package com.implacavel.alarme
 
 import android.annotation.SuppressLint
@@ -308,7 +308,8 @@ class ContadorDaCaminhada(
             return aoDefeito()
         }
         val leitura = recente(sentidos.leitura, agora)
-        val andando = leitura?.avaliacao?.valeProBipe == true
+        // Sem sinal nenhum, o passo no ritmo ainda é sinal de vida; com a localização desligada, não: a caminhada nunca acabaria, em silêncio
+        val andando = leitura?.avaliacao?.valeProBipe ?: (ligada && sentidos.detector.passoVivo(agora))
         if (andando != andavaAntes) Log.i(TAG, "Caminhada: ${retorno(leitura).second}, ${andadoMs / 1000} s de ${metaMs() / 1000}")
         // A cada segundo andando, e no instante em que parou: o serviço zera a escada de bipes
         if (andando && agora - ultimoAviso >= AVISO_ANDANDO_MS || andavaAntes && !andando) {
