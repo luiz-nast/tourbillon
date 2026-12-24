@@ -383,7 +383,7 @@ fun EtapaFim(alarme: Alarme, duracaoMs: Long, onFeito: () -> Unit) {
  *
  * Tocando na bolha do YouTube ou deslizando pra direita, a página do [youtube]: a câmera vira uma bolinha no canto
  * (CameraMovel) e continua valendo. Lá o deslize de lado fica desligado (o dedo é dos vídeos: um Short puxado pra cima
- * um pouco torto passava de página); volta-se tocando na bolinha ou no voltar. [pagina] é a casca das telas do alarme ([paginaCheia]: a Camera, em que o visor toma a sobra)
+ * um pouco torto passava de página); volta-se tocando na bolinha ou no voltar. [pagina] é a casca das telas do alarme
  * (topo e rodapé), que rola com [rolagem].
  */
 @Composable
@@ -392,7 +392,6 @@ fun EtapaOlhar(
     onDefeito: () -> Unit,
     youtube: YoutubeDaMissao,
     pagina: Pagina,
-    paginaCheia: Pagina,
     rolagem: ScrollState,
     camera: CameraDaMissao?,
     leituraDaCamera: LeituraDaCamera,
@@ -401,14 +400,14 @@ fun EtapaOlhar(
     // Tirar a permissão da câmera não é saída: sem ela, o único caminho é liberar de novo
     var respostas by remember { mutableIntStateOf(0) }
     if (!lidoAoVoltar(respostas) { Poder.CAMERA.liberado(ctx) }) {
-        pagina {
+        pagina(PosicaoDoHeroi.Centro) {
             AvisoComBotao("The camera has no permission.\nAllow it to turn off the alarm.", "Allow camera", onClick = pedirPoder(Poder.CAMERA) { respostas++ })
         }
         return
     }
     if (leituraDaCamera.leitura == Leitura.SEM_CAMERA) {
         // A câmera deu defeito (a permissão existe): sem como conferir os olhos, desliga no botão
-        pagina { AvisoComBotao("The camera is not working.", "Turn off", onClick = onDefeito) }
+        pagina(PosicaoDoHeroi.Centro) { AvisoComBotao("The camera is not working.", "Turn off", onClick = onDefeito) }
         return
     }
     // A câmera, o anel e a escada de bipes são do serviço (seguem com a tela fechada): aqui só se desenha
@@ -443,7 +442,7 @@ fun EtapaOlhar(
                     aviso?.let { PopupDoDegrau(it, Modifier.safeDrawingPadding().padding(start = Espaco.margem, top = Espaco.pequeno, end = Espaco.margem)) }
                 }
             } else {
-                paginaCheia {
+                pagina(PosicaoDoHeroi.Cheio) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Espaco.pequeno), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_olho), contentDescription = null, modifier = Modifier.size(20.dp), tint = cor)
                         Text(mensagemDaLeitura(leitura), style = MaterialTheme.typography.bodyLarge.let { if (olhando) it else it.copy(fontWeight = FontWeight.Medium) }, color = cor)

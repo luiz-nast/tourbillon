@@ -187,24 +187,18 @@ private fun TelaAlarme(alarme: Alarme) {
         val testes: (@Composable () -> Unit)? = noTeste?.let { e ->
             { BotoesDoTeste(e.indice, Cores.tinta, onIr = { AlarmeService.irPraEtapa(ctx, it) }, onCancelar = { AlarmeService.cancelarTeste(ctx) }) }
         }
-        val pagina: Pagina = { heroi -> Casca(maxHeight, rolagem, topo, rodape, aviso, testes, PosicaoDoHeroi.Centro, heroi) }
-        // O herói colado ao topo (a Walk depois do prazo: o status fica logo abaixo do nome, a sobra vai pro vão de baixo)
-        val paginaNoTopo: Pagina = { heroi -> Casca(maxHeight, rolagem, topo, rodape, aviso, testes, PosicaoDoHeroi.Topo, heroi) }
-        // O herói reparte a sobra com os próprios pesos, antes do pop-up e do rodapé (a Camera: o visor toma a sobra)
-        val paginaCheia: Pagina = { heroi -> Casca(maxHeight, rolagem, topo, rodape, aviso, testes, PosicaoDoHeroi.Cheio, heroi) }
-        // O mesmo, até o pé, sem pop-up nem rodapé (a Walk no prazo: as ondas ficam presas ao pé)
-        val paginaAtePe: Pagina = { heroi -> Casca(maxHeight, rolagem, topo, rodape, aviso, testes, PosicaoDoHeroi.AtePe, heroi) }
+        val pagina: Pagina = { posicao, heroi -> Casca(maxHeight, rolagem, topo, rodape, aviso, testes, posicao, heroi) }
         when {
             comemorando -> EtapaFim(alarme, duracao, onFeito = { AlarmeService.desligar(ctx) })
             liberado -> TelaDoAlarmeTocando(alarme, agora) { BotaoCheio("Turn off", { AlarmeService.desligar(ctx) }, Modifier.width(160.dp)) }
             // Logo depois de o celular reiniciar, a voz do Google só roda depois do primeiro desbloqueio
             !desbloqueado -> EtapaDesbloquear(alarme, agora)
             !silenciado -> EtapaFalar(alarme, agora, metaCamera, onStop = { AlarmeService.silenciar(ctx) })
-            saudando -> pagina { EtapaSaudacao(agora.hour, etapa?.etapa?.atividade) }
-            verificacao != null -> verificacao?.let { passo -> pagina { EtapaVerificacao(passo) } }
-            conversa != null -> conversa?.let { c -> pagina { EtapaConversa(c) } }
+            saudando -> pagina(PosicaoDoHeroi.Centro) { EtapaSaudacao(agora.hour, etapa?.etapa?.atividade) }
+            verificacao != null -> verificacao?.let { passo -> pagina(PosicaoDoHeroi.Centro) { EtapaVerificacao(passo) } }
+            conversa != null -> conversa?.let { c -> pagina(PosicaoDoHeroi.Centro) { EtapaConversa(c) } }
             caminhada != null -> caminhada?.let { c ->
-                (if (relogio < c.prazoAte) paginaAtePe else paginaNoTopo) {
+                pagina(if (relogio < c.prazoAte) PosicaoDoHeroi.AtePe else PosicaoDoHeroi.Topo) {
                     // Tudo vem do serviço, que soma e bipa com a tela fechada também
                     val s = sentidos
                     if (s == null) {
@@ -227,13 +221,12 @@ private fun TelaAlarme(alarme: Alarme) {
                 onDefeito = { AlarmeService.encerrarSemMissao(ctx) },
                 youtube = youtube,
                 pagina = pagina,
-                paginaCheia = paginaCheia,
                 rolagem = rolagem,
                 camera = camera,
                 leituraDaCamera = leituraDaCamera,
             )
             // Entre uma etapa e outra (um instante): a saudação, sem texto de começo
-            else -> pagina { EtapaSaudacao(agora.hour, null) }
+            else -> pagina(PosicaoDoHeroi.Centro) { EtapaSaudacao(agora.hour, null) }
         }
         // O jogo não tem casca: o pop-up do degrau (escuro) e, num teste, os botões de etapa ficam no pé dele, entre o direcional e o tiro
         if (partida != null) {
@@ -293,13 +286,13 @@ fun TelaDoAlarmeTocando(
 }
 
 /** O que a [Casca] recebe do herói: ele emite direto na coluna da casca, então os pesos dele repartem a sobra e, faltando lugar, a coluna rola. */
-internal typealias Pagina = @Composable (heroi: @Composable ColumnScope.() -> Unit) -> Unit
+internal typealias Pagina = @Composable (posicao: PosicaoDoHeroi, heroi: @Composable ColumnScope.() -> Unit) -> Unit
 
 /**
- * Onde a [Casca] põe o herói: [Centro] (altura natural, no meio do que sobra), [Topo] (natural, colado ao topo), [Cheio] (os pesos do
- * próprio herói tomam a sobra, antes do pop-up e do rodapé) e [AtePe] (o mesmo, até o pé: sem pop-up nem rodapé).
+ * Onde a [Casca] põe o herói: [Centro] (altura natural, no meio do que sobra), [Topo] (natural, colado ao topo: a Walk depois do prazo), [Cheio] (os pesos do
+ * próprio herói tomam a sobra, antes do pop-up e do rodapé: a Camera) e [AtePe] (o mesmo, até o pé, sem pop-up nem rodapé: a Walk no prazo).
  */
-private enum class PosicaoDoHeroi { Centro, Topo, Cheio, AtePe }
+enum class PosicaoDoHeroi { Centro, Topo, Cheio, AtePe }
 
 /** A altura abaixo da qual o herói de pesos ([Cheio], [AtePe]) não encolhe mais: o celular deitado ou pequeno rola a coluna em vez de espremer o herói. */
 private val PISO_DO_HEROI_CHEIO = 640.dp
