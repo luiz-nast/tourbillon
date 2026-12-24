@@ -35,6 +35,9 @@ import kotlin.math.sqrt
 /** Só pelo cabo ([BalancoPeloCabo]): o teste toca sem som e sem vibrar. Volta sozinho no fim do alarme ([Sirene.desligar]). */
 @Volatile var mudoPeloCabo = false
 
+/** O mudo do cabo só cala um alarme de teste: um de verdade que dispara no meio dele toca e vibra. */
+internal fun mudoVale(deTeste: Boolean?) = mudoPeloCabo && deTeste == true
+
 /**
  * O barulho do alarme: música ou toque em loop, falas e bipes, vibração contínua, e do começo ao fim
  * (inclusive com a música calada depois do "stop") outras mídias pausadas. Enquanto a música ou uma
@@ -147,12 +150,15 @@ class Sirene(private val ctx: Context) {
      * Música e volume vêm da foto do alarme [em]; a trava do volume vale até [desligar]. No [comeco]
      * (o disparo, ou a volta depois de o app cair), o volume vai pro de agora, exato: começa baixo mesmo
      * com o celular mais alto, e um app que caiu no meio de um bipe não deixa o alarme preso no degrau dele.
+     * Um alarme de verdade que toma o lugar de um teste ainda na música começa a dele, com vibração (o teste podia estar mudo).
      */
     fun preparar(em: EmAndamento, comeco: Boolean) {
+        val tomouDoTeste = tocando && foto?.alarme?.deTeste == true && !em.alarme.deTeste
         foto = em
         if (comeco) runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, piso(), 0) }
         handler.removeCallbacks(travarVolume)
         handler.post(travarVolume)
+        if (tomouDoTeste) tocar()
     }
 
     /** Som e vibração (do começo, se já estavam tocando). */
@@ -231,8 +237,8 @@ class Sirene(private val ctx: Context) {
         balancouEm = SEM_BALANCO
     }
 
-    /** 0 no teste mudo pelo cabo ([mudoPeloCabo]); senão 1. */
-    private fun som() = if (mudoPeloCabo) 0f else 1f
+    /** 0 no teste mudo pelo cabo ([mudoVale]); senão 1. */
+    private fun som() = if (mudoVale(foto?.alarme?.deTeste)) 0f else 1f
 
     /** Volume da música, de 0 a 1, relativo ao volume de alarme (a missão abaixa pra ouvir a voz). */
     fun volume(fator: Float) {
@@ -367,15 +373,18 @@ class Sirene(private val ctx: Context) {
         pararFala()
         volumeDoFalante = volume
         runCatching { audio.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0) }
-        falante = tocarArquivo(uri, emLoop = false)?.apply {
-            setVolume(ganho * som(), ganho * som())
-            setOnCompletionListener {
-                it.release()
-                if (falante === it) falante = null
-                aoTerminar()
-            }
+        val mp = tocarArquivo(uri, emLoop = false)
+        falante = mp
+        if (mp == null) return aoTerminar()
+        mp.setVolume(ganho * som(), ganho * som())
+        val fim = Runnable {
+            if (falante !== mp) return@Runnable
+            mp.release()
+            falante = null
+            aoTerminar()
         }
-        if (falante == null) aoTerminar()
+        mp.setOnCompletionListener { fim.run() }
+        handler.postDelayed(fim, mp.duration.coerceAtLeast(0) + FOLGA_FIM_DA_FALA_MS) // se o aviso do fim não vier, o som acaba assim mesmo
     }
 
     /**
@@ -482,7 +491,7 @@ class Sirene(private val ctx: Context) {
 
     @Suppress("DEPRECATION") // as APIs antigas só são usadas nas versões do Android que não têm as novas
     private fun vibrar() {
-        if (mudoPeloCabo) return
+        if (som() == 0f) return
         val v = if (Build.VERSION.SDK_INT >= 31) {
             ctx.getSystemService(VibratorManager::class.java).defaultVibrator
         } else {
@@ -508,7 +517,7 @@ class Sirene(private val ctx: Context) {
         /** Antes de uma fala depois de um silêncio longo, o tempo pra saída do alto-falante acordar ([falarDepoisDeAcordar]). */
         const val ACORDAR_ANTES_MS = 1_500L
 
-        /** Depois do tempo de uma fala, quanto ainda espera o aviso do fim dela antes de dar por terminada. */
+        /** Depois do tempo de uma fala ou de um som de aviso, quanto ainda espera o aviso do fim antes de dar por terminado. */
         const val FOLGA_FIM_DA_FALA_MS = 1_000L
 
         /** Depois do som do bipe, quanto o volume ainda fica no degrau dele: folga pro som sair do alto-falante. */
