@@ -8,22 +8,19 @@ import java.time.ZonedDateTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Ordem dos dias na tela: domingo primeiro, como nos calendários brasileiros (e americanos). */
-val ORDEM_DIAS = listOf(7, 1, 2, 3, 4, 5, 6)
-
 val NOME_CURTO_DIA = mapOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
 
 fun hhmm(hora: Int, minuto: Int): String = String.format(Locale.ROOT, "%02d:%02d", hora, minuto)
 
 fun hhmm(hora: LocalTime): String = hhmm(hora.hour, hora.minute)
 
-/** "Once", "Every day", "Weekdays", "Weekends" ou a lista, como "Sun, Wed". */
+/** "Once", "Every day", "Weekdays", "Weekends" ou a lista, o domingo primeiro, como "Sun, Wed". */
 fun resumoDias(dias: Set<Int>): String = when {
     dias.isEmpty() -> "Once"
     dias.size == 7 -> "Every day"
     dias == setOf(1, 2, 3, 4, 5) -> "Weekdays"
     dias == setOf(6, 7) -> "Weekends"
-    else -> ORDEM_DIAS.filter { it in dias }.joinToString(", ") { NOME_CURTO_DIA.getValue(it) }
+    else -> listOf(7, 1, 2, 3, 4, 5, 6).filter { it in dias }.joinToString(", ") { NOME_CURTO_DIA.getValue(it) }
 }
 
 /** "in 9 h 12 min", arredondando pra cima até o minuto seguinte. */

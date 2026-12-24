@@ -172,9 +172,6 @@ fun TelaDoEditor(
     }
 }
 
-/** Os dias na ordem da semana do Tourbillon, da segunda ao domingo (DayOfWeek.value). */
-private val ORDEM_SEMANA = (1..7).toList()
-
 // Compensam o padding vertical de 8 dp da Linha, que a maquete não tem; não são tokens do ui.md.
 private val FOLGA_DOS_DIAS = 3.dp // entre o texto dos dias e a linha Sound
 private val FOLGA_DO_CABECALHO = 23.dp // acima do "Chain"
@@ -214,7 +211,7 @@ private fun EscolhaDaHora(hora: Int, minuto: Int, onFechar: () -> Unit, onEscolh
 @Composable
 private fun SeletorDias(dias: Set<Int>, modifier: Modifier, onMudar: (Set<Int>) -> Unit) {
     Row(modifier.padding(horizontal = 26.dp)) {
-        ORDEM_SEMANA.forEach { dia ->
+        (1..7).forEach { dia ->
             val marcado = dia in dias
             Column(
                 Modifier.weight(1f).toggleable(marcado, role = Role.Checkbox) { onMudar(if (marcado) dias - dia else dias + dia) }
