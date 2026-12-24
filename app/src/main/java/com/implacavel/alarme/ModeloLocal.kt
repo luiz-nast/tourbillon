@@ -26,10 +26,14 @@ import com.google.ai.edge.litertlm.ThinkingConfig
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 /** O modelo: o arquivo do Hugging Face (litert-community/gemma-4-E2B-it-litert-lm), com o tamanho exato dele. */
 const val ARQUIVO_DO_MODELO = "gemma-4-E2B-it.litertlm"
 const val TAMANHO_DO_MODELO = 2_588_147_712L
+
+/** Quanto dura a volta à CPU: o processo vive dias, e uma falha da GPU pode ser passageira (ou o "cpu" do cabo, esquecido). */
+private const val SO_CPU_MS = 3_600_000L
 
 /** Memória livre pra carregar o modelo com folga (carregado, o app fica com ~520 MB: medido no S24 FE) sem o Android matar o app. */
 private const val MEMORIA_MINIMA = 1_500L * 1024 * 1024
@@ -106,7 +110,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         private val trabalho = Executors.newSingleThreadExecutor { Thread(it, "gemma").apply { isDaemon = true } }
 
         @Volatile private var engine: Engine? = null // carregado, pras conversas do mesmo alarme; só mexido na thread do modelo
-        @Volatile private var carregando = false // o [preparar] está carregando: a memória que ele ocupa não conta contra
+        @Volatile private var carregando = false // uma carga em curso ([carregado]): a memória que ela ocupa não conta contra
 
         /** O teste pelo cabo ([TesteDaIa]) está com o modelo dele: um alarme agora não carrega outro (não cabem os dois). */
         @Volatile var emTeste = false
@@ -120,7 +124,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
          */
         fun disponivel(ctx: Context): Boolean {
             if (emTeste) return false
-            if (engine != null || carregando) return true
+            if (carregando || engine != null) return true // nesta ordem: a carga que acaba entre as duas leituras já deixou o engine
             if ("arm64-v8a" !in Build.SUPPORTED_64_BIT_ABIS) return false
             if (arquivo(ctx)?.length() != TAMANHO_DO_MODELO) return false
             return memoriaLivre(ctx) >= MEMORIA_MINIMA
@@ -133,48 +137,42 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         /** Começa a carregar o modelo em segundo plano (pode chamar de novo: não carrega duas vezes). */
         fun preparar(ctx: Context) {
             val app = ctx.applicationContext
-            carregando = true
-            trabalho.execute {
-                try {
-                    runCatching { carregado(app) }
-                } finally {
-                    carregando = false
-                }
-            }
+            trabalho.execute { runCatching { carregado(app) } }
         }
 
-        /** Tira o modelo da memória, depois do que estiver em curso na thread dele. */
-        fun liberar() {
-            trabalho.execute {
-                fecharAvulsa()
-                engine?.let {
-                    Log.i(TAG, "IA do celular: modelo fora da memória")
-                    runCatching { it.close() }
-                }
-                engine = null
+        /** Tira o modelo da memória, depois do que estiver em curso na thread dele. Quem precisa dele já fora espera o [Future]. */
+        fun liberar(): Future<*> = trabalho.submit {
+            fecharAvulsa()
+            engine?.let {
+                Log.i(TAG, "IA do celular: modelo fora da memória")
+                runCatching { it.close() }
             }
+            engine = null
         }
 
         /** O modelo pronto, carregando agora se ainda não estava. Só na thread do modelo. Lança erro se não deu. */
         private fun carregado(ctx: Context): Engine {
             engine?.let { return it }
             val caminho = arquivo(ctx)?.path ?: error("sem a pasta do app")
-            // a GPU primeiro (medido no S24 FE, TesteDaIa na GPU: ler 1678 tokens leva 2,2 s na GPU e 12,9 s
-            // na CPU; a 1ª palavra, 2,2 s contra 13 s; escrever fica parecido). Se ela não abrir, a CPU, como antes.
-            if (!gpuFalhou && !soCpu) runCatching { return iniciar(ctx, caminho, Backend.GPU(), "GPU") }.onFailure { gpuFalhou = true }
-            return iniciar(ctx, caminho, Backend.CPU(), "CPU")
+            carregando = true
+            try {
+                // a GPU primeiro (medido no S24 FE, TesteDaIa na GPU: ler 1678 tokens leva 2,2 s na GPU e 12,9 s
+                // na CPU; a 1ª palavra, 2,2 s contra 13 s; escrever fica parecido). Se ela não abrir, a CPU, como antes.
+                if (SystemClock.elapsedRealtime() >= soCpuAte) {
+                    runCatching { return iniciar(ctx, caminho, Backend.GPU(), "GPU") }.onFailure { soCpuAte = SystemClock.elapsedRealtime() + SO_CPU_MS }
+                }
+                return iniciar(ctx, caminho, Backend.CPU(), "CPU")
+            } finally {
+                carregando = false
+            }
         }
 
-        /** A GPU não abriu uma vez: até o processo morrer, só a CPU (não paga a tentativa de novo a cada carga). */
-        @Volatile private var gpuFalhou = false
+        /** Até esta hora (elapsedRealtime), as cargas vão direto pra CPU: a GPU não abriu, ou o cabo pediu ([forcarCpu]). */
+        @Volatile private var soCpuAte = 0L
 
-        /** A bateria "CPU forçada" do Chiron, pelo cabo ([TesteDaIa] --es modelo cpu): só a CPU até o "gpu". */
-        @Volatile private var soCpu = false
-
-        /** Pelo cabo: o modelo sai da memória e a próxima carga vem só na CPU ([cpu]) ou tenta a GPU de novo, mesmo se ela falhou. */
+        /** Pelo cabo: o modelo sai da memória e a próxima carga vem só na CPU ([cpu], por [SO_CPU_MS]) ou tenta a GPU de novo, mesmo se ela falhou. */
         fun forcarCpu(cpu: Boolean) {
-            soCpu = cpu
-            gpuFalhou = false
+            soCpuAte = if (cpu) SystemClock.elapsedRealtime() + SO_CPU_MS else 0L
             liberar()
         }
 
@@ -215,7 +213,8 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         }
 
         /** Por que uma pergunta de fora com o prazo [ate] não vai pro modelo agora (null = vai): [semVez] com o alarme, o relógio e o backend de agora. */
-        fun semVezAgora(ate: Long): String? = semVez(ServicoDeIa.alarmeNaFrente(), ate, System.currentTimeMillis(), naCpu = gpuFalhou || soCpu)
+        fun semVezAgora(ate: Long): String? =
+            semVez(ServicoDeIa.alarmeNaFrente(), ate, System.currentTimeMillis(), naCpu = engine?.let { it.engineConfig.backend is Backend.CPU } ?: (SystemClock.elapsedRealtime() < soCpuAte))
 
         /**
          * Uma pergunta avulsa de outro app (o Chiron, pelo [ServicoDeIa]), com a [instrucao] dele, a [pergunta] e o prazo
@@ -245,7 +244,8 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
                     fecharAvulsa() // uma conversa que falhou não é reaproveitada
                     Log.w(TAG, "IA do celular: pergunta de fora sem resposta (${it.javaClass.simpleName}: ${it.message?.take(120)})")
                 }.getOrNull()
-                Log.i(TAG, "IA do celular: ${if (pergunta == null) "aquecida pro Chiron" else "pergunta de fora respondida"} em ${SystemClock.elapsedRealtime() - inicio} ms")
+                val feito = if (pergunta == null) "aquecida pro Chiron" else if (texto == null) "pergunta de fora sem resposta" else "pergunta de fora respondida"
+                Log.i(TAG, "IA do celular: $feito em ${SystemClock.elapsedRealtime() - inicio} ms")
                 handler.post { aoResponder(texto) }
                 // a pergunta foi pro histórico: a próxima já começa noutra, limpa
                 if (pergunta != null && avulsa != null) {
@@ -273,15 +273,16 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
          * ([pedidoComResultado]), até a fala de verdade. Sem [podeBuscar] (já buscou demais nesta conversa), ela
          * responde com o que sabe ([PEDIDO_SEM_BUSCA]); um segundo pedido de busca seguido também. Nunca para no meio:
          * a linha "SEARCH:" fica na memória da IA, e ela precisa ver a resposta pra conversa seguir fazendo sentido.
+         * A [pergunta] repetida com o resultado é a fala dele crua, sem o aviso de [pedidoDepoisDeInterrompida].
          */
-        internal fun trocar(conversa: Conversation, mensagem: String, podeBuscar: Boolean, aoProcurar: (String) -> Unit): Troca {
+        internal fun trocar(conversa: Conversation, mensagem: String, podeBuscar: Boolean, pergunta: String = mensagem, aoProcurar: (String) -> Unit): Troca {
             var texto = textoDe(conversa.sendMessage(mensagem))
             val consulta = consultaDaBusca(texto) ?: return Troca(texto, null)
             val pedido = if (podeBuscar) {
                 aoProcurar(consulta)
                 val resultado = Pesquisa.buscar(consulta)
                 Log.i(TAG, "IA do celular: pediu busca (\"${consulta.take(60)}\"): ${resultado?.length ?: 0} letras de resultado")
-                pedidoComResultado(consulta, resultado, pergunta = mensagem)
+                pedidoComResultado(consulta, resultado, pergunta)
             } else {
                 Log.i(TAG, "IA do celular: pediu busca demais, responde sem")
                 PEDIDO_SEM_BUSCA
@@ -388,7 +389,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
                 if (numero != pedidos || desligado) return@execute // cancelado enquanto carregava ou lia a instrução
                 val mensagem = naoOuvida?.let { pedidoDepoisDeInterrompida(it, fala) } ?: fala
                 naoOuvida = null
-                val troca = trocar(c, mensagem, podeBuscar = buscas < BUSCAS_MAX) { consulta ->
+                val troca = trocar(c, mensagem, podeBuscar = buscas < BUSCAS_MAX, pergunta = fala) { consulta ->
                     buscas++
                     handler.post { if (numero == pedidos && !desligado) aoProcurar?.invoke(consulta) }
                 }

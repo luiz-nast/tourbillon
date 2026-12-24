@@ -6,8 +6,8 @@
 //   adb logcat -s Implacavel
 // Pra comparar outro tamanho de conversa (em tokens), sem recompilar: --ei tokens 4096
 // Na GPU, como a manhã de verdade (que carrega a GPU primeiro). Na CPU, que lê a instrução em ~20 s: --ez gpu false
-// O modelo compartilhado (o do Chiron e da manhã) recarregado só na CPU, sem rodar o teste: --es modelo cpu; de volta à
-// GPU: --es modelo gpu (o processo que morre também volta à GPU)
+// O modelo compartilhado (o do Chiron e da manhã) recarregado só na CPU, sem rodar o teste: --es modelo cpu (vence em
+// 1 h); de volta à GPU antes disso: --es modelo gpu (o processo que morre também volta à GPU)
 // Com um alarme tocando, não roda, e um alarme que começa no meio dele fica sem a IA ([ModeloLocal.emTeste]): o
 // modelo do alarme e o do teste não cabem juntos na memória.
 package com.implacavel.alarme
@@ -33,6 +33,7 @@ import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /** O teste para antes disso: o Android dá uns 60 s pra um aviso de fundo terminar. */
@@ -86,11 +87,17 @@ class TesteDaIa : BroadcastReceiver() {
             return
         }
         ModeloLocal.emTeste = true
+        val inicio = SystemClock.elapsedRealtime() // o prazo do Android conta daqui, com a espera do modelo compartilhado
         val fim = goAsync()
         thread(name = "teste-da-ia") {
             try {
+                ModeloLocal.liberar().get(15, TimeUnit.SECONDS) // o compartilhado (o do Chiron) e o do teste não cabem juntos
+                if (Ajustes.emAndamento != null) {
+                    Log.w(TAG, "IA teste: um alarme começou, o teste não roda")
+                    return@thread
+                }
                 if (intent.getBooleanExtra("cancelar", false)) testarCancelamento(ctx.applicationContext, arquivo.path)
-                else testar(ctx.applicationContext, arquivo.path, intent.getIntExtra("tokens", CONTEXTO_TOKENS), intent.getBooleanExtra("gpu", true))
+                else testar(ctx.applicationContext, arquivo.path, intent.getIntExtra("tokens", CONTEXTO_TOKENS), intent.getBooleanExtra("gpu", true), inicio)
             } catch (e: Throwable) {
                 Log.w(TAG, "IA teste: falhou (${e.javaClass.simpleName}: ${e.message?.take(160)})")
             } finally {
@@ -108,13 +115,13 @@ class TesteDaIa : BroadcastReceiver() {
     }
 
     @OptIn(ExperimentalApi::class) // a medição de velocidade (ExperimentalFlags.enableBenchmark)
-    private fun testar(ctx: Context, caminho: String, tokens: Int, gpu: Boolean) {
-        val inicio = SystemClock.elapsedRealtime()
+    private fun testar(ctx: Context, caminho: String, tokens: Int, gpu: Boolean, inicio: Long) {
+        val antesDeCarregar = SystemClock.elapsedRealtime()
         Log.i(TAG, "IA teste: começando com $tokens tokens na ${if (gpu) "GPU" else "CPU"} (memória livre ${memoriaLivreMb(ctx)} MB, calor ${calor(ctx)})")
         ExperimentalFlags.enableBenchmark = true
         Engine(EngineConfig(modelPath = caminho, backend = if (gpu) Backend.GPU() else Backend.CPU(), maxNumTokens = tokens, cacheDir = ctx.cacheDir.path)).use { engine ->
             engine.initialize()
-            Log.i(TAG, "IA teste: modelo carregado em ${SystemClock.elapsedRealtime() - inicio} ms (memória do app ${memoriaDoAppMb(ctx)} MB)")
+            Log.i(TAG, "IA teste: modelo carregado em ${SystemClock.elapsedRealtime() - antesDeCarregar} ms (memória do app ${memoriaDoAppMb(ctx)} MB)")
             // Do tamanho de uma manhã de verdade: 5 manchetes (inventadas, do jeito do Google Notícias), as metas cheias, o
             // que ele contou de si e as anotações de uma manhã de antes
             val manchetes = MANCHETES_DE_TESTE.take(MANCHETES_MAX)
