@@ -16,10 +16,10 @@ import android.util.Log
  * [idioma] pedido (null = o do sistema), de preferência offline, e recomeça sozinho depois de cada frase,
  * silêncio ou erro passageiro. [onOuviu] recebe tudo que ele ouve, ainda no meio da fala. Com [juntar],
  * vale também o que ele já ouviu antes (até [PALAVRAS_JUNTAS]): a frase pode sair em pedaços, com
- * pausa no meio. Depois de [LIMITE_FALHAS] erros seguidos (ou na hora, sem o idioma), ou se o
- * reconhecedor ficar [ESPERA_RESPOSTA_MS] sem dar sinal de vida (o serviço do Google caiu), avisa
- * [onIndisponivel]. O log mostra o que ele ouviu. Tudo roda na thread principal. (A conversa com a IA tem um
- * ouvido só dela, a [Escuta].)
+ * pausa no meio; e o reconhecedor que falhou dá lugar a um novo. Depois de [LIMITE_FALHAS] erros
+ * seguidos (ou na hora, sem o idioma), ou se o reconhecedor ficar [ESPERA_RESPOSTA_MS] sem dar sinal de
+ * vida (o serviço do Google caiu), avisa [onIndisponivel]. O log mostra o que ele ouviu. Tudo roda na
+ * thread principal. (A conversa com a IA tem um ouvido só dela, a [Escuta].)
  */
 class Ouvinte(
     private val ctx: Context,
@@ -53,8 +53,12 @@ class Ouvinte(
             return
         }
         Log.i(TAG, "Voz: escutando")
-        reconhecedor = SpeechRecognizer.createSpeechRecognizer(ctx).also { it.setRecognitionListener(this) }
+        criar()
         escutar()
+    }
+
+    private fun criar() {
+        reconhecedor = SpeechRecognizer.createSpeechRecognizer(ctx).also { it.setRecognitionListener(this) }
     }
 
     fun parar() {
@@ -124,7 +128,13 @@ class Ouvinte(
             onIndisponivel()
             return
         }
-        reconhecedor?.cancel()
+        // O Android não religa o que caiu; no silêncio, um novo atrasaria o microfone. A STOP só muda depois de provada numa manhã de verdade
+        if (juntar && falhasSeguidas > 0) {
+            reconhecedor?.destroy()
+            criar()
+        } else {
+            reconhecedor?.cancel()
+        }
         escutarDeNovo(if (falhasSeguidas == 0) 100 else 800)
     }
 
