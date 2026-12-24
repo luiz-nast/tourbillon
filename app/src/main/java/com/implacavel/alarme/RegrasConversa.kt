@@ -255,7 +255,7 @@ private val NAO_CONTINUA = Regex(
     // "why not?", "why don't we", "I don't mind", "I can't wait" e "not done yet" são sins
     "\\b($RECUSA_FIRME|(?<!why )(not|don'?t)(?! (mind|done))|won'?t|(can'?t|cannot)(?! wait))\\b"
 )
-private val SIM_NO_COMECO = Regex("^\\W*((oh|well)\\W+)*(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course(?! not)|go on|keep going|let'?s)\\b")
+private val SIM_NO_COMECO = Regex("^\\W*((oh|well|i think|i guess)\\W+)*(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course(?! not)|go on|keep going|let'?s)\\b")
 private val SIM_CONTINUA = Regex(
     "\\b(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course|let'?s|let us|go on|keep going|keep talking|" +
         "not done|continue|go ahead|why not|sim|claro|bora|quero|vamos)\\b|" +
