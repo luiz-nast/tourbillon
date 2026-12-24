@@ -15,4 +15,14 @@ class EscutaTest {
             falaComAlternativas("Nice, I slept well", listOf("Knife, I slept well", "Nice, I slept while", "Knife, I slept well", "Mice, I slept well")),
         )
     }
+
+    @Test
+    fun aRespostaDeUmaOuDuasPalavrasVaiMarcada() {
+        assertEquals("Yeah\n(He said only one or two words.)", falaComAlternativas("Yeah", emptyList()))
+        assertEquals("I slept well", falaComAlternativas("I slept well", emptyList()))
+        assertEquals(
+            "Not much\n(The speech recognizer also heard: \"Not mush\".)\n(He said only one or two words.)",
+            falaComAlternativas("Not much", listOf("Not mush")),
+        )
+    }
 }

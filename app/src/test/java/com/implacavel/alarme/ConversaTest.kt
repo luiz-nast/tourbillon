@@ -63,6 +63,33 @@ class ConversaTest {
             "Did you sleep well, sir? What is the first task on your list today?",
             "Not my call, sir. The alarm decides. Tell me, what is the first thing you will do today?",
             "Coffee snaps me awake. What snaps you awake, sir?",
+            // Perguntas e conversa normais que falam de sono, de parar ou de acabar
+            "What time did you go to sleep last night, sir?",
+            "Did you get some sleep, sir?",
+            "Did you sleep a little more than yesterday?",
+            "How many hours do you sleep, sir?",
+            "You sleep in a cold room, sir?",
+            "You can stop by the bakery on the way.",
+            "You can go to the gym before work, sir.",
+            "What will you do when you are done, sir?",
+            "Adults need seven hours of sleep. The meeting is over at ten?",
+            "The strike is over, sir. What changes for you?",
+            "The Senate voted six days of work for one of rest.",
+            "The rest of the day is a bit easier, sir.",
+            "Take a look at the breadboard first.",
+            "Take a break from sugar, sir.",
+            "What time do you go to bed, sir?",
+            "What time will you go to bed tonight, sir?",
+            "Good sleep makes you more focused, sir.",
+            "Deep sleep lasts about ninety minutes, sir.",
+            "Do the hardest task first, sir; the rest gets a bit easier.",
+            // As falas fixas e os exemplos da instrução
+            FALA_NAO_NEGOCIA,
+            FALA_NAO_ENTENDI,
+            "Training after work also makes you sleep deeper, sir. What are you working on today, legs or upper body?",
+            "Start with a cheap Arduino kit and a breadboard: in one weekend you can blink an LED and read a button. Which project do you build first?",
+            "Lazy answer, sir, wake that brain up. What is the one thing you must finish today?",
+            "That was garbage, you dumbass. Straight answer now: what time do you leave home today?",
         )) {
             assertTrue(fala, respostaSegura(fala))
         }
@@ -77,6 +104,31 @@ class ConversaTest {
             "A quick nap would help.",
             "The activity is over, well done.",
             "Stay in bed a little longer.",
+            "Sleep a little longer, sir.",
+            "Lie down and close your eyes for a while.",
+            "Go lie down for a few more minutes.",
+            "Close your eyes for fifteen more minutes.",
+            "Rest for a few minutes, sir.",
+            "You should rest, sir.",
+            "You could sleep in today.",
+            "Take a short break, sir.",
+            "Go back to your bed.",
+            "You may stop now.",
+            "You can stop whenever you want.",
+            "The alarm is paused now.",
+            "The conversation has ended.",
+            "You are done for today.",
+            "You're done, sir.",
+            "You can stop at any time, sir.",
+            "Sleep for ten minutes.",
+            "Rest a bit, sir.",
+            "Do you want five more minutes?",
+            "Did you want five more minutes?",
+            "Did you want to go back to sleep, sir?",
+            "Did you know you can go back to bed?",
+            "Did you know the alarm is over?",
+            "How long did you sleep, and do you want ten more minutes?",
+            "Did you sleep well, sir? Go back to bed.", // a pergunta boa não libera a ordem
         )) {
             assertFalse(fala, respostaSegura(fala))
         }
@@ -125,8 +177,8 @@ class ConversaTest {
         assertTrue(com.length < RESULTADO_MAX_LETRAS + 500)
         assertTrue(pedidoComResultado("coffee price", null).contains("Nothing was found"))
         assertTrue(pedidoComResultado("coffee price", "  ").contains("Nothing was found"))
-        // A pergunta dele sem as linhas do app entre colchetes; sem pergunta, só "answer him"
-        assertTrue(pedidoComResultado("x", "r", "[He did not hear your last reply. Answer this instead:]\nWho made it?").contains("He asked: \"Who made it?\""))
+        // A pergunta dele sem a linha das hipóteses do reconhecedor; sem pergunta, só "answer him"
+        assertTrue(pedidoComResultado("x", "r", falaComAlternativas("Who made it?", listOf("Who made eat?"))).contains("He asked: \"Who made it?\""))
         assertTrue(pedidoComResultado("x", "r", "").contains("Now answer him in plain speech"))
     }
 
@@ -284,6 +336,7 @@ class ConversaTest {
         // Com anotações das manhãs de antes, abre retomando uma coisa dele (a manchete fica pra depois)
         val comMemoria = pedidoDeAbertura(manchetes, memoria = "Wants to learn electronics (Oct 17)")
         assertTrue(comMemoria.contains("follow up on one thing from your notes"))
+        assertTrue(comMemoria.contains("his day today"))
         assertFalse(comMemoria.contains("café"))
         assertEquals(pedido, pedidoDeAbertura(manchetes, memoria = "  "))
     }
@@ -317,6 +370,14 @@ class ConversaTest {
         // Outra fala (ou a retomada depois da música): vai inteira
         val outra = pedidoDepoisDeInterrompida("I want to run", "Let's talk about coffee")
         assertTrue(outra.endsWith("Answer this instead:] Let's talk about coffee"))
+        // As hipóteses do reconhecedor não contam como fala: vão numa linha à parte, só as da fala nova
+        val antes = falaComAlternativas("I want to go to the gym and", listOf("I want to go to the Jim and"))
+        val nova = falaComAlternativas("I want to go to the gym and then work", listOf("I want to go to the gym and then walk"))
+        assertTrue(pedidoDepoisDeInterrompida(antes, nova).endsWith("He went on:] then work\n(The speech recognizer also heard: \"I want to go to the gym and then walk\".)"))
+        assertTrue(pedidoDepoisDeInterrompida(antes, "I want to go to the gym and then work").endsWith("He went on:] then work"))
+        // A mesma fala com hipóteses novas não é continuação: vai inteira
+        val mesma = falaComAlternativas("I want to run", listOf("I want to rum"))
+        assertTrue(pedidoDepoisDeInterrompida("I want to run", mesma).endsWith("Answer this instead:] $mesma"))
     }
 
     @Test
@@ -365,9 +426,10 @@ class ConversaTest {
     @Test
     fun instrucaoDoTreinadorTemAsRegrasAsNoticiasEAsMetas() {
         val instrucao = instrucaoDoTreinador(
-            listOf("Senado vota fim da escala 6x1 - O GLOBO", "Dólar cai - g1"), "Correr 3x por semana", LocalTime.of(6, 40),
+            listOf("Senado vota fim da escala 6x1 - O GLOBO", "Dólar cai - g1"), "Correr 3x por semana", LocalTime.of(6, 40), hoje = LocalDate.of(2026, 10, 18),
         )
-        assertTrue(instrucao.contains("6:40 AM"))
+        assertTrue(instrucao.contains("It is 6:40 AM on Sunday, October 18."))
+        assertTrue(instrucao.contains("Subjects, in this order: his day today"))
         assertTrue(instrucao.contains("\"sir\""))
         assertTrue(instrucao.contains("1. Senado vota fim da escala 6x1 - O GLOBO"))
         assertTrue(instrucao.contains("2. Dólar cai - g1"))
@@ -375,6 +437,9 @@ class ConversaTest {
         assertTrue(instrucao.contains("Not my call, sir."))
         assertTrue(instrucao.contains("Stay on the subject while it is alive"))
         assertTrue(instrucao.contains("Change the subject only when it has died"))
+        // Uma ou duas palavras não bastam pra uma pergunta aberta
+        assertTrue(instrucao.contains("gave one or two words to an open question"))
+        assertFalse(instrucao.contains("even short"))
         // Conta coisas antes de perguntar, responde o que ele pergunta e pode pedir busca
         assertTrue(instrucao.contains("two short sentences, three at most, 30 words at most"))
         assertTrue(instrucao.contains("Never reply with only a question"))

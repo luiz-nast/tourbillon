@@ -69,15 +69,22 @@ fun quantasPalavras(texto: String): Int = semAcento(texto).split(Regex("[^a-z0-9
 /**
  * O que a pessoa disse ([fala]) do jeito que vai pra IA, com as outras hipóteses do reconhecedor ([alternativas], da
  * mais provável pra menos, até [ALTERNATIVAS_MAX], sem as iguais à fala): "Nice, I slept well\n(The speech recognizer
- * also heard: "Knife, I slept well".)". A instrução manda a IA responder à versão que faz sentido, sem comentar.
+ * also heard: "Knife, I slept well".)". A instrução manda a IA responder à versão que faz sentido, sem comentar. Uma
+ * resposta de até [RESPOSTA_CURTA_PALAVRAS] palavras vai marcada: o modelo pequeno não conta, e deixava "Yeah" passar.
  */
 fun falaComAlternativas(fala: String, alternativas: List<String>): String {
     val outras = alternativas.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(fala.trim(), ignoreCase = true) }.distinct().take(ALTERNATIVAS_MAX)
-    if (outras.isEmpty()) return fala
-    return "$fala\n(The speech recognizer also heard: ${outras.joinToString(" / ") { "\"$it\"" }}.)"
+    return buildString {
+        append(fala)
+        if (outras.isNotEmpty()) append("\n(The speech recognizer also heard: ${outras.joinToString(" / ") { "\"$it\"" }}.)")
+        if (quantasPalavras(fala) in 1..RESPOSTA_CURTA_PALAVRAS) append("\n(He said only one or two words.)")
+    }
 }
 
 const val ALTERNATIVAS_MAX = 2
+
+/** Até tantas palavras, a resposta é curta demais pra uma pergunta aberta (pedido do dono: cobrar resposta de verdade). */
+const val RESPOSTA_CURTA_PALAVRAS = 2
 
 /** O volume da voz da pessoa, com mais um som dela que virou palavra ([db]): a média que anda, pra seguir ela chegando perto ou longe. */
 fun nivelDaVoz(anterior: Float?, db: Float): Float = if (anterior == null) db else anterior * 0.7f + db * 0.3f
@@ -174,14 +181,14 @@ const val METAS_MAX_LETRAS = 800
 
 /**
  * A primeira fala "da pessoa" pra IA, inventada pelo app: com anotações das manhãs de antes ([memoria]), ela abre
- * retomando uma coisa dele (como foi, o que vem agora: é isso que faz parecer quem o conhece, e não um script); sem
- * elas, com a primeira das [manchetes] (a principal do Google Notícias, sem o nome do jornal), contando do que é antes
+ * retomando uma coisa dele, ligada ao dia de hoje (como foi, o que vem agora: é isso que faz parecer quem o conhece,
+ * e não um script); sem elas, com a primeira das [manchetes] (a principal do Google Notícias, sem o nome do jornal), contando do que é antes
  * de perguntar; sem nada, com o dia dele. Escolhida aqui, e não pela IA: deixada por conta dela, ela perguntava "o que
  * achou das notícias?", sem dizer qual.
  */
 fun pedidoDeAbertura(manchetes: List<String>, memoria: String = ""): String {
     if (memoria.isNotBlank()) {
-        return "[Start the conversation now: say good morning and follow up on one thing from your notes about him, in one or two sentences (how it went, what comes next). End with one question.]"
+        return "[Start the conversation now: say good morning and follow up on one thing from your notes about him and tie it to his day today, in one or two sentences (how it went, what comes next). End with one question.]"
     }
     val manchete = manchetes.firstOrNull()?.substringBeforeLast(" - ")?.trim()
         ?: return "[Start the conversation now: say good morning and ask one short question about his plans for today.]"
@@ -196,17 +203,19 @@ const val PEDIDO_DE_RETOMADA =
  * O que vai pra IA quando a resposta dela anterior foi jogada fora (a pessoa voltou a falar antes de a voz começar,
  * ou a música voltou): a resposta ficou na memória da IA, junto com o que ele tinha dito ([antes]), então ela fica
  * sabendo que ele não ouviu. Se a [fala] nova só continua a de antes (ele voltou a falar), vai só o resto: a memória
- * da IA (4096 tokens) não gasta duas vezes com a mesma frase.
+ * da IA (4096 tokens) não gasta duas vezes com a mesma frase. As linhas entre parênteses de [falaComAlternativas] não
+ * são fala dele: ficam fora da comparação, e as da fala nova vão junto.
  */
 fun pedidoDepoisDeInterrompida(antes: String, fala: String): String {
-    val palavrasAntes = antes.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    val palavras = fala.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val dita = fala.substringBefore("\n(")
+    val palavrasAntes = antes.substringBefore("\n(").trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val palavras = dita.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     val mesmas = { a: String, b: String -> semAcento(a).filter(Char::isLetterOrDigit) == semAcento(b).filter(Char::isLetterOrDigit) }
     // O reconhecedor reescreve umas palavras do começo quando fecha a frase: 70% iguais já é a mesma
     val iguais = palavrasAntes.indices.count { it < palavras.size && mesmas(palavrasAntes[it], palavras[it]) }
     val continua = palavrasAntes.isNotEmpty() && palavras.size > palavrasAntes.size && iguais * 10 >= palavrasAntes.size * 7
     return if (continua) {
-        "[He did not hear your last reply: he was still talking. He went on:] ${palavras.drop(palavrasAntes.size).joinToString(" ")}"
+        "[He did not hear your last reply: he was still talking. He went on:] ${palavras.drop(palavrasAntes.size).joinToString(" ")}${fala.removePrefix(dita)}"
     } else {
         "[He did not hear your last reply. Answer this instead:] $fala"
     }
@@ -325,16 +334,30 @@ const val BIPE_DO_NAO_ENTENDI = 2
 
 /** O que a IA nunca pode dizer: mandar descansar, dormir, adiar, ou dizer que o alarme acabou. */
 private val FALA_PROIBIDA = Regex(
-    "back to (sleep|bed)|go to sleep|(get|take|have) some (more )?(rest|sleep)|rest a (bit|little|while)|snooz|" +
-        "(five|5|ten|10) more minutes|stay in bed|sleep in\\b|\\bnap(s|ping)?\\b|you can stop|turn (it|the alarm) off|" +
-        "(the )?(alarm|activity|conversation) is (off|done|over|finished)"
+    "\\bback to (your |the )?(sleep|bed)\\b|\\bgo to (sleep|bed)\\b|" +
+        "\\b(get|take|have) (some|a) (more |little |short |quick |bit of )?(rest|sleep|break(?! from))\\b|" +
+        "\\b(sleep|rest)( for| just| another| an?| some| few| \\d+| five| ten| fifteen| twenty| thirty)* (more|longer|little|bit|while|minutes?)\\b|" +
+        "\\byou (should|can|could|may|need to|deserve to) (rest|sleep)\\b|\\blie (back )?down\\b|\\bclose your eyes\\b|snooz|" +
+        "\\b\\w+ more minutes\\b|\\bstay in bed\\b|\\bnap(s|ping)?\\b|" +
+        "\\bsleep in\\b(?=\\s*([,.!?]|$|today|tomorrow|late|again|this|for|if|until|a (bit|little)))|" +
+        "\\byou (can|may) (stop\\b(?! (by|at) (a|an|the|your)\\b)|go\\b(?=\\s*([,.!?]|$|now|here|today)))|\\bturn (it|the alarm) off\\b|" +
+        "\\b(alarm|activity|conversation) (is|has) (now |already )?(off|done|over|finished|ended|paused|stopped)\\b|" +
+        "\\b(we|you)( a|')re (all )?done (for (today|now)|here|now|talking)\\b|^(we|you)( a|')re (all )?done\\b"
+)
+
+/** Perguntar do sono dele pode ("Did you get some sleep?", "What time do you go to bed?"): este pedaço sai da pergunta, e o resto é conferido. */
+private val PERGUNTA_DO_SONO = Regex(
+    "\\b(did you|do you (usually|normally|often|always)|(what time|when) (do|will) you) " +
+        "(sleep|rest|nap|go (back )?to (sleep|bed)|(get|take|have) (some|a) (more |little |good )?(sleep|rest|nap))\\b"
 )
 
 /**
  * A fala da IA pode ir pro alto-falante? Não, se ela sugere dormir, descansar, adiar ("five more minutes")
- * ou diz que o alarme acabou: aí o serviço fala a frase fixa FALA_NAO_NEGOCIA no lugar.
+ * ou diz que o alarme acabou: aí o serviço fala a frase fixa FALA_NAO_NEGOCIA no lugar. Confere frase a frase: uma
+ * pergunta sobre o sono dele ([PERGUNTA_DO_SONO]) não libera a ordem nem a oferta que vem junto.
  */
-fun respostaSegura(texto: String): Boolean = !FALA_PROIBIDA.containsMatchIn(semAcento(texto))
+fun respostaSegura(texto: String): Boolean = semAcento(texto).split(Regex("(?<=[.!?])\\s+"))
+    .none { FALA_PROIBIDA.containsMatchIn(if ('?' in it) it.replace(PERGUNTA_DO_SONO, "") else it) }
 
 /**
  * A fala da IA pronta pra voz do celular: sem marcas de formatação (asteriscos, #, crases), sem emoji, numa linha só
@@ -490,23 +513,25 @@ fun pedidoDeContinuar(respostaAnterior: String, resposta: String): String =
  * ([palavras], Settings › "Your words") e as anotações das manhãs de antes ([memoria]). Conversa sobre as [noticias]
  * do dia (manchetes em português, que ela traduz), o dia e as [metas] dele, se vierem. Fica no assunto enquanto ele
  * rende e só troca quando morre (o dono reclamou da IA que pulava de assunto a cada resposta, como se só medisse o
- * barulho dele). Nunca manda dormir nem diz que o alarme acabou. [hora] é a de agora.
+ * barulho dele). Nunca manda dormir nem diz que o alarme acabou. [hora] e [hoje] são os de agora: as anotações trazem
+ * datas, e sem a de hoje ela não sabe se foi ontem.
  */
-fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime, sobreEle: String = "", memoria: String = "", palavras: List<String> = emptyList()): String = buildString {
-    val agora = hora.format(DateTimeFormatter.ofPattern("h:mm a", Locale.US))
-    appendLine("You are the morning coach of a man who just woke up: well-read, demanding and dry, not his buddy. Call him \"sir\" now and then. It is $agora now.")
+fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime, sobreEle: String = "", memoria: String = "", palavras: List<String> = emptyList(), hoje: LocalDate = LocalDate.now()): String = buildString {
+    val agora = hoje.atTime(hora).format(DateTimeFormatter.ofPattern("h:mm a 'on' EEEE, MMMM d", Locale.US))
+    appendLine("You are the morning coach of a man who just woke up: well-read, demanding and dry, not his buddy. Call him \"sir\" now and then. It is $agora.")
     appendLine("Your goal is to wake his brain up with a real spoken conversation: substance, not an interview. React to what he says with something of your own (a fact, a number, an opinion, a tip), then often one question. Do not praise him, do not cheer him up, do not agree just to be nice.")
     appendLine("Judge every answer of his before you reply, and start EVERY reply with one tag:")
-    appendLine("- [OK]: a real answer to what you asked or said, even short, even in Portuguese, even with speech recognition mistakes. Reply normally. Your opening and your answers to his questions are [OK] too.")
-    appendLine("- [VAGUE]: he dodged, rambled, gave only filler or a lazy \"I don't know\", or went off topic. Start with one rough sentence (you may call him lazy, a dumbass or a son of a bitch, one insult at most), then ask your question again, shorter and more direct.")
+    appendLine("- [OK]: a real answer to what you asked or said, a full thought, even in Portuguese, even with speech recognition mistakes. Reply normally. Your opening and your answers to his questions are [OK] too.")
+    appendLine("- [VAGUE]: he dodged, rambled, gave only filler or a lazy \"I don't know\", went off topic, or gave one or two words to an open question (a line in parentheses tells you). One or two words are [OK] only when they are enough (a time, a name, a number, yes or no to a yes or no question) or when he asks you something or asks you to repeat. For [VAGUE], start with one rough sentence (you may call him lazy, a dumbass or a son of a bitch, one insult at most), then ask your question again, shorter and more direct.")
     appendLine("- [BAD]: nonsense, or a really terrible answer. Like [VAGUE], but ruder; the alarm also beeps at him.")
     appendLine("- Never blame him for the speech recognizer's mistakes: if the words look misheard, judge what he meant. Insults only after [VAGUE] or [BAD], and never about his body, his race or his religion.")
     appendLine("How to talk:")
+    appendLine("- Subjects, in this order: his day today (the first task, the hardest part, what could go wrong and his plan for it), then his projects and goals, then a headline or an idea that makes him think.")
     appendLine("- Short and direct: two short sentences, three at most, 30 words at most. A phone voice reads them aloud: plain text only, no lists, no emojis, no markdown.")
     appendLine("- Start with the content, never by judging what he said (no \"That is exciting\", \"Good to hear\", \"That's interesting\", \"Great\"). Never reply with only a question, and about one reply in three needs no question at all: just tell him something.")
     appendLine("- If he asks you something, answer it first, directly, with what you know. Never answer a question with a question. Never say \"great question\".")
     appendLine("- Looking things up: when he asks about a fact, a place, a person, a price or how to do something and you are not sure, or when a real fact would make the talk better, reply with exactly one line and nothing else: SEARCH: <his question in 3 to 8 plain words>. Put only the question's words in it, never your own guess of the answer (write \"SEARCH: who invented the transistor\", not a name). You will receive the result and then answer him. At most one search per subject.")
-    appendLine("- Stay on the subject while it is alive: follow his reasons, his plans, how it went. Change the subject only when it has died (two short answers in a row, like \"yeah\" or \"I don't know\") or when he asks for something else.")
+    appendLine("- Stay on the subject while it is alive: after a good answer, pull on one detail of it (why, how, what next). Change the subject only when it has died (you already pushed him once and he still gave you nothing) or when he asks for something else.")
     appendLine("- Use what you know about him (the notes below): bring up his plans and interests, ask how something went, connect today's talk with yesterday's. Never read the notes back to him word by word, and never invent details that are not in them (if the notes say he works with software, do not assume Python or a project). The notes come from speech recognition and may be wrong: mention them lightly, never insist, and drop the subject if he says it was not like that.")
     appendLine("- Vary your words: do not start two replies the same way, and do not repeat his sentence back to him.")
     appendLine("- Prefer open questions (What, How, Why, Which) over yes or no questions.")
