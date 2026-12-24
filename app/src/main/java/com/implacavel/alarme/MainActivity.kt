@@ -34,9 +34,7 @@ import java.time.ZonedDateTime
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // "Forçar parada" nas Configurações apaga os agendamentos do app; abrir o app os refaz. Só ao
-        // abrir, não ao recriar a tela (girar o celular): reagendar um alarme segundos depois da hora
-        // em que ele deveria tocar o joga pro dia seguinte.
+        // A partida do processo ([App]) já rearma; aqui é a reserva dela, e vale também com o processo vivo. Só ao abrir, não ao girar o celular
         if (savedInstanceState == null) Agendador.reagendarTodos(this)
         // O app é claro: ícones escuros nas barras do sistema
         enableEdgeToEdge(SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))

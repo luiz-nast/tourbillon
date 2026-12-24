@@ -263,7 +263,7 @@ internal fun textoDosDias(dias: Set<Int>, hora: Int, minuto: Int, agora: ZonedDa
 /** O [textoDosDias] sob os dias. Composable à parte pra o relógio não recompor o editor inteiro. */
 @Composable
 private fun TextoDosDias(dias: Set<Int>, hora: Int, minuto: Int) = Text(
-    textoDosDias(dias, hora, minuto, lidoAoVoltar(Triple(relogioACada(60_000), hora, minuto)) { ZonedDateTime.now() }),
+    textoDosDias(dias, hora, minuto, remember(relogioACada(60_000), hora, minuto) { ZonedDateTime.now() }),
     style = tipo(MaterialTheme.typography.bodyMedium),
     color = Cores.tinta2,
     modifier = Modifier.padding(start = Espaco.margem, top = Espaco.conteudo, end = Espaco.margem),

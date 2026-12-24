@@ -142,7 +142,7 @@ private fun CorpoDaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) 
     val alarmes by Alarmes.lista.collectAsStateWithLifecycle()
     val tocando by AlarmeService.tocando.collectAsStateWithLifecycle()
     val avisosDeRemedio by Ajustes.avisosDeRemedio.collectAsStateWithLifecycle()
-    val agora = lidoAoVoltar(relogioACada(60_000)) { ZonedDateTime.now() } // vira o dia sozinha; relida na volta, porque a espera para no sono profundo
+    val agora = agoraACada(60_000) // vira o dia sozinha
     val faltam = lidoAoVoltar { Poder.entries.filterNot { it.liberado(ctx) } }
     val hoje = agora.toLocalDate()
     val semana = semanaDe(hoje)
