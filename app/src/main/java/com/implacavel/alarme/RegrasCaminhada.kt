@@ -20,7 +20,6 @@ package com.implacavel.alarme
 
 import java.util.Locale
 import kotlin.math.acos
-import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -167,15 +166,8 @@ enum class Motivo {
 /** O fixo vale pra conta: não é localização falsa e tem precisão de rua ([PRECISAO_MAX_M]). */
 fun fixoValido(fixo: Fixo): Boolean = !fixo.falso && fixo.precisaoM != null && fixo.precisaoM <= PRECISAO_MAX_M
 
-/** Distância em metros entre dois fixos, pela fórmula de haversine (a Terra como uma esfera: de sobra pra passos). */
-fun distanciaM(a: Fixo, b: Fixo): Double {
-    val latA = Math.toRadians(a.latitude)
-    val latB = Math.toRadians(b.latitude)
-    val meioLat = sin((latB - latA) / 2)
-    val meioLon = sin(Math.toRadians(b.longitude - a.longitude) / 2)
-    val h = meioLat * meioLat + cos(latA) * cos(latB) * meioLon * meioLon
-    return 2 * RAIO_DA_TERRA_M * asin(sqrt(h.coerceIn(0.0, 1.0)))
-}
+/** Distância em metros entre dois fixos (o chão como um plano, [emMetros]: de sobra pra passos). */
+fun distanciaM(a: Fixo, b: Fixo): Double = emMetros(a, b).let { (leste, norte) -> hypot(leste, norte) }
 
 /** Onde [fixo] fica, em metros, a leste e ao norte da [origem] (o chão como um plano: de sobra pra uma caminhada). */
 fun emMetros(origem: Fixo, fixo: Fixo): Pair<Double, Double> {
