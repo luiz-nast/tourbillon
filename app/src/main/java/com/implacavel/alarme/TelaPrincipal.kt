@@ -123,10 +123,6 @@ private val DIA_CURTO = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 private val DIA_LONGO = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
 private val DIA_E_HORA = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH)
 
-/** A tela principal. [onEditar] recebe o alarme a editar, ou um novo (id de [Alarmes.novoId], ainda fora da lista); [onAjustes] abre os ajustes. */
-@Composable
-fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaInteira { CorpoDaPrincipal(onEditar, onAjustes) }
-
 /** O tipo do tema com a linha do ui.md inteira (sem aparar a primeira e a última), só nas telas da principal, do editor e dos sons. */
 @Composable
 internal fun ComLinhaInteira(conteudo: @Composable () -> Unit) =
@@ -136,8 +132,9 @@ internal fun ComLinhaInteira(conteudo: @Composable () -> Unit) =
 @Composable
 internal fun tipo(base: EstiloDeTexto) = LocalTextStyle.current.merge(base)
 
+/** A tela principal. [onEditar] recebe o alarme a editar, ou um novo (id de [Alarmes.novoId], ainda fora da lista); [onAjustes] abre os ajustes. */
 @Composable
-private fun CorpoDaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) {
+fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaInteira {
     val ctx = LocalContext.current
     val alarmes by Alarmes.lista.collectAsStateWithLifecycle()
     val tocando by AlarmeService.tocando.collectAsStateWithLifecycle()

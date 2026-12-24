@@ -77,17 +77,7 @@ fun TelaDoEditor(
     onExcluir: () -> Unit,
     onCancelar: () -> Unit,
     onSons: (atual: String?, aoEscolher: (String?) -> Unit) -> Unit,
-) = ComLinhaInteira { CorpoDoEditor(inicial, novo, onSalvar, onExcluir, onCancelar, onSons) }
-
-@Composable
-private fun CorpoDoEditor(
-    inicial: Alarme,
-    novo: Boolean,
-    onSalvar: (Alarme) -> Unit,
-    onExcluir: () -> Unit,
-    onCancelar: () -> Unit,
-    onSons: (atual: String?, aoEscolher: (String?) -> Unit) -> Unit,
-) {
+) = ComLinhaInteira {
     val base = remember { inicial }
     var hora by remember { mutableIntStateOf(base.hora) }
     var minuto by remember { mutableIntStateOf(base.minuto) }
@@ -280,10 +270,7 @@ private fun RodapeFixo(texto: String, onClick: () -> Unit) {
 
 /** O teste da corrente: monta uma corrente qualquer (o mesmo editor dos alarmes, gravada em [Ajustes]) e toca em 10 s (ou abre na hora, sem o "Ring first" dos Ajustes), com cada etapa bem mais curta. Nada é salvo num alarme. */
 @Composable
-fun TelaDoTeste(onVoltar: () -> Unit) = ComLinhaInteira { CorpoDoTeste(onVoltar) }
-
-@Composable
-private fun CorpoDoTeste(onVoltar: () -> Unit) {
+fun TelaDoTeste(onVoltar: () -> Unit) = ComLinhaInteira {
     val ctx = LocalContext.current
     val corrente by Ajustes.correnteDoTeste.collectAsStateWithLifecycle()
     // A IA do celular está pronta: o modelo copiado pro celular e memória livre
