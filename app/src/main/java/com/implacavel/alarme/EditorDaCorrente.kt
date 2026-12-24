@@ -38,10 +38,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,9 +66,12 @@ private val FOLGA_DO_ADD = 3.dp // "Add a step" desce isto abaixo da última lin
 @Composable
 fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, antes: Dp, teste: Boolean = false) {
     var aberta by remember { mutableStateOf<Int?>(null) }
-    var arrastando by remember { mutableStateOf<Int?>(null) }
+    // Se a corrente muda no meio do arraste, o gesto morre sem onDragCancel: a chave solta a linha
+    var arrastando by remember(corrente) { mutableStateOf<Int?>(null) }
     var deslocamento by remember { mutableFloatStateOf(0f) }
     val alturas = remember { mutableMapOf<Int, Int>() }
+    val haptico = LocalHapticFeedback.current
+    fun destinoAgora(de: Int) = destinoDoArraste(List(corrente.size) { alturas[it] ?: 0 }, de, deslocamento)
     fun mover(de: Int, para: Int) = onMudar(corrente.toMutableList().also { it.add(para, it.removeAt(de)) })
 
     // A 1ª linha tem folga própria: o cabeçalho cede parte do espaço dele pra ela, como na maquete
@@ -93,7 +98,13 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
             Modifier
                 .onSizeChanged { alturas[i] = it.height }
                 .zIndex(if (noArraste) 1f else 0f)
-                .graphicsLayer { translationY = if (noArraste) deslocamento else 0f }
+                .graphicsLayer {
+                    translationY = when (val de = arrastando) {
+                        null -> 0f
+                        i -> deslocamento
+                        else -> recuoDaVizinha(i, de, destinoAgora(de), alturas[de] ?: 0).toFloat()
+                    }
+                }
                 .then(if (noArraste) Modifier.background(Cores.fundo) else Modifier),
         ) {
             Linha(
@@ -105,9 +116,14 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
                         Modifier.size(48.dp).offset(x = Espaco.conteudo).pointerInput(i, corrente) {
                             detectDragGestures(
                                 onDragStart = { arrastando = i; deslocamento = 0f },
-                                onDrag = { mudanca, arraste -> mudanca.consume(); deslocamento += arraste.y },
+                                onDrag = { mudanca, arraste ->
+                                    mudanca.consume()
+                                    val anterior = destinoAgora(i)
+                                    deslocamento += arraste.y
+                                    if (destinoAgora(i) != anterior) haptico.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                },
                                 onDragEnd = {
-                                    val destino = destinoDoArraste(List(corrente.size) { alturas[it] ?: 0 }, i, deslocamento)
+                                    val destino = destinoAgora(i)
                                     arrastando = null
                                     deslocamento = 0f
                                     if (destino != i) {
@@ -223,4 +239,11 @@ internal fun destinoDoArraste(alturas: List<Int>, de: Int, deslocamento: Float):
     while (resto > 0 && destino < alturas.lastIndex && resto > alturas[destino + 1] / 2f) resto -= alturas[++destino]
     while (resto < 0 && destino > 0 && -resto > alturas[destino - 1] / 2f) resto += alturas[--destino]
     return destino
+}
+
+/** Quanto a linha [i] sai do lugar pra abrir espaço à etapa [de], de [altura] px, que cairia em [destino]. */
+internal fun recuoDaVizinha(i: Int, de: Int, destino: Int, altura: Int): Int = when (i) {
+    in de + 1..destino -> -altura
+    in destino..<de -> altura
+    else -> 0
 }

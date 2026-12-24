@@ -27,4 +27,12 @@ class EditorDaCorrenteTest {
         assertEquals(2, destinoDoArraste(alturas, 0, 900f))
         assertEquals(0, destinoDoArraste(alturas, 2, -150f))
     }
+
+    @Test
+    fun `as vizinhas do trecho abrem espaco pra etapa arrastada`() {
+        fun recuos(de: Int, destino: Int) = List(4) { recuoDaVizinha(it, de, destino, 72) }
+        assertEquals(listOf(0, -72, -72, 0), recuos(de = 0, destino = 2))
+        assertEquals(listOf(0, 72, 72, 0), recuos(de = 3, destino = 1))
+        assertEquals(listOf(0, 0, 0, 0), recuos(de = 1, destino = 1))
+    }
 }
