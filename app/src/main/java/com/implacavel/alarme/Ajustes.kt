@@ -203,7 +203,8 @@ object Ajustes {
     /** Chamado uma vez em [App.onCreate]. */
     fun carregar(ctx: Context) {
         prefs = ctx.prefsProtegidas("ajustes")
-        _volumeDaVoz.value = prefs.getFloat("volumeDaVoz", VOLUME_DA_VOZ).coerceIn(VOLUME_DA_VOZ_MIN, 1f)
+        // coerceIn deixa NaN passar, e a conta do volume cairia na primeira fala
+        _volumeDaVoz.value = (prefs.getFloat("volumeDaVoz", VOLUME_DA_VOZ).takeUnless { it.isNaN() } ?: VOLUME_DA_VOZ).coerceIn(VOLUME_DA_VOZ_MIN, 1f)
         _tempos.value = Tempos.deJson(JSONObject(prefs.all)) // as chaves das prefs são as do JSON dos Tempos
         _tocarAntes.value = prefs.getBoolean("tocarAntes", false)
         runCatching { prefs.getString("mapaDoTeste", null)?.takeIf { it in Mapa.ids } }
