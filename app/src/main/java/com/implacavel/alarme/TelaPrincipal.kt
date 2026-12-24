@@ -54,9 +54,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle as EstiloDeTexto
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -81,10 +84,12 @@ internal fun semanaDe(hoje: LocalDate): List<LocalDate> = (0L..6L).map { hoje.wi
 internal fun Alarme.tocaEm(dia: LocalDate, agora: ZonedDateTime): Boolean =
     if (dias.isEmpty()) minOf(proximoDisparo(agora).toLocalDate(), agora.toLocalDate().with(DayOfWeek.SUNDAY)) == dia else dia.dayOfWeek.value in dias
 
-/** Quando toca o primeiro dos alarmes ligados: "Next alarm Mon 04:50, in 6 h 50 min". */
-internal fun textoDoProximo(alarmes: List<Alarme>, agora: ZonedDateTime): String {
-    val proximo = alarmes.filter { it.ativo }.minOfOrNull { it.proximoDisparo(agora) } ?: return "No alarm is on."
-    return "Next alarm ${proximo.format(DIA_E_HORA)}, ${tempoAte(agora, proximo)}"
+/** Quando toca o primeiro dos alarmes ligados, com o dia e a hora em destaque: "Next alarm Mon 04:50, in 6 h 50 min". */
+internal fun textoDoProximo(alarmes: List<Alarme>, agora: ZonedDateTime) = buildAnnotatedString {
+    val proximo = alarmes.filter { it.ativo }.minOfOrNull { it.proximoDisparo(agora) } ?: return@buildAnnotatedString append("No alarm is on.")
+    append("Next alarm ")
+    withStyle(SpanStyle(Cores.tinta, fontWeight = FontWeight.Medium)) { append(proximo.format(DIA_E_HORA)) }
+    append(", ${tempoAte(agora, proximo)}")
 }
 
 /** O alarme novo ou editado de uma lista pra outra; só ligar ou desligar não conta. */
@@ -181,16 +186,14 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
             LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)) {
                 if (faltam.isNotEmpty()) {
                     item {
-                        Linha(onClick = onAjustes, divisor = false, fim = { Seta() }) {
-                            Text("Permissions needed", style = tipo(MaterialTheme.typography.bodyLarge))
-                            Text(faltam.joinToString { it.titulo }, style = tipo(MaterialTheme.typography.bodyMedium), color = Cores.tinta2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        val so = faltam.singleOrNull()
+                        LinhaDoPoder(so?.titulo ?: "${faltam.size} permissions", so?.explicacao ?: faltam.joinToString { it.titulo }, fim = { Seta() }, onClick = onAjustes)
                     }
                 }
                 item {
                     Text(
                         textoDoProximo(alarmes, agora),
-                        style = tipo(MaterialTheme.typography.bodyMedium),
+                        style = tipo(MaterialTheme.typography.bodyLarge),
                         color = Cores.tinta2,
                         modifier = Modifier.padding(horizontal = Espaco.margem, vertical = Espaco.pequeno),
                     )

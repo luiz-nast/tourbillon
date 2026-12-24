@@ -48,17 +48,17 @@ class TelaPrincipalTest {
 
     @Test fun oProximoEOMaisCedoDosLigados() {
         val alarmes = listOf(Alarme(1, 10, 0, ativo = false), Alarme(2, 7, 0), Alarme(3, 21, 0))
-        assertEquals("Next alarm Wed 21:00, in 11 h 19 min", textoDoProximo(alarmes, agora))
+        assertEquals("Next alarm Wed 21:00, in 11 h 19 min", textoDoProximo(alarmes, agora).text)
     }
 
     @Test fun oProximoDeSegundaASextaVistoNoDomingo() {
         val noite = ZonedDateTime.of(2026, 12, 13, 22, 0, 0, 0, ZoneId.of("America/Sao_Paulo"))
-        assertEquals("Next alarm Mon 04:50, in 6 h 50 min", textoDoProximo(listOf(Alarme(1, 4, 50, dias = (1..5).toSet())), noite))
+        assertEquals("Next alarm Mon 04:50, in 6 h 50 min", textoDoProximo(listOf(Alarme(1, 4, 50, dias = (1..5).toSet())), noite).text)
     }
 
     @Test fun semAlarmeLigadoNaoHaProximo() {
-        assertEquals("No alarm is on.", textoDoProximo(emptyList(), agora))
-        assertEquals("No alarm is on.", textoDoProximo(listOf(Alarme(1, 4, 50, ativo = false)), agora))
+        assertEquals("No alarm is on.", textoDoProximo(emptyList(), agora).text)
+        assertEquals("No alarm is on.", textoDoProximo(listOf(Alarme(1, 4, 50, ativo = false)), agora).text)
     }
 
     @Test fun salvoEONovoOuOEditadoENaoOInterruptor() {

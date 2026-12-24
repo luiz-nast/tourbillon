@@ -106,11 +106,11 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                 val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
                 // O vão até o grupo seguinte é o da maquete, medido do texto da última linha: 3 dp a mais depois do volume e da linha de duas linhas
                 Grupo("Permissions", duasLinhas = true, recuoFim = if (samsung) 0.dp else (-3).dp) {
-                    faltam.forEach { LinhaDoPoder(it, divisor = samsung || it != faltam.last(), onLiberar = liberar) }
+                    faltam.forEach { LinhaDoPoder(it.titulo, "${it.explicacao} Tap to allow.", divisor = samsung || it != faltam.last()) { liberar(it) } }
                     if (faltam.isEmpty()) {
                         Linha(divisor = samsung) {
                             Text("All allowed", style = MaterialTheme.typography.bodyLarge)
-                            Text("${Poder.entries.size} permissions", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+                            Text("The alarm can ring, listen and see you.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
                         }
                     }
                     if (samsung) {
@@ -251,15 +251,15 @@ private fun LinhaQueAbre(titulo: String, resumo: String, onClick: () -> Unit, di
     }
 }
 
-/** A linha de uma permissão do alarme que falta: o nome, a palavra "Needed" (destaque) e o motivo; o toque abre o pedido ([onLiberar]). */
+/** A linha do que falta liberar, aqui e na principal: o [titulo], a palavra "Needed" (destaque) e o [resumo]. */
 @Composable
-private fun LinhaDoPoder(poder: Poder, divisor: Boolean, onLiberar: (Poder) -> Unit) {
-    Linha(onClick = { onLiberar(poder) }, divisor = divisor) {
+internal fun LinhaDoPoder(titulo: String, resumo: String, divisor: Boolean = true, fim: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+    Linha(onClick = onClick, divisor = divisor, fim = fim) {
         Row(Modifier.fillMaxWidth()) {
-            Text(poder.titulo, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).alignByBaseline())
-            Text("Needed", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Cores.destaque, modifier = Modifier.alignByBaseline())
+            Text(titulo, style = tipo(MaterialTheme.typography.bodyLarge), modifier = Modifier.weight(1f).alignByBaseline())
+            Text("Needed", style = tipo(MaterialTheme.typography.bodyMedium), fontWeight = FontWeight.Medium, color = Cores.destaque, modifier = Modifier.alignByBaseline())
         }
-        Text("${poder.explicacao} Tap to allow.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+        Text(resumo, style = tipo(MaterialTheme.typography.bodyMedium), color = Cores.tinta2)
     }
 }
 
