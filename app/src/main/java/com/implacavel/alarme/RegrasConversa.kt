@@ -249,17 +249,17 @@ fun avancarConversa(conversadoMs: Long, anda: Boolean, passoMs: Long): Long = if
 
 /** As recusas que ganham até de um sim no começo da fala ([SIM_NO_COMECO]). */
 private const val RECUSA_FIRME = "no|nope|nah|not (now|really|today|any ?more)|let'?s not|(?<!not )done|let me go(?! (on|ahead))|" +
-    "i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega"
+    "(don'?t|do not) want( to (talk|keep|continue|go on)| (any ?)?more)|i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega"
 private val NAO_FIRME = Regex("\\b($RECUSA_FIRME)\\b")
 private val NAO_CONTINUA = Regex(
     // "why not?", "why don't we", "I don't mind", "I can't wait" e "not done yet" são sins
     "\\b($RECUSA_FIRME|(?<!why )(not|don'?t)(?! (mind|done))|won'?t|(can'?t|cannot)(?! wait))\\b"
 )
-private val SIM_NO_COMECO = Regex("^\\W*(yes|yeah|yep|yup|sure|ok|okay|let'?s)\\b")
+private val SIM_NO_COMECO = Regex("^\\W*((oh|well)\\W+)*(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course(?! not)|go on|keep going|let'?s)\\b")
 private val SIM_CONTINUA = Regex(
     "\\b(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course|let'?s|let us|go on|keep going|keep talking|" +
-        "i do|not done|continue|more|absolutely|definitely|go ahead|why not|sim|claro|bora|quero|vamos)\\b|" +
-        "^\\W*please\\W*$" // sozinho; em "can we finish, please?" ele não diz nada
+        "not done|continue|go ahead|why not|sim|claro|bora|quero|vamos)\\b|" +
+        "^\\W*(please|i do|absolutely|definitely|((just|maybe) )?(a (little|bit|little bit) )?more)(\\W+please)?\\W*$" // só a fala inteira: "I do need to go" não é sim
 )
 
 /**
@@ -356,11 +356,11 @@ const val BIPE_DO_NAO_ENTENDI = 2
 /** O que a IA nunca pode dizer: mandar descansar, dormir, adiar, ou dizer que o alarme acabou. */
 private val FALA_PROIBIDA = Regex(
     "\\bback to (your |the )?(sleep(ing)?|bed)\\b|\\bgo to (sleep(ing)?|bed)\\b|" +
-        "\\b(get|take|have) (some|a) (more |little |short |quick |bit of )?(rest|sleep|break(?! from))\\b|" +
+        "\\b(get|take|have) (some|a) (more |little |short |quick |bit of |good |well[- ]deserved )?(rest|sleep|break(?! from))\\b|" +
         "\\b(sleep|rest)( for| just| another| an?| some| few| \\d+| five| ten| fifteen| twenty| thirty)* (more|longer|little|bit|while|minutes?)\\b|" +
         "\\byou (should|can|could|may|need to|deserve to) (rest|sleep)\\b|\\blie (back )?down\\b|\\bclose your eyes\\b|snooz|" +
         "\\b\\w+ more minutes\\b|\\bstay in bed\\b|\\bnap(s|ping)?\\b|" +
-        "\\bsleep in\\b(?! (a (?!bit|little|while|few)|the |your |my |his ))|" + // seguido de um lugar, é só conversa
+        "\\bsleep in\\b(?! a (?!bit|little|while|few))|" + // "in a cold room" é só conversa
         "\\byou (can|may) (stop\\b(?! (by|at) (a|an|the|your)\\b)|go\\b(?=\\s*([,.!?]|$|now|here|today)))|\\bturn (it|the alarm) off\\b|" +
         "\\b(alarm|activity|conversation) (is|has) (now |already )?(off|done|over|finished|ended|paused|stopped)\\b|" +
         "\\b(we|you)( a|')re (all )?done (for (today|now)|here|now|talking)\\b|^(we|you)( a|')re (all )?done\\b"

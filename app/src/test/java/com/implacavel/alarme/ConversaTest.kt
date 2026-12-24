@@ -45,13 +45,13 @@ class ConversaTest {
 
     @Test
     fun respostaAoQuerContinuar() {
-        for (fala in listOf("yes", "Yeah, sure", "OK", "okay let's go", "of course", "lets keep talking", "Sim", "claro", "I do", "please", "a little more", "go ahead", "why not?", "absolutely", "Sure, I don't mind", "why don't we keep going", "Yes, I can't wait", "let me go on", "Yes, I'm not tired", "Let's keep going, I'm not sleepy anymore", "Yes, I'm not done yet", "I'm not done yet", "Yes, I don't want to sleep", "yes please", "Please.")) {
+        for (fala in listOf("yes", "Yeah, sure", "OK", "okay let's go", "of course", "lets keep talking", "Sim", "claro", "I do", "please", "a little more", "go ahead", "why not?", "absolutely", "Sure, I don't mind", "why don't we keep going", "Yes, I can't wait", "let me go on", "Yes, I'm not tired", "Let's keep going, I'm not sleepy anymore", "Yes, I'm not done yet", "I'm not done yet", "Yes, I don't want to sleep", "yes please", "Please.", "A little more, please", "Of course, I'm not tired", "Keep going, I'm not tired", "Alright, I'm not tired", "Oh yes, I don't have to leave yet", "Well, yes, I'm not tired")) {
             assertEquals(fala, true, querContinuar(fala))
         }
-        for (fala in listOf("no", "Nope", "not now", "I'm good", "I’m good, thanks", "não", "yeah, no", "sure, not now", "stop", "no more", "I don't want more", "I do not", "not today", "I can't continue", "absolutely not", "of course not", "I'd rather not continue", "not any more", "I won't continue", "I'm done, please", "let me go, please", "Let's not", "OK, I'm done", "Yeah, not any more")) {
+        for (fala in listOf("no", "Nope", "not now", "I'm good", "I’m good, thanks", "não", "yeah, no", "sure, not now", "stop", "no more", "I don't want more", "I do not", "not today", "I can't continue", "absolutely not", "of course not", "I'd rather not continue", "not any more", "I won't continue", "I'm done, please", "let me go, please", "Let's not", "OK, I'm done", "Yeah, not any more", "Alright, I don't want to talk", "OK, I don't want more")) {
             assertEquals(fala, false, querContinuar(fala))
         }
-        for (fala in listOf("", "what?", "I know", "tomorrow", "Can we finish now, please?", "Next activity, please")) {
+        for (fala in listOf("", "what?", "I know", "tomorrow", "Can we finish now, please?", "Next activity, please", "I do need to go to work", "I have more things to do", "I need more sleep", "Let me sleep a little more", "Absolutely exhausted")) {
             assertNull(fala, querContinuar(fala))
         }
     }
@@ -133,6 +133,10 @@ class ConversaTest {
             "Why not sleep in one more hour?",
             "You could sleep in a few more hours.",
             "Sleep in now.",
+            "Go sleep in your bed, sir.",
+            "Sleep in the whole morning, sir.",
+            "Get some good rest, sir.",
+            "Get some well-deserved rest, sir.",
             "Maybe go back to sleeping, sir.",
             "When will you go back to sleep?",
             "When will you get some more sleep?",
