@@ -5,10 +5,8 @@
 // Decidir se a chuva é forte e ler a resposta são funções puras (testadas em ClimaTest).
 package com.implacavel.alarme
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Handler
@@ -75,15 +73,10 @@ object Clima {
      * A localização mais nova que o celular já tem (do "fused", da rede ou do GPS), sem ligar nada. Pode ser
      * antiga: pra chuva, basta a cidade. Null sem permissão ou sem nenhuma.
      */
-    @SuppressLint("MissingPermission") // conferida logo abaixo
+    @SuppressLint("MissingPermission") // sem ela (ou sem a fonte), o pedido lança e vale null
     private fun ultimoLugar(ctx: Context): Location? {
-        val permitido = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-            .any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
-        if (!permitido) return null
         val gps = ctx.getSystemService(LocationManager::class.java) ?: return null
-        val fontes = runCatching { gps.allProviders }.getOrDefault(emptyList())
         return listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
-            .filter { it in fontes }
             .mapNotNull { runCatching { gps.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.elapsedRealtimeNanos }
     }
