@@ -14,13 +14,13 @@ fun hhmm(hora: Int, minuto: Int): String = String.format(Locale.ROOT, "%02d:%02d
 
 fun hhmm(hora: LocalTime): String = hhmm(hora.hour, hora.minute)
 
-/** "Once", "Every day", "Weekdays", "Weekends" ou a lista, o domingo primeiro, como "Sun, Wed". */
+/** "Once", "Every day", "Weekdays", "Weekends" ou a lista, na ordem dos círculos do editor, como "Wed, Sun". */
 fun resumoDias(dias: Set<Int>): String = when {
     dias.isEmpty() -> "Once"
     dias.size == 7 -> "Every day"
     dias == setOf(1, 2, 3, 4, 5) -> "Weekdays"
     dias == setOf(6, 7) -> "Weekends"
-    else -> listOf(7, 1, 2, 3, 4, 5, 6).filter { it in dias }.joinToString(", ") { NOME_CURTO_DIA.getValue(it) }
+    else -> (1..7).filter { it in dias }.joinToString(", ") { NOME_CURTO_DIA.getValue(it) }
 }
 
 /** "in 9 h 12 min", arredondando pra cima até o minuto seguinte. */

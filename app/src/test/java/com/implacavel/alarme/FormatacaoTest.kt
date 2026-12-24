@@ -22,7 +22,7 @@ class FormatacaoTest {
         assertEquals("Every day", resumoDias((1..7).toSet()))
         assertEquals("Weekdays", resumoDias(setOf(1, 2, 3, 4, 5)))
         assertEquals("Weekends", resumoDias(setOf(6, 7)))
-        assertEquals("Sun, Wed", resumoDias(setOf(3, 7)))
+        assertEquals("Wed, Sun", resumoDias(setOf(3, 7)))
     }
 
     @Test
