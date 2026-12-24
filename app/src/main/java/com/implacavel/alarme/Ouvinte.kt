@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -36,6 +37,7 @@ class Ouvinte(
     private var falhasSeguidas = 0
     private var jaOuvido = "" // com [juntar]: as falas que já terminaram
     private var ouvido = "" // tudo que já foi ouvido, com o parcial de agora
+    private var pedidoEm = 0L // quando pediu o microfone, pro log
 
     /** O reconhecedor parou de responder: vale como indisponível, pra aparecer o botão no lugar. */
     private val travou = Runnable {
@@ -75,6 +77,7 @@ class Ouvinte(
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             .apply { idioma?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) } }
+        pedidoEm = SystemClock.elapsedRealtime()
         reconhecedor?.startListening(pedido)
         aguardarResposta()
     }
@@ -138,7 +141,11 @@ class Ouvinte(
         escutarDeNovo(if (falhasSeguidas == 0) 100 else 800)
     }
 
-    override fun onReadyForSpeech(params: Bundle?) = aguardarResposta()
+    override fun onReadyForSpeech(params: Bundle?) {
+        aguardarResposta()
+        Log.i(TAG, "Voz: pronto em ${SystemClock.elapsedRealtime() - pedidoEm} ms")
+    }
+
     override fun onBeginningOfSpeech() = aguardarResposta()
     override fun onRmsChanged(rmsdB: Float) = aguardarResposta()
     override fun onBufferReceived(buffer: ByteArray?) = aguardarResposta()

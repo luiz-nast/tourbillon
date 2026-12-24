@@ -111,12 +111,14 @@ class Escuta(
     @Volatile private var cano: OutputStream? = null // a ponta do cano da sessão de agora do reconhecedor
     @Volatile private var pico = -120f // o som mais alto desde o último [resumo]
     @Volatile private var sons = 0 // quantos sons desde o último [resumo]
+    @Volatile private var perdidos = 0 // pedaços que não couberam na [fila] desde o último [resumo]
     @Volatile private var nivelDoSom = -120f // o volume do começo do som de agora (ou do último), em dB
     @Volatile private var somSemTexto = 0 // pedaços com som desde o último texto do reconhecedor ([SOM_SEM_TEXTO_QUADROS])
     private var leitura: ParcelFileDescriptor? = null // a outra ponta, nossa cópia (a do reconhecedor vai no pedido)
     private var reconhecedor: SpeechRecognizer? = null // um por sessão: o de uma sessão velha não fala mais
     private var sessao = 0 // muda a cada sessão aberta ou fechada: aviso de uma sessão velha não vale
     private val reabrir = Runnable { abrirSessao() }
+    private var parcialEm = 0L // quando chegou o último parcial
     private var falhasSeguidas = 0
 
     /** Liga o microfone e o reconhecedor. Falso (e [onIndisponivel] logo depois) se não deu. */
@@ -176,10 +178,11 @@ class Escuta(
     /** O volume do começo do som de agora, ou do último que acabou (dB): o mesmo que vai no [onSom], pra comparar igual com igual. */
     fun nivelDoUltimoSom(): Float = nivelDoSom
 
-    /** O ruído do quarto, o som mais alto e quantos sons desde a última vez (pro log, pra afinar o detector). */
-    fun resumo(): String = "piso ${detector.piso.toInt()} dB, pico ${pico.toInt()} dB, $sons sons".also {
+    /** O ruído do quarto, o som mais alto, quantos sons e quantos pedaços perdidos desde a última vez (pro log, pra afinar o detector). */
+    fun resumo(): String = "piso ${detector.piso.toInt()} dB, pico ${pico.toInt()} dB, $sons sons, $perdidos quadros perdidos".also {
         pico = -120f
         sons = 0
+        perdidos = 0
     }
 
     /** A thread do microfone: cada pedaço de 20 ms vai pro detector e pro cano (silêncio, enquanto surdo). */
@@ -233,6 +236,7 @@ class Escuta(
                 val paraOCano = if (surdoAgora) ShortArray(AMOSTRAS) else pedaco.copyOf()
                 if (!fila.offer(paraOCano)) {
                     fila.poll() // o reconhecedor atrasou: o pedaço mais velho fica pra trás
+                    perdidos++
                     fila.offer(paraOCano)
                 }
             }
@@ -336,7 +340,8 @@ class Escuta(
             if (!vale()) return
             val texto = textoDe(partialResults) ?: return
             escreveu()
-            falas.pedaco(texto, SystemClock.elapsedRealtime())
+            parcialEm = SystemClock.elapsedRealtime()
+            falas.pedaco(texto, parcialEm)
             onTexto(falas.texto)
         }
 
@@ -354,9 +359,15 @@ class Escuta(
 
         private fun fraseTerminada(resultado: Bundle?) {
             val hipoteses = hipotesesDe(resultado)
-            if (hipoteses.isEmpty()) return falas.fechouSemResultado()
+            val texto = hipoteses.firstOrNull() ?: return falas.fechouSemResultado()
             escreveu()
-            falas.terminou(hipoteses, SystemClock.elapsedRealtime())
+            val agora = SystemClock.elapsedRealtime()
+            if (falas.aberto.isNotEmpty()) {
+                // O final ganha ponto e maiúscula: isso não é mudança
+                val igual = texto.filter(Char::isLetterOrDigit).equals(falas.aberto.filter(Char::isLetterOrDigit), ignoreCase = true)
+                Log.i(TAG, "Escuta: final ${agora - parcialEm} ms depois do último parcial, texto ${if (igual) "igual" else "mudou"}")
+            }
+            falas.terminou(hipoteses, agora)
             onTexto(falas.texto)
         }
 
