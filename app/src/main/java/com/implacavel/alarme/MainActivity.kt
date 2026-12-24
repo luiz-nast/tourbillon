@@ -59,9 +59,10 @@ private fun Navegacao() {
     val ctx = LocalContext.current
     // Todas as telas da pilha ficam compostas (só a de cima aparece e responde): o editor guarda o que o dono já mexeu enquanto ele escolhe o som
     val pilha = remember { mutableStateListOf<Tela>(Tela.Principal) }
-    // Dois toques podem chegar antes de a tela sair (Save grava na thread da tela): a Principal nunca sai
-    val voltar = { if (pilha.size > 1) pilha.removeAt(pilha.lastIndex) }
-    BackHandler(pilha.size > 1) { voltar() }
+    // Dois toques podem chegar antes de a tela sair (Save grava na thread da tela): cada tela só fecha a si mesma, e a Principal nunca sai
+    fun fechar(tela: Tela) { if (pilha.size > 1 && pilha.last() === tela) pilha.removeAt(pilha.lastIndex) }
+    val deCima = pilha.last()
+    BackHandler(pilha.size > 1) { fechar(deCima) }
 
     // No primeiro uso, o diálogo do sistema da permissão de notificação (o alarme é uma notificação de tela cheia)
     val pedirNotificacao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -77,6 +78,7 @@ private fun Navegacao() {
     Box(Modifier.fillMaxSize()) {
         pilha.forEachIndexed { i, tela ->
             val aberta = i == pilha.lastIndex
+            val voltar = { fechar(tela) }
             Surface(if (aberta) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics { }, color = Cores.fundo) {
                 when (tela) {
                     Tela.Principal -> TelaPrincipal(onEditar = { pilha += Tela.Editor(it, novo = Alarmes.buscar(it.id) == null) }, onAjustes = { pilha += Tela.Ajustes })
