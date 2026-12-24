@@ -1679,14 +1679,6 @@ class AlarmeService : Service() {
         }
     }
 
-    /** A caminhada para: ondas e o GPS com [desligarGps] (seguindo pra uma Talk ou Walk, ele segue ligado). */
-    private fun pararCaminhada(desligarGps: Boolean) {
-        handler.removeCallbacks(fimDasOndas)
-        sirene.ondas(false)
-        desligarSentidos(comGps = desligarGps)
-        _caminhada.value = null
-    }
-
     /** O relógio da caminhada e, com [comGps], o GPS desligados (a música voltou, ou o alarme acabou). */
     private fun desligarSentidos(comGps: Boolean = true) {
         contador?.desligar()
@@ -1876,7 +1868,10 @@ class AlarmeService : Service() {
         voz?.cancelar()
         pararOuvinteDaFrase()
         desligarCamera()
-        pararCaminhada(desligarGps)
+        handler.removeCallbacks(fimDasOndas)
+        sirene.ondas(false)
+        desligarSentidos(comGps = desligarGps)
+        _caminhada.value = null
         _partida.value = null
         andandoNoJogo = false
         descartarResposta() // uma resposta que já tinha chegado e não foi dita: a IA fica sabendo
