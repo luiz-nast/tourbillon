@@ -2,12 +2,13 @@
 // coisas, fica no assunto, usa as anotações e pede a busca na internet quando ele pergunta um fato), anota a conversa
 // como no fim de uma manhã, e escreve no log as respostas, o tempo de carregar, o tempo até a primeira palavra, a
 // velocidade, a memória e o calor. Só dá pra chamar pelo cabo (o adb tem a permissão DUMP, que nenhum app comum tem):
-//   adb shell am broadcast -n com.implacavel.alarme/.TesteDaIa
+//   adb shell am broadcast -n com.implacavel.alarme/.TesteDaIa [um dos modos abaixo]
 //   adb logcat -s Implacavel
-// Pra comparar outro tamanho de conversa (em tokens), sem recompilar: --ei tokens 4096
-// Na GPU, como a manhã de verdade (que carrega a GPU primeiro). Na CPU, que lê a instrução em ~20 s: --ez gpu false
-// O modelo compartilhado (o do Chiron e da manhã) recarregado só na CPU, sem rodar o teste: --es modelo cpu (vence em
-// 1 h); de volta à GPU antes disso: --es modelo gpu (o processo que morre também volta à GPU)
+// (nada)                       o teste na GPU, como a manhã de verdade
+// --ez gpu false               o teste na CPU, que lê a instrução em ~20 s
+// --ei tokens 4096             o teste com outro tamanho de conversa (junta com o de cima)
+// --es modelo cpu|gpu          sem teste: o modelo compartilhado só na CPU (vence em 1 h ou com o processo), ou de volta à GPU
+// --es modo CAMINHADA|CAMERA|CONVERSA --ei segundos 120   sem teste: o Mistral vê essa etapa da manhã, sem alarme
 // Com um alarme tocando, não roda, e um alarme que começa no meio dele fica sem a IA ([ModeloLocal.emTeste]): o
 // modelo do alarme e o do teste não cabem juntos na memória.
 package com.implacavel.alarme
@@ -22,22 +23,20 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import com.google.ai.edge.litertlm.Backend
-import com.google.ai.edge.litertlm.Content
-import com.google.ai.edge.litertlm.Contents
-import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ExperimentalFlags
-import com.google.ai.edge.litertlm.SamplerConfig
-import com.google.ai.edge.litertlm.ThinkingConfig
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-/** O teste para antes disso: o Android dá uns 60 s pra um aviso de fundo terminar. */
+/** Depois disso, o teste não começa outra fala: o Android dá uns 60 s pra um aviso de fundo terminar. */
 private const val TESTE_MAX_MS = 55_000L
+
+/** O mesmo na CPU, onde uma fala sozinha passa de 5 s. */
+private const val TESTE_MAX_NA_CPU_MS = 45_000L
 
 /** Depois disso, o teste não começa as anotações (elas levam uns 10 s). */
 private const val ANOTAR_ATE_MS = 42_000L
@@ -74,7 +73,6 @@ class TesteDaIa : BroadcastReceiver() {
             Log.i(TAG, "IA teste: o modelo compartilhado ${if (backend == "cpu") "só na CPU" else "tenta a GPU"} a partir da próxima pergunta")
             return
         }
-        // --es modo CAMINHADA|CAMERA|CONVERSA [--ei segundos 120]: o Mistral vê essa etapa da manhã, sem alarme
         intent.getStringExtra("modo")?.let { etapa ->
             val segundos = intent.getIntExtra("segundos", 120).coerceIn(1, 600) // esquecida, some em 10 min
             FonteDoModo.fingido = etapa to System.currentTimeMillis() + segundos * 1000L
@@ -96,8 +94,7 @@ class TesteDaIa : BroadcastReceiver() {
                     Log.w(TAG, "IA teste: um alarme começou, o teste não roda")
                     return@thread
                 }
-                if (intent.getBooleanExtra("cancelar", false)) testarCancelamento(ctx.applicationContext, arquivo.path)
-                else testar(ctx.applicationContext, arquivo.path, intent.getIntExtra("tokens", CONTEXTO_TOKENS), intent.getBooleanExtra("gpu", true), inicio)
+                testar(ctx.applicationContext, arquivo.path, intent.getIntExtra("tokens", CONTEXTO_TOKENS), intent.getBooleanExtra("gpu", true), inicio)
             } catch (e: Throwable) {
                 Log.w(TAG, "IA teste: falhou (${e.javaClass.simpleName}: ${e.message?.take(160)})")
             } finally {
@@ -116,6 +113,7 @@ class TesteDaIa : BroadcastReceiver() {
 
     @OptIn(ExperimentalApi::class) // a medição de velocidade (ExperimentalFlags.enableBenchmark)
     private fun testar(ctx: Context, caminho: String, tokens: Int, gpu: Boolean, inicio: Long) {
+        val maxMs = if (gpu) TESTE_MAX_MS else TESTE_MAX_NA_CPU_MS
         val antesDeCarregar = SystemClock.elapsedRealtime()
         Log.i(TAG, "IA teste: começando com $tokens tokens na ${if (gpu) "GPU" else "CPU"} (memória livre ${memoriaLivreMb(ctx)} MB, calor ${calor(ctx)})")
         ExperimentalFlags.enableBenchmark = true
@@ -133,8 +131,8 @@ class TesteDaIa : BroadcastReceiver() {
                 Log.i(TAG, "IA teste: instrução lida em ${SystemClock.elapsedRealtime() - antesDaInstrucao} ms (${conversa.getTokenCount()} tokens)")
                 var buscas = 0
                 for (fala in FALAS_DE_TESTE) {
-                    if (SystemClock.elapsedRealtime() - inicio > TESTE_MAX_MS) {
-                        Log.w(TAG, "IA teste: passou de ${TESTE_MAX_MS / 1000} s, parando")
+                    if (SystemClock.elapsedRealtime() - inicio > maxMs) {
+                        Log.w(TAG, "IA teste: passou de ${maxMs / 1000} s, parando")
                         return
                     }
                     if (Ajustes.emAndamento != null) {
@@ -173,57 +171,6 @@ class TesteDaIa : BroadcastReceiver() {
             }
         }
         Log.i(TAG, "IA teste: fim em ${SystemClock.elapsedRealtime() - inicio} ms (calor ${calor(ctx)})")
-    }
-
-    /**
-     * Cancelar uma resposta no meio estraga a conversa? Uma fala inteira, outra cancelada no meio (uma vez já
-     * escrevendo, outra ainda lendo), e uma pergunta sobre o que só estava na cancelada: se a IA souber, o cancelado
-     * ficou na memória dela. Escreve no log as respostas e o tamanho da conversa (tokens) a cada passo.
-     */
-    private fun testarCancelamento(ctx: Context, caminho: String) {
-        Engine(EngineConfig(modelPath = caminho, backend = Backend.CPU(), maxNumTokens = CONTEXTO_TOKENS, cacheDir = ctx.cacheDir.path)).use { engine ->
-            engine.initialize()
-            val config = ConversationConfig(
-                systemInstruction = Contents.of("You are a friendly assistant. Answer in one short sentence."),
-                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.1),
-                prefillPrefaceOnInit = true,
-                maxOutputToken = 60,
-                thinkingConfig = ThinkingConfig(enableThinking = false),
-            )
-            fun texto(m: com.google.ai.edge.litertlm.Message) = m.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
-            // (nome, quanto espera pra cancelar, quanto espera depois do cancelamento antes do próximo pedido)
-            for ((nome, cancelaMs, esperaMs) in listOf(Triple("escrevendo, espera 500 ms", 1_500L, 500L), Triple("escrevendo, pede na hora", 1_500L, 0L), Triple("lendo, espera 500 ms", 30L, 500L))) {
-                engine.createConversation(config).use { c ->
-                    c.sendMessage("Hi! I'm getting ready for work, I'm a nurse.")
-                    val antesTokens = c.getTokenCount()
-                    val acabou = java.util.concurrent.CountDownLatch(1)
-                    val partes = StringBuilder()
-                    var primeiraEm = 0L
-                    val pediu = SystemClock.elapsedRealtime()
-                    c.sendMessageAsync(
-                        "My dog is called Max. Tell me a long story about Max.",
-                        object : com.google.ai.edge.litertlm.MessageCallback {
-                            override fun onMessage(message: com.google.ai.edge.litertlm.Message) {
-                                if (primeiraEm == 0L) primeiraEm = SystemClock.elapsedRealtime() - pediu
-                                partes.append(texto(message))
-                            }
-                            override fun onDone() { acabou.countDown() }
-                            override fun onError(throwable: Throwable) { acabou.countDown() }
-                        },
-                    )
-                    Thread.sleep(cancelaMs)
-                    c.cancelProcess()
-                    acabou.await(15, java.util.concurrent.TimeUnit.SECONDS)
-                    Thread.sleep(esperaMs)
-                    Log.i(TAG, "IA teste: cancelar ($nome): 1ª palavra em $primeiraEm ms, escreveu \"${partes.take(60)}\", tokens $antesTokens -> ${c.getTokenCount()}")
-                    for (pergunta in listOf("What is my dog's name? If I never told you, say exactly: I don't know.", "What is my job?")) {
-                        val antes = SystemClock.elapsedRealtime()
-                        val resposta = runCatching { texto(c.sendMessage(pergunta)) }.getOrElse { "ERRO ${it.message?.take(80)}" }
-                        Log.i(TAG, "IA teste: cancelar ($nome), \"$pergunta\" -> \"$resposta\" (${c.getTokenCount()} tokens, ${SystemClock.elapsedRealtime() - antes} ms)")
-                    }
-                }
-            }
-        }
     }
 
     private fun memoriaLivreMb(ctx: Context): Long =

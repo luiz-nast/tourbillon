@@ -55,15 +55,17 @@ class ServicoDeIa : Service() {
         when (msg.what) {
             PERGUNTAR -> atender(msg)
             AQUECER -> aquecer(msg)
-            OCUPADO -> msg.replyTo?.let { quem ->
-                val r = Message.obtain(null, RESPOSTA).apply { data = Bundle().apply { putBoolean("ocupado", alarmeNaFrente()) } }
-                runCatching { quem.send(r) }
-            }
+            OCUPADO -> msg.replyTo?.let { responder(it, Bundle().apply { putBoolean("ocupado", alarmeNaFrente()) }) }
         }
         true
     })
 
     override fun onBind(intent: Intent?): IBinder = mensageiro.binder
+
+    private fun responder(quem: Messenger, dados: Bundle) {
+        val resposta = Message.obtain(null, RESPOSTA).apply { data = dados }
+        runCatching { quem.send(resposta) }
+    }
 
     /** O Chiron abriu: o modelo carrega e lê a instrução dele já, pra a primeira pergunta não levar 20 s. */
     private fun aquecer(msg: Message) {
@@ -85,10 +87,7 @@ class ServicoDeIa : Service() {
         val quem = msg.replyTo ?: return
         val instrucao = instrucaoDe(msg)
         val pergunta = msg.data?.getString("prompt").orEmpty().take(PERGUNTA_MAX)
-        fun devolver(texto: String?) {
-            val resposta = Message.obtain(null, RESPOSTA).apply { data = Bundle().apply { putString("texto", texto.orEmpty()) } }
-            runCatching { quem.send(resposta) }
-        }
+        fun devolver(texto: String?) = responder(quem, Bundle().apply { putString("texto", texto.orEmpty()) })
         if (pergunta.isBlank()) return devolver(null)
         val ate = msg.data?.getLong(CHAVE_DO_PRAZO, 0L) ?: 0L
         ModeloLocal.semVezAgora(ate)?.let { motivo ->
