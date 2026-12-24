@@ -12,13 +12,6 @@ val locais = Properties().apply {
     if (arquivo.exists()) arquivo.inputStream().use { load(it) }
 }
 
-/** Valor de [chave] em local.properties (ou [padrao], se faltar ou estiver em branco) como texto Java do BuildConfig, entre aspas e escapado. */
-fun textoLocal(chave: String, padrao: String): String {
-    val valor = locais.getProperty(chave)?.trim()?.ifEmpty { null } ?: padrao
-    val escapado = valor.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
-    return "\"$escapado\""
-}
-
 android {
     namespace = "com.implacavel.alarme"
     compileSdk {
@@ -38,7 +31,8 @@ android {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
         // Metas do dono pra conversa da manhã (opcional). Em local.properties: METAS_URL=https://...
-        buildConfigField("String", "METAS_URL", textoLocal("METAS_URL", ""))
+        val metas = locais.getProperty("METAS_URL", "").trim().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+        buildConfigField("String", "METAS_URL", "\"$metas\"") // texto Java: entre aspas e escapado
     }
 
     buildTypes {
