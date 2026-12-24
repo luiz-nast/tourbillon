@@ -186,7 +186,7 @@ class CaminhadaTest {
         q.fazer(30)
         val balancando = q.fazer(180, hz = 2.0, forca = 3.0, vGps = { 1.2f }, rumoGps = { 90f }, erro = { r.nextGaussian() * 1.5 to r.nextGaussian() * 1.5 })
         assertEquals(0L, q.somado)
-        assertEquals("não saiu do lugar", balancando.last().motivo) // depois de 1 min conferindo, a tela fica vermelha
+        assertEquals(Motivo.NAO_SAIU_DO_LUGAR, balancando.last().motivo) // depois de 1 min conferindo, a tela fica vermelha
         assertTrue(balancando.last().valeProBipe) // mas quem balança está acordado: não bipa, só não soma
     }
 
@@ -200,9 +200,9 @@ class CaminhadaTest {
         // fica conferindo e, depois de 1 min, vermelho
         assertTrue(noLugar.drop(5).all { it.valeProBipe })
         assertEquals(Movimento.CONFERINDO, noLugar[30].movimento)
-        assertEquals("no lugar", noLugar[30].motivo)
+        assertEquals(Motivo.NO_LUGAR, noLugar[30].motivo)
         assertEquals(Movimento.PARADO, noLugar.last().movimento)
-        assertEquals("não saiu do lugar", noLugar.last().motivo)
+        assertEquals(Motivo.NAO_SAIU_DO_LUGAR, noLugar.last().motivo)
     }
 
     @Test
@@ -215,12 +215,12 @@ class CaminhadaTest {
         val coberto = p.fazer(60, hz = 1.8, vGps = { 0.2f })
         assertTrue("coberto somou ${coberto.sumOf { it.soma }} ms", coberto.sumOf { it.soma } >= 55_000)
         assertTrue(coberto.all { it.valeProBipe })
-        assertTrue(coberto.drop(15).all { it.movimento == Movimento.ANDANDO && it.motivo == "pelos passos" })
+        assertTrue(coberto.drop(15).all { it.movimento == Movimento.ANDANDO && it.motivo == Motivo.PELOS_PASSOS })
         // A confiança (até 90 s) acaba: fica conferindo e, em 1 min, a tela avisa que o GPS não vê. Ainda sem bipe
         val longo = p.fazer(120, hz = 1.8, vGps = { 0.2f })
         assertTrue("longo somou ${longo.sumOf { it.soma }} ms", longo.sumOf { it.soma } in 20_000..45_000)
         assertTrue(longo.all { it.valeProBipe })
-        assertEquals("não saiu do lugar", longo.last().motivo)
+        assertEquals(Motivo.NAO_SAIU_DO_LUGAR, longo.last().motivo)
         // Quem nunca andou na área aberta não tem confiança: os passos na cama (ou em casa) não somam nada
         val cama = Pessoa()
         cama.fazer(30)
@@ -236,14 +236,14 @@ class CaminhadaTest {
         p.fazer(30)
         val andando = p.fazer(60, v = 1.0)
         assertTrue("somou ${p.somado} ms", p.somado >= 45_000)
-        assertEquals("pelo GPS", andando.last().motivo)
+        assertEquals(Motivo.PELO_GPS, andando.last().motivo)
         assertTrue(andando.drop(4).all { it.valeProBipe })
         // Mais rápido que isso sem passo é bicicleta: não soma (mas quem pedala está acordado: não bipa)
         val bicicleta = Pessoa()
         bicicleta.fazer(30)
         val pedalando = bicicleta.fazer(60, v = 3.0)
         assertEquals(0L, bicicleta.somado)
-        assertEquals("sem passo", pedalando.last().motivo)
+        assertEquals(Motivo.SEM_PASSO, pedalando.last().motivo)
         assertEquals(Movimento.PARADO, pedalando.last().movimento)
     }
 
@@ -316,7 +316,7 @@ class CaminhadaTest {
         bicicleta.fazer(30)
         val pedalando = bicicleta.fazer(60, hz = 1.4, v = 3.0)
         assertEquals(0L, bicicleta.somado)
-        assertEquals("passada longa", pedalando.last().motivo)
+        assertEquals(Motivo.PASSADA_LONGA, pedalando.last().motivo)
         // Depois de ir rápido, nada conta por 30 s, nem andando
         val desceu = carro.fazer(20, hz = 1.8, v = 1.2)
         assertEquals(0L, desceu.sumOf { it.soma })
@@ -343,7 +343,7 @@ class CaminhadaTest {
         // O fixo atrasado também não esconde o passo
         val ultimo = p.detector.passos.ultimoPasso!!
         val atrasado = p.detector.fixo(fixo(ultimo - 5_000), chegouMs = ultimo, contando = true)
-        assertEquals("atrasado", atrasado.motivo)
+        assertEquals(Motivo.ATRASADO, atrasado.motivo)
         assertTrue(atrasado.valeProBipe)
         assertEquals(0L, p.somado + atrasado.soma)
         // A localização falsa não cala nada, nem com passos
@@ -513,6 +513,21 @@ class CaminhadaTest {
         assertEquals("7:12", tempoAndado(432_999)) // o que já foi: não arredonda pra cima
         assertEquals("0:28", tempoAndado(28_400))
         assertEquals("16:00", tempoAndado(minutos(16)))
+    }
+
+    @Test
+    fun aTelaDizOPorqueDeCadaLeitura() {
+        fun tela(movimento: Movimento, motivo: Motivo, precisao: Float? = 34.6f) = retorno(LeituraGps(Avaliacao(movimento, motivo), precisao, 0L))
+        assertEquals(false to "No GPS signal: go outside, away from buildings", retorno(null))
+        assertEquals(false to "GPS is catching up…", tela(Movimento.IMPRECISO, Motivo.ATRASADO))
+        assertEquals(false to "Weak GPS (±35 m): go outside, away from buildings", tela(Movimento.IMPRECISO, Motivo.IMPRECISO))
+        assertEquals(false to "Weak GPS: go outside, away from buildings", tela(Movimento.IMPRECISO, Motivo.IMPRECISO, null))
+        assertEquals(true to "Steps, but the GPS does not see you move yet: open sky helps", tela(Movimento.CONFERINDO, Motivo.NO_LUGAR))
+        // Sem passo, com o GPS vendo velocidade: devagar ainda confere; rápido é bicicleta
+        assertEquals(true to "Walking… checking", tela(Movimento.CONFERINDO, Motivo.SEM_PASSO))
+        assertEquals(false to "Only on foot counts", tela(Movimento.PARADO, Motivo.SEM_PASSO))
+        assertEquals(true to "Walking by your steps", tela(Movimento.ANDANDO, Motivo.PELOS_PASSOS))
+        assertEquals("não saiu do lugar", "${Motivo.NAO_SAIU_DO_LUGAR}") // no log sai o texto, não o nome
     }
 
     @Test

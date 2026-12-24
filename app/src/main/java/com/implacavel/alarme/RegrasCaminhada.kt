@@ -23,6 +23,7 @@ import kotlin.math.acos
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -73,20 +74,12 @@ private const val CADENCIA_MAX = 200f
 private const val PASSADA_MAX_M = 1.40f
 
 /**
- * A janela dos últimos fixos válidos em que a direção ([coerencia]) e o deslocamento ([andou]) são medidos. Era 8 s:
+ * A janela dos últimos fixos válidos em que o deslocamento ([andou]) é medido. Era 8 s:
  * andando devagar (abaixo de 0,83 m/s), o ponto não chegava a andar os 5 m nela e nunca confirmava.
  */
 private const val JANELA_MS = 12_000L
 
-/**
- * A direção, só pro log: na janela (até [RUMOS_USADOS] fixos com velocidade de pelo menos [RUMO_VELOCIDADE_MIN] e
- * rumo com incerteza até [RUMO_PRECISAO_MAX]), quanto a soma dos rumos pesados pela velocidade aponta pra algum lado
- * ([coerencia]). Andando reto dá ~0,95; nas curvas da piscina passou de 0,5 em 87 a 93% dos segundos; o braço
- * balançando dá rumo pra todo lado, perto de 0. Com menos de [RUMOS_MIN] rumos, null. Quem decide é [andou], que já
- * exige que a velocidade e o rumo somados cheguem a algum lugar.
- */
-private const val RUMOS_USADOS = 6
-private const val RUMOS_MIN = 5
+/** O rumo de um fixo só vale andando pelo menos a esta velocidade (m/s) e com a incerteza até esta (graus): parado, ele aponta pra qualquer lado. */
 private const val RUMO_VELOCIDADE_MIN = 0.3f
 private const val RUMO_PRECISAO_MAX = 45f
 
@@ -164,6 +157,27 @@ data class Fixo(
 
 /** O que um fixo do GPS diz da caminhada. CONFERINDO: andando, mas ainda sem ter saído do lugar (não somou ainda). */
 enum class Movimento { FALSO, IMPRECISO, PARADO, CONFERINDO, ANDANDO, RAPIDO_DEMAIS }
+
+/** O porquê de cada [Movimento]; o [texto] é como ele sai no log. */
+enum class Motivo(val texto: String) {
+    FALSO("falso"),
+    IMPRECISO("impreciso"),
+    ATRASADO("atrasado"),
+    RAPIDO("rápido"),
+    PASSADA_LONGA("passada longa"),
+    SEM_PASSO("sem passo"),
+    PARADO("parado"),
+    ESQUENTANDO("esquentando"),
+    ANDANDO("andando"),
+    PELO_GPS("pelo GPS"),
+    PELOS_PASSOS("pelos passos"),
+    NAO_SAIU_DO_LUGAR("não saiu do lugar"),
+    COMECANDO("começando"),
+    NO_LUGAR("no lugar"),
+    CONFERINDO("conferindo");
+
+    override fun toString() = texto
+}
 
 /** O fixo vale pra conta: não é localização falsa e tem precisão de rua ([PRECISAO_MAX_M]). */
 fun fixoValido(fixo: Fixo): Boolean = !fixo.falso && fixo.precisaoM != null && fixo.precisaoM <= PRECISAO_MAX_M
@@ -370,18 +384,17 @@ data class Deslocamento(val pelaPosicao: Double, val pelaVelocidade: Double, val
  * conferindo, de uma vez); quanto está [conferindo] (ms, ainda sem somar); se [valeProBipe] (sinal de vida: passo no
  * ritmo, ou o GPS vendo velocidade de andar; os bipes de parado calam, somando ou não); quanto há de [confianca] (ms,
  * veja [CONFIANCA_MAX_MS]); e, pro log e pra tela, a [velocidade] do GPS (a mediana, m/s), a [cadencia] (passos por
- * minuto), a [passada] (m), a [coerencia] do rumo, o [deslocamento] na janela e o [ponto] do caminho.
+ * minuto), a [passada] (m), o [deslocamento] na janela e o [ponto] do caminho.
  */
 data class Avaliacao(
     val movimento: Movimento,
-    val motivo: String,
+    val motivo: Motivo,
     val soma: Long = 0,
     val conferindo: Long = 0,
     val valeProBipe: Boolean = false,
     val velocidade: Float? = null,
     val cadencia: Float? = null,
     val passada: Float? = null,
-    val coerencia: Double? = null,
     val deslocamento: Deslocamento? = null,
     val ponto: Pair<Double, Double>? = null,
     val confianca: Long = 0,
@@ -420,9 +433,9 @@ class DetectorDeCaminhada {
 
     /** O [atual], que chegou em [chegouMs] (o mesmo relógio do fixo). */
     fun fixo(atual: Fixo, chegouMs: Long, contando: Boolean): Avaliacao {
-        if (atual.falso) return Avaliacao(Movimento.FALSO, "falso")
-        if (!fixoValido(atual)) return Avaliacao(Movimento.IMPRECISO, "impreciso", valeProBipe = passoVivo(chegouMs))
-        if (chegouMs - atual.tempoMs > FIXO_VELHO_MS) return Avaliacao(Movimento.IMPRECISO, "atrasado", valeProBipe = passoVivo(chegouMs))
+        if (atual.falso) return Avaliacao(Movimento.FALSO, Motivo.FALSO)
+        if (!fixoValido(atual)) return Avaliacao(Movimento.IMPRECISO, Motivo.IMPRECISO, valeProBipe = passoVivo(chegouMs))
+        if (chegouMs - atual.tempoMs > FIXO_VELHO_MS) return Avaliacao(Movimento.IMPRECISO, Motivo.ATRASADO, valeProBipe = passoVivo(chegouMs))
         val t = atual.tempoMs
         val dt = ultimoTempo?.let { (t - it).coerceIn(0, PASSO_MAX_MS) } ?: 0L
         ultimoTempo = t
@@ -437,8 +450,6 @@ class DetectorDeCaminhada {
         val deslocamento = andou(recentes.toList())
         val cadencia = passos.cadencia
         val passada = if (velocidade != null && cadencia != null) velocidade / (cadencia / 60f) else null
-        val comRumo = recentes.filter { (it.velocidadeMs ?: 0f) >= RUMO_VELOCIDADE_MIN && rumoBom(it) != null }.takeLast(RUMOS_USADOS)
-        val coerencia = if (comRumo.size >= RUMOS_MIN) coerencia(comRumo) else null
 
         // De carro: mais rápido que a pé por uns segundos, e nada conta por um tempo
         if (velocidade != null && velocidade > VELOCIDADE_MAX) {
@@ -452,19 +463,19 @@ class DetectorDeCaminhada {
         val gpsAnda = velocidade != null && velocidade >= VELOCIDADE_MIN && (incerteza ?: 0f) <= PRECISAO_VELOCIDADE_MAX
         val rapido = t < semContarAte || velocidade != null && velocidade > VELOCIDADE_MAX
         val porque = when {
-            rapido -> "rápido"
+            rapido -> Motivo.RAPIDO
             // A perna dá ritmo, mas o celular anda mais que um passo: bicicleta, carro devagar
-            comPasso && passada != null && passada > PASSADA_MAX_M -> "passada longa"
+            comPasso && passada != null && passada > PASSADA_MAX_M -> Motivo.PASSADA_LONGA
             comPasso -> null
             // Sem passo reconhecido, o GPS sozinho: até o passo apressado de quem anda; mais rápido é bicicleta
             gpsAnda && velocidade!! <= SEM_PASSO_VELOCIDADE_MAX -> null
-            gpsAnda -> "sem passo"
-            else -> "parado"
+            gpsAnda -> Motivo.SEM_PASSO
+            else -> Motivo.PARADO
         }
         // Sinal de vida (passo no ritmo, ou o GPS vendo velocidade de andar): os bipes calam, somando ou não
         val vivo = !rapido && (comPasso || gpsAnda)
-        fun avaliacao(movimento: Movimento, motivo: String, soma: Long = 0) = Avaliacao(
-            movimento, motivo, soma, conferindo, vivo, velocidade, cadencia, passada, coerencia, deslocamento, trilho.ponto, confianca,
+        fun avaliacao(movimento: Movimento, motivo: Motivo, soma: Long = 0) = Avaliacao(
+            movimento, motivo, soma, conferindo, vivo, velocidade, cadencia, passada, deslocamento, trilho.ponto, confianca,
         )
         if (porque != null) {
             // Parado de verdade tempo bastante, a conferência e a confiança recomeçam do zero (o que estava conferindo se perde)
@@ -473,35 +484,35 @@ class DetectorDeCaminhada {
                 conferindoDesde = null
                 confianca = 0
             }
-            return avaliacao(if (porque == "rápido") Movimento.RAPIDO_DEMAIS else Movimento.PARADO, porque)
+            return avaliacao(if (porque == Motivo.RAPIDO) Movimento.RAPIDO_DEMAIS else Movimento.PARADO, porque)
         }
         ultimoCandidato = t
-        if (!contando) return avaliacao(Movimento.CONFERINDO, "esquentando")
+        if (!contando) return avaliacao(Movimento.CONFERINDO, Motivo.ESQUENTANDO)
         if (deslocamento?.confirma == true) {
             val soma = dt + conferindo
             conferindo = 0
             conferindoDesde = null
             confianca = minOf(confianca + dt, CONFIANCA_MAX_MS)
-            return avaliacao(Movimento.ANDANDO, if (comPasso) "andando" else "pelo GPS", soma)
+            return avaliacao(Movimento.ANDANDO, if (comPasso) Motivo.ANDANDO else Motivo.PELO_GPS, soma)
         }
         // Passos no ritmo e o GPS sem confirmar (um trecho coberto): a confiança de quem acabou de andar na área aberta paga
         if (comPasso && confianca > 0) {
             val soma = minOf(dt, confianca)
             confianca -= soma
-            return avaliacao(Movimento.ANDANDO, "pelos passos", soma)
+            return avaliacao(Movimento.ANDANDO, Motivo.PELOS_PASSOS, soma)
         }
         // Andando, mas o GPS ainda não confirmou que saiu do lugar: confere por até um minuto
         val desde = conferindoDesde ?: t.also { conferindoDesde = it }
         if (t - desde > CONFERINDO_MAX_MS) {
             conferindo = 0
-            return avaliacao(Movimento.PARADO, "não saiu do lugar")
+            return avaliacao(Movimento.PARADO, Motivo.NAO_SAIU_DO_LUGAR)
         }
         conferindo += dt
         val motivo = when {
-            !comPasso -> "sem passo" // o GPS vê velocidade, o acelerômetro não vê passo
-            !gpsAnda && comecando -> "começando"
-            !gpsAnda -> "no lugar" // passos sem velocidade no GPS: dentro de casa, num corredor coberto
-            else -> "conferindo"
+            !comPasso -> Motivo.SEM_PASSO // o GPS vê velocidade, o acelerômetro não vê passo
+            !gpsAnda && comecando -> Motivo.COMECANDO
+            !gpsAnda -> Motivo.NO_LUGAR // passos sem velocidade no GPS: dentro de casa, num corredor coberto
+            else -> Motivo.CONFERINDO
         }
         return avaliacao(Movimento.CONFERINDO, motivo)
     }
@@ -546,21 +557,6 @@ internal fun andou(fixos: List<Fixo>): Deslocamento? {
 /** O rumo do [fixo], se ele mediu e a incerteza é aceitável ([RUMO_PRECISAO_MAX]); senão null. */
 private fun rumoBom(fixo: Fixo): Float? = fixo.rumo?.takeIf { fixo.precisaoRumo == null || fixo.precisaoRumo <= RUMO_PRECISAO_MAX }
 
-/** A coerência dos rumos dos [fixos], pesados pela velocidade: 1 = todos pro mesmo lado, 0 = pra todo lado. */
-private fun coerencia(fixos: List<Fixo>): Double {
-    var leste = 0.0
-    var norte = 0.0
-    var total = 0.0
-    for (f in fixos) {
-        val v = f.velocidadeMs!!.toDouble()
-        val rumo = Math.toRadians(rumoBom(f)!!.toDouble())
-        leste += v * sin(rumo)
-        norte += v * cos(rumo)
-        total += v
-    }
-    return if (total == 0.0) 0.0 else hypot(leste, norte) / total
-}
-
 /** A mediana de [valores], ou null sem nenhum. */
 private fun mediana(valores: List<Float>): Float? {
     if (valores.isEmpty()) return null
@@ -574,6 +570,37 @@ private fun desvio(valores: Collection<Float>): Float {
     if (valores.isEmpty()) return 0f
     val media = valores.average()
     return sqrt(valores.sumOf { (it - media) * (it - media) } / valores.size).toFloat()
+}
+
+/**
+ * O retorno de cada leitura do GPS (null = sem sinal): se vai bem (andando ou conferindo) e a mensagem, com o porquê
+ * do jeito que a regra viu ([Avaliacao.motivo]), pra pessoa saber o que fazer.
+ */
+internal fun retorno(leitura: LeituraGps?): Pair<Boolean, String> {
+    if (leitura == null) return false to "No GPS signal: go outside, away from buildings"
+    val avaliacao = leitura.avaliacao
+    return when (avaliacao.movimento) {
+        Movimento.ANDANDO -> true to when (avaliacao.motivo) {
+            Motivo.PELOS_PASSOS -> "Walking by your steps"
+            else -> "Keep walking. GPS is locked."
+        }
+        Movimento.CONFERINDO -> true to when (avaliacao.motivo) {
+            Motivo.COMECANDO -> "Starting to walk…"
+            Motivo.NO_LUGAR -> "Steps, but the GPS does not see you move yet: open sky helps"
+            else -> "Walking… checking"
+        }
+        Movimento.PARADO -> false to when (avaliacao.motivo) {
+            Motivo.PASSADA_LONGA, Motivo.SEM_PASSO -> "Only on foot counts"
+            Motivo.NAO_SAIU_DO_LUGAR -> "The GPS does not see you moving: go outside"
+            else -> "Stopped: walk!"
+        }
+        Movimento.RAPIDO_DEMAIS -> false to "Too fast: only on foot counts"
+        Movimento.IMPRECISO -> false to when (avaliacao.motivo) {
+            Motivo.ATRASADO -> "GPS is catching up…"
+            else -> "Weak GPS${leitura.precisao?.let { " (±${it.roundToInt()} m)" }.orEmpty()}: go outside, away from buildings"
+        }
+        Movimento.FALSO -> false to "Fake location does not count"
+    }
 }
 
 /** Tempo já andado, sem arredondar pra cima (é o que já foi): "7:12", "0:28". */

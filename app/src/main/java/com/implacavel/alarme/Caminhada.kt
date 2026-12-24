@@ -514,34 +514,6 @@ fun gpsLigado(ctx: Context): Boolean = ctx.getSystemService(LocationManager::cla
 /** A última leitura, se ainda vale (chegou há até [FIXO_VELHO_MS]); senão null: sem sinal. */
 private fun recente(leitura: LeituraGps?, agora: Long): LeituraGps? = leitura?.takeIf { agora - it.quando <= FIXO_VELHO_MS }
 
-/**
- * O retorno de cada leitura do GPS (null = sem sinal): se vai bem (andando ou conferindo) e a mensagem, com o porquê
- * do jeito que a regra viu ([Avaliacao.motivo]), pra pessoa saber o que fazer.
- */
-private fun retorno(leitura: LeituraGps?): Pair<Boolean, String> {
-    if (leitura == null) return false to "No GPS signal: go outside, away from buildings"
-    val avaliacao = leitura.avaliacao
-    return when (avaliacao.movimento) {
-        Movimento.ANDANDO -> true to when (avaliacao.motivo) {
-            "pelos passos" -> "Walking by your steps"
-            else -> "Keep walking. GPS is locked."
-        }
-        Movimento.CONFERINDO -> true to when (avaliacao.motivo) {
-            "começando" -> "Starting to walk…"
-            "no lugar" -> "Steps, but the GPS does not see you move yet: open sky helps"
-            else -> "Walking… checking"
-        }
-        Movimento.PARADO -> false to when (avaliacao.motivo) {
-            "passada longa", "sem passo" -> "Only on foot counts"
-            "não saiu do lugar" -> "The GPS does not see you moving: go outside"
-            else -> "Stopped: walk!"
-        }
-        Movimento.RAPIDO_DEMAIS -> false to "Too fast: only on foot counts"
-        Movimento.IMPRECISO -> false to "Weak GPS${leitura.precisao?.let { " (±${it.roundToInt()} m)" }.orEmpty()}: go outside, away from buildings"
-        Movimento.FALSO -> false to "Fake location does not count"
-    }
-}
-
 /** O fixo do Android sem o Android, pras regras de RegrasCaminhada.kt. */
 private fun fixoDe(local: Location) = Fixo(
     // O relógio do fixo, que não pula; se o celular não disser, a hora em que chegou
@@ -580,7 +552,7 @@ private class ResumoDoGps {
     private val cadencias = mutableListOf<Float>()
     private val ceus = mutableListOf<Float>()
     private var somado = 0L
-    private val motivos = mutableMapOf<String, Int>()
+    private val motivos = mutableMapOf<Motivo, Int>()
 
     fun somar(fixo: Fixo, avaliacao: Avaliacao, agora: Long, ceu: Float?) {
         if (desde == 0L) desde = agora
@@ -613,19 +585,19 @@ private class ResumoDoGps {
 /**
  * Uma linha do log por fixo: onde o [atual] cru está, em metros a leste e ao norte da [origem] do caminho (sem as
  * coordenadas: privacidade), a precisão, a velocidade e o rumo medidos (com as incertezas), o atraso do fixo; e o que
- * a regra disse: o movimento e o porquê, o ponto do caminho, a velocidade do meio, os passos por minuto, a passada, a
- * coerência do rumo, quanto andou na janela (pela posição / pela velocidade, ✓ confirmou), quanto somou, quanto está
- * conferindo e a confiança guardada.
+ * a regra disse: o movimento e o porquê, o ponto do caminho, a velocidade do meio, os passos por minuto, a passada,
+ * quanto andou na janela (pela posição / pela velocidade, ✓ confirmou), quanto somou, quanto está conferindo e a
+ * confiança guardada.
  */
 private fun detalheDoFixo(origem: Fixo, atual: Fixo, local: Location, chegou: Long, a: Avaliacao): String {
     val (leste, norte) = emMetros(origem, atual)
     fun num(v: Number?, casas: Int = 1) = v?.let { String.format(Locale.ROOT, "%.${casas}f", it.toDouble()) } ?: "-"
     val rumoIncerteza = if (local.hasBearingAccuracy()) local.bearingAccuracyDegrees else null
     return String.format(
-        Locale.ROOT, "GPS %+7.1f L %+7.1f N ±%s v %s±%s r %s±%s atraso %d -> %s %s | caminho %s %s v %s passos %s passada %s coer %s andou %s/%s%s soma %d conf %d confiança %d",
+        Locale.ROOT, "GPS %+7.1f L %+7.1f N ±%s v %s±%s r %s±%s atraso %d -> %s %s | caminho %s %s v %s passos %s passada %s andou %s/%s%s soma %d conf %d confiança %d",
         leste, norte, num(atual.precisaoM), num(atual.velocidadeMs, 2), num(atual.precisaoVelocidade, 2), num(atual.rumo, 0), num(rumoIncerteza, 0),
         chegou - atual.tempoMs, a.movimento, a.motivo, num(a.ponto?.first), num(a.ponto?.second), num(a.velocidade, 2), num(a.cadencia, 0),
-        num(a.passada, 2), num(a.coerencia, 2), num(a.deslocamento?.pelaPosicao), num(a.deslocamento?.pelaVelocidade),
+        num(a.passada, 2), num(a.deslocamento?.pelaPosicao), num(a.deslocamento?.pelaVelocidade),
         if (a.deslocamento?.confirma == true) " ✓" else "", a.soma / 1000, a.conferindo / 1000, a.confianca / 1000,
     )
 }
