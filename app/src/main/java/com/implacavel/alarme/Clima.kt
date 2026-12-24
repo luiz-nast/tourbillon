@@ -20,7 +20,7 @@ import org.json.JSONObject
 import java.util.Locale
 import kotlin.concurrent.thread
 
-/** A partir daqui (mm na última hora, somados pelo Open-Meteo) é chuva forte: encharca, melhor a câmera. */
+/** A partir daqui (mm somados pelo Open-Meteo no intervalo da resposta, 15 min) é chuva forte: encharca, melhor a câmera. */
 private const val CHUVA_FORTE_MM = 2.5
 
 // Códigos do tempo (WMO) do Open-Meteo: chuva forte, pancada forte, tempestade
@@ -47,17 +47,17 @@ object Clima {
     private val handler = Handler(Looper.getMainLooper())
     private var pedidos = 0 // muda a cada [cancelar]: resposta de uma busca velha não chega
 
-    /** Se a chuva agora é forte no último lugar conhecido, entregue na thread principal ([aoSaber]) em até uns 10 s. */
+    /** Se a chuva agora é forte no último lugar conhecido, entregue na thread principal ([aoSaber]) em geral em até uns 10 s. */
     fun chuva(ctx: Context, aoSaber: (forte: Boolean) -> Unit) {
         val numero = pedidos
-        val lugar = ultimoLugar(ctx)
-        if (lugar == null) Log.i(TAG, "Clima: sem localização conhecida, não dá pra saber a chuva")
+        val app = ctx.applicationContext
         thread(isDaemon = true, name = "clima") {
-            val forte = lugar?.let {
-                runCatching { baixarTexto(enderecoDoClima(it.latitude, it.longitude))?.let(::chuvaForteNoOpenMeteo) }
-                    .onFailure { erro -> Log.w(TAG, "Clima: resposta que não dá pra ler", erro) }
-                    .getOrNull()
-            } == true
+            // Um erro solto aqui derrubaria o app, e o alarme junto
+            val forte = runCatching {
+                val lugar = ultimoLugar(app)
+                if (lugar == null) Log.i(TAG, "Clima: sem localização conhecida, não dá pra saber a chuva")
+                lugar?.let { baixarTexto(enderecoDoClima(it.latitude, it.longitude)) }?.let(::chuvaForteNoOpenMeteo)
+            }.onFailure { Log.w(TAG, "Clima: não deu pra saber a chuva", it) }.getOrNull() == true
             Log.i(TAG, "Clima: chuva forte=$forte")
             handler.post { if (numero == pedidos) aoSaber(forte) }
         }
