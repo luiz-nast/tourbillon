@@ -1649,8 +1649,8 @@ class AlarmeService : Service() {
      */
     private fun comecarCaminhada() {
         val etapa = _etapa.value?.etapa ?: return
-        // A chuva de agora, 100% assíncrona (thread própria + callback no main): nunca trava o toque. Só o botão de trocar pela câmera depende dela; sem dado, segue a rua. Uma busca que falha numa Walk seguinte não apaga a chuva já vista.
-        Clima.chuva(this) { if (it) _chuvaForte.value = true }
+        // A chuva de agora, 100% assíncrona (thread própria + callback no main): nunca trava o toque. Só o botão de trocar pela câmera depende dela; sem dado, segue a rua. Uma busca que falha (null) não apaga a chuva já vista.
+        Clima.chuva(this) { forte -> if (forte != null) _chuvaForte.value = forte }
         val meta = meta(etapa, deTeste())
         val agora = SystemClock.elapsedRealtime()
         if (prazoAte == 0L) prazoAte = agora + prazoDeSair(deTeste())

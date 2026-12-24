@@ -26,12 +26,12 @@ class ClimaTest {
 
     @Test fun semDadoSegueNaRua() {
         assertFalse(chuvaForte(null, null))
-        assertFalse(chuvaForteNoOpenMeteo("""{"current":{}}"""))
     }
 
     @Test fun respostaQuebradaLancaPraQuemChamaRegistrar() {
         assertThrows(JSONException::class.java) { chuvaForteNoOpenMeteo("não é json") }
         assertThrows(JSONException::class.java) { chuvaForteNoOpenMeteo("""{"outra":1}""") }
+        assertThrows(JSONException::class.java) { chuvaForteNoOpenMeteo("""{"current":{}}""") } // não apaga a chuva já vista
     }
 
     @Test fun leOResponderDoOpenMeteo() {

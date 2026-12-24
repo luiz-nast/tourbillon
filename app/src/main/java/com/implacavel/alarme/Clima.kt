@@ -11,11 +11,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
+import org.json.JSONException
 import org.json.JSONObject
 import java.util.Locale
 import kotlin.concurrent.thread
@@ -33,10 +33,13 @@ private val CODIGOS_FORTES = setOf(65, 67, 82, 95, 96, 99)
 fun chuvaForte(precipitacaoMm: Double?, codigo: Int?): Boolean =
     (precipitacaoMm != null && precipitacaoMm >= CHUVA_FORTE_MM) || (codigo != null && codigo in CODIGOS_FORTES)
 
-/** Chuva forte na resposta do Open-Meteo (`current.precipitation` + `current.weather_code`). Resposta quebrada: lança JSONException. */
+/** Chuva forte na resposta do Open-Meteo (`current.precipitation` + `current.weather_code`). Resposta quebrada ou sem os dois: lança JSONException. */
 fun chuvaForteNoOpenMeteo(json: String): Boolean {
     val agora = JSONObject(json).getJSONObject("current")
-    return chuvaForte((agora.opt("precipitation") as? Number)?.toDouble(), (agora.opt("weather_code") as? Number)?.toInt())
+    val mm = (agora.opt("precipitation") as? Number)?.toDouble()
+    val codigo = (agora.opt("weather_code") as? Number)?.toInt()
+    if (mm == null && codigo == null) throw JSONException("sem precipitação nem código do tempo")
+    return chuvaForte(mm, codigo)
 }
 
 /** O pedido do tempo de agora no Open-Meteo, com o lugar arredondado em 2 casas (uns 1 km), sempre com ponto decimal. */
@@ -47,8 +50,8 @@ object Clima {
     private val handler = Handler(Looper.getMainLooper())
     private var pedidos = 0 // muda a cada [cancelar]: resposta de uma busca velha não chega
 
-    /** Se a chuva agora é forte no último lugar conhecido, entregue na thread principal ([aoSaber]) em geral em até uns 10 s. */
-    fun chuva(ctx: Context, aoSaber: (forte: Boolean) -> Unit) {
+    /** Se a chuva agora é forte no último lugar conhecido, entregue na thread principal ([aoSaber]) em geral em até uns 10 s; null se não deu pra saber. */
+    fun chuva(ctx: Context, aoSaber: (forte: Boolean?) -> Unit) {
         val numero = pedidos
         val app = ctx.applicationContext
         thread(isDaemon = true, name = "clima") {
@@ -57,7 +60,7 @@ object Clima {
                 val lugar = ultimoLugar(app)
                 if (lugar == null) Log.i(TAG, "Clima: sem localização conhecida, não dá pra saber a chuva")
                 lugar?.let { baixarTexto(enderecoDoClima(it.latitude, it.longitude)) }?.let(::chuvaForteNoOpenMeteo)
-            }.onFailure { Log.w(TAG, "Clima: não deu pra saber a chuva", it) }.getOrNull() == true
+            }.onFailure { Log.w(TAG, "Clima: não deu pra saber a chuva", it) }.getOrNull()
             Log.i(TAG, "Clima: chuva forte=$forte")
             handler.post { if (numero == pedidos) aoSaber(forte) }
         }
