@@ -13,7 +13,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -31,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 
@@ -120,9 +118,8 @@ fun PaginaYoutube(youtube: YoutubeDaMissao) {
     Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding(), contentAlignment = Alignment.Center) {
         val web = youtube.web
         if (web == null) {
-            val aviso = if (youtube.caiu) "YouTube stopped. Tap to open it again." else "Opening YouTube…"
-            val toque = if (youtube.caiu) Modifier.clickable(role = Role.Button) { youtube.abrir() } else Modifier
-            Text(aviso, style = MaterialTheme.typography.bodyLarge, color = Cores.tinta, modifier = toque.padding(Espaco.margem))
+            if (youtube.caiu) Box(Modifier.padding(Espaco.margem)) { AvisoComBotao("YouTube stopped.", "Open again", youtube::abrir) }
+            else Text("Opening YouTube…", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta)
         } else {
             // Um navegador novo (depois de cair) precisa de um AndroidView novo
             key(web) {

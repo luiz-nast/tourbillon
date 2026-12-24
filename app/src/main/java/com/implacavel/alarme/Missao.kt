@@ -443,9 +443,9 @@ fun EtapaOlhar(
                 }
             } else {
                 pagina(PosicaoDoHeroi.Cheio) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Espaco.pequeno), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_olho), contentDescription = null, modifier = Modifier.size(20.dp), tint = cor)
-                        Text(mensagemDaLeitura(leitura), style = MaterialTheme.typography.bodyLarge.let { if (olhando) it else it.copy(fontWeight = FontWeight.Medium) }, color = cor)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Espaco.pequeno)) { // o olho pela base da 1ª linha: a frase quebra com a fonte grande
+                        Icon(painterResource(R.drawable.ic_olho), contentDescription = null, modifier = Modifier.alignBy { it.measuredHeight * 4 / 5 }.size(20.dp), tint = cor)
+                        Text(mensagemDaLeitura(leitura), Modifier.alignByBaseline(), style = MaterialTheme.typography.bodyLarge.let { if (olhando) it else it.copy(fontWeight = FontWeight.Medium) }, color = cor)
                     }
                     Spacer(Modifier.height(Espaco.medio))
                     // O lugar da câmera (ela é desenhada por cima, em CameraMovel, pra poder virar a bolinha): o visor toma a sobra, até a faixa do pop-up
@@ -639,9 +639,9 @@ fun pedirPoder(poder: Poder, onLiberada: () -> Unit = {}): () -> Unit {
     return { desbloquear(activity) { pedir.launch(poder.pedido) } }
 }
 
-/** Aviso curto com um botão embaixo: os pedidos e as saídas da etapa da câmera. */
+/** Aviso curto com um botão embaixo: os pedidos e as saídas da etapa da câmera, e o YouTube que parou. */
 @Composable
-private fun AvisoComBotao(aviso: String, botao: String, onClick: () -> Unit) {
+internal fun AvisoComBotao(aviso: String, botao: String, onClick: () -> Unit) {
     // Centrado na sobra da casca, com 48 dp de ar em cima
     Column(Modifier.fillMaxSize().padding(top = Espaco.grupo)) {
         Text(aviso, style = MaterialTheme.typography.titleLarge, color = Cores.tinta)
@@ -681,5 +681,5 @@ private fun AnelProgresso(progresso: Float, modifier: Modifier) {
 private fun mensagemDaLeitura(leitura: Leitura): String = when (leitura) {
     Leitura.OLHANDO -> "Eyes open. Keep looking at the camera."
     Leitura.OLHOS_FECHADOS -> "Open those eyes!"
-    Leitura.SEM_ROSTO, Leitura.SEM_CAMERA -> "Where are you? Bring your face closer"
+    Leitura.SEM_ROSTO, Leitura.SEM_CAMERA -> "Bring your face closer"
 }
