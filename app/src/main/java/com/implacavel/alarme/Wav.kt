@@ -32,7 +32,9 @@ fun lerPcm16(wav: File): Pair<ShortArray, Int>? = runCatching {
             if (!formatoOk || taxa <= 0) return null
             // O sintetizador pode deixar o tamanho em branco (0 ou "desconhecido") se gravou aos poucos: vale até o fim do arquivo
             val fim = if (tamanho == 0L || corpo + tamanho > bytes.size) bytes.size else (corpo + tamanho).toInt()
-            return ShortArray((fim - corpo) / 2) { b.getShort(corpo + it * 2) } to taxa
+            val amostras = ShortArray((fim - corpo) / 2)
+            ByteBuffer.wrap(bytes, corpo, fim - corpo).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(amostras)
+            return amostras to taxa
         }
         p = corpo + tamanho + (tamanho and 1)
     }
@@ -41,18 +43,14 @@ fun lerPcm16(wav: File): Pair<ShortArray, Int>? = runCatching {
 
 /**
  * Uma fala gravada ([wav], PCM de 16 bits mono) inteira num AudioTrack, pronta pro play(), e quantos quadros ela tem;
- * null se o arquivo for de outro formato. O AudioTrack, e não o MediaPlayer: no S24 FE, o MediaPlayer toca todo som
- * de 5 s ou mais começando baixinho e subindo por 3 s (medido na saída pro alto-falante, `dumpsys media.audio_flinger`,
- * "Signal power history": um tom de 6 s saía a -61 dB no 1º segundo e só chegava aos -38 dB no 3º; pelo AudioTrack,
- * -38 dB desde o começo). Era a voz da IA "começando baixo e depois aumentando": as falas dela passam de 5 s.
+ * null se o arquivo for de outro formato ou o áudio do sistema falhar (nunca lança). O AudioTrack, e não o MediaPlayer:
+ * no S24 FE, o MediaPlayer toca todo som de 5 s ou mais começando baixinho e subindo por 3 s (medido na saída pro
+ * alto-falante, `dumpsys media.audio_flinger`, "Signal power history": um tom de 6 s saía a -61 dB no 1º segundo e só
+ * chegava aos -38 dB no 3º; pelo AudioTrack, -38 dB desde o começo). Era a voz da IA "começando baixo e depois
+ * aumentando": as falas dela passam de 5 s.
  */
 fun faixaDaFala(wav: File, atributos: AudioAttributes): Pair<AudioTrack, Int>? {
     val (amostras, taxa) = lerPcm16(wav) ?: return null
-    return faixaEstatica(amostras, taxa, atributos)?.let { it to amostras.size }
-}
-
-/** As [amostras] (PCM de 16 bits mono) numa faixa estática pronta pro play(); null se o áudio do sistema falhar (nunca lança). */
-fun faixaEstatica(amostras: ShortArray, taxa: Int, atributos: AudioAttributes): AudioTrack? {
     if (amostras.isEmpty()) return null
     val faixa = runCatching {
         AudioTrack.Builder()
@@ -63,10 +61,9 @@ fun faixaEstatica(amostras: ShortArray, taxa: Int, atributos: AudioAttributes): 
             .build()
     }.getOrNull() ?: return null
     // No modo estático, o AudioTrack só fica pronto (STATE_INITIALIZED) depois de receber o som inteiro
-    val escritas = if (faixa.state == AudioTrack.STATE_UNINITIALIZED) -1 else faixa.write(amostras, 0, amostras.size)
-    if (escritas != amostras.size || faixa.state != AudioTrack.STATE_INITIALIZED) {
+    if (faixa.write(amostras, 0, amostras.size) != amostras.size || faixa.state != AudioTrack.STATE_INITIALIZED) {
         faixa.release()
         return null
     }
-    return faixa
+    return faixa to amostras.size
 }
