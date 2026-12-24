@@ -1,6 +1,6 @@
 // Página do YouTube da etapa da câmera: deslizando pra direita, a pessoa vê vídeos enquanto a câmera,
 // numa bolinha no canto (Missao.kt), continua conferindo os olhos. O navegador (WebView) fica guardado
-// pela tela do alarme inteira: a música voltar (a etapa de falar) não perde o vídeo, só pausa.
+// pela etapa da câmera inteira: a música voltar (a etapa de falar) não perde o vídeo, só pausa.
 package com.implacavel.alarme
 
 import android.annotation.SuppressLint
@@ -13,6 +13,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 
@@ -98,7 +100,7 @@ class YoutubeDaMissao(private val ctx: Context) {
     }
 }
 
-/** O navegador da tela do alarme: pausa quando a tela sai da frente e é destruído quando ela fecha. */
+/** O navegador da etapa da câmera: pausa quando a tela sai da frente e é destruído quando ela fecha (ou a etapa acaba, na TelaAlarme). */
 @Composable
 fun rememberYoutubeDaMissao(): YoutubeDaMissao {
     val ctx = LocalContext.current
@@ -118,8 +120,9 @@ fun PaginaYoutube(youtube: YoutubeDaMissao) {
     Box(Modifier.fillMaxSize().background(Color.White).safeDrawingPadding(), contentAlignment = Alignment.Center) {
         val web = youtube.web
         if (web == null) {
-            val aviso = if (youtube.caiu) "YouTube froze. Swipe to the camera and back to open it again." else "Opening YouTube…"
-            Text(aviso, style = MaterialTheme.typography.bodyLarge, color = Cores.tinta, modifier = Modifier.padding(Espaco.margem))
+            val aviso = if (youtube.caiu) "YouTube stopped. Tap to open it again." else "Opening YouTube…"
+            val toque = if (youtube.caiu) Modifier.clickable(role = Role.Button) { youtube.abrir() } else Modifier
+            Text(aviso, style = MaterialTheme.typography.bodyLarge, color = Cores.tinta, modifier = toque.padding(Espaco.margem))
         } else {
             // Um navegador novo (depois de cair) precisa de um AndroidView novo
             key(web) {

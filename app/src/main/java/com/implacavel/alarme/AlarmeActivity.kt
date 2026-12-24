@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -89,7 +91,8 @@ class AlarmeActivity : ComponentActivity() {
             TemaImplacavel {
                 val alarme by AlarmeService.tocando.collectAsStateWithLifecycle()
                 BackHandler { /* o botão voltar não desliga o alarme */ }
-                LaunchedEffect(alarme) { if (alarme == null) finish() }
+                // Direto do fluxo: com a tela parada, o [alarme] acima não vê o fim, e ela voltaria velha no alarme seguinte
+                LaunchedEffect(Unit) { AlarmeService.tocando.first { it == null }; finish() }
                 alarme?.let { TelaAlarme(it) }
             }
         }
@@ -141,7 +144,9 @@ private fun TelaAlarme(alarme: Alarme) {
     val liberado by AlarmeService.liberado.collectAsStateWithLifecycle()
     val naCamera = etapa?.etapa?.atividade == Atividade.CAMERA
     val metaCamera = etapa?.takeIf { naCamera }?.let { meta(it.etapa, alarme.deTeste) } ?: 0L
-    val olhado by AlarmeService.olhado.collectAsStateWithLifecycle()
+    // Arredondado ao segundo, só pro rodapé: o anel anda a cada 100 ms e redesenharia a tela inteira
+    val olhadoFino = AlarmeService.olhado.collectAsStateWithLifecycle()
+    val olhado by remember { derivedStateOf { olhadoFino.value / 1000 * 1000 } }
     val comemorando by AlarmeService.comemorando.collectAsStateWithLifecycle()
     val duracao by AlarmeService.duracaoMs.collectAsStateWithLifecycle()
     val aviso by AlarmeService.avisoDaEscada.collectAsStateWithLifecycle()
@@ -160,10 +165,11 @@ private fun TelaAlarme(alarme: Alarme) {
     // Uma rolagem só pras páginas do alarme: a câmera, por cima da página, também rola ela
     val rolagem = rememberScrollState()
 
-    // O YouTube da etapa da câmera vive enquanto esta tela estiver aberta; fora da etapa, pausado
+    // O YouTube vive enquanto a etapa for a câmera (a música voltar no meio só pausa); depois dela, solta a memória pra IA
     val youtube = rememberYoutubeDaMissao()
     val etapaOlhar = !liberado && desbloqueado && silenciado && !saudando && !comemorando && naCamera
     LaunchedEffect(etapaOlhar) { if (etapaOlhar) youtube.retomar() else youtube.pausar() }
+    LaunchedEffect(naCamera) { if (!naCamera) youtube.destruir() }
 
     // Num alarme de teste, os botões de etapa ("Back", "Cancel test", "Next") no pé das telas depois do bom dia
     val noTeste = if (alarme.deTeste && !liberado && silenciado && !saudando && !comemorando) etapa else null
@@ -249,7 +255,7 @@ private fun TelaAlarme(alarme: Alarme) {
 }
 
 /** O que o rodapé da casca mostra: o [principal] ("12:40", "4 of 10 phrases"; o número e a barra são o mesmo dado: a frase de agora sobre o total), a [unidade] ao lado dele ("left of 20 min"; sem ela, o principal vai em title) e a barra em [progresso] (0 a 1); o trecho em [conferindo] (fração da barra, em contorno depois do já feito: o TesteDoGps) fica sem preencher. */
-internal class Rodape(val principal: String, val unidade: String?, val progresso: Float, val conferindo: Float = 0f)
+internal data class Rodape(val principal: String, val unidade: String?, val progresso: Float, val conferindo: Float = 0f)
 
 /** O rodapé de uma atividade de tempo: o que falta dos [metaMs] depois de [feitoMs] e a barra do que já foi. */
 internal fun rodapeDoTempo(feitoMs: Long, metaMs: Long, conferindoMs: Long = 0) =
