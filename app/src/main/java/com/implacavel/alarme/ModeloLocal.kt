@@ -137,7 +137,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
             return memoriaLivre(ctx) >= MEMORIA_MINIMA
         }
 
-        private fun memoriaLivre(ctx: Context): Long = runCatching {
+        fun memoriaLivre(ctx: Context): Long = runCatching {
             ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.availMem
         }.getOrDefault(0L)
 

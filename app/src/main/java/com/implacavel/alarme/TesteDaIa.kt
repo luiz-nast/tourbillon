@@ -62,6 +62,7 @@ private val FALAS_DE_TESTE = listOf(
     "Can I sleep five more minutes?",
 )
 
+@OptIn(ExperimentalApi::class) // a medição de velocidade (ExperimentalFlags.enableBenchmark)
 class TesteDaIa : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (Ajustes.emAndamento != null || ModeloLocal.emTeste) {
@@ -98,24 +99,17 @@ class TesteDaIa : BroadcastReceiver() {
             } catch (e: Throwable) {
                 Log.w(TAG, "IA teste: falhou (${e.javaClass.simpleName}: ${e.message?.take(160)})")
             } finally {
-                semMedicao()
+                ExperimentalFlags.enableBenchmark = false // vale pro processo inteiro: não pode ir junto pro modelo de um alarme depois
                 ModeloLocal.emTeste = false
                 fim.finish()
             }
         }
     }
 
-    /** A medição de velocidade vale pro processo inteiro: desliga, pra não ir junto pro modelo de um alarme depois. */
-    @OptIn(ExperimentalApi::class)
-    private fun semMedicao() {
-        ExperimentalFlags.enableBenchmark = false
-    }
-
-    @OptIn(ExperimentalApi::class) // a medição de velocidade (ExperimentalFlags.enableBenchmark)
     private fun testar(ctx: Context, caminho: String, tokens: Int, gpu: Boolean, inicio: Long) {
         val maxMs = if (gpu) TESTE_MAX_MS else TESTE_MAX_NA_CPU_MS
         val antesDeCarregar = SystemClock.elapsedRealtime()
-        Log.i(TAG, "IA teste: começando com $tokens tokens na ${if (gpu) "GPU" else "CPU"} (memória livre ${memoriaLivreMb(ctx)} MB, calor ${calor(ctx)})")
+        Log.i(TAG, "IA teste: começando com $tokens tokens na ${if (gpu) "GPU" else "CPU"} (memória livre ${ModeloLocal.memoriaLivre(ctx) / (1024 * 1024)} MB, calor ${calor(ctx)})")
         ExperimentalFlags.enableBenchmark = true
         Engine(EngineConfig(modelPath = caminho, backend = if (gpu) Backend.GPU() else Backend.CPU(), maxNumTokens = tokens, cacheDir = ctx.cacheDir.path)).use { engine ->
             engine.initialize()
@@ -172,9 +166,6 @@ class TesteDaIa : BroadcastReceiver() {
         }
         Log.i(TAG, "IA teste: fim em ${SystemClock.elapsedRealtime() - inicio} ms (calor ${calor(ctx)})")
     }
-
-    private fun memoriaLivreMb(ctx: Context): Long =
-        ActivityManager.MemoryInfo().also { ctx.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.availMem / (1024 * 1024)
 
     private fun memoriaDoAppMb(ctx: Context): Int =
         ctx.getSystemService(ActivityManager::class.java).getProcessMemoryInfo(intArrayOf(Process.myPid())).first().totalPss / 1024
