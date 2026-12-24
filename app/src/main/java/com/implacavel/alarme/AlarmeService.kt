@@ -452,7 +452,7 @@ class AlarmeService : Service() {
         override fun run() {
             Agendador.agendarRetomada(this@AlarmeService)
             // Chamado a cada 5 s; o limite de 1 aviso por minuto fica no AvisoAoChiron
-            if (Ajustes.emAndamento?.alarme?.deTeste == false) AvisoAoChiron.missaoViva(this@AlarmeService, System.currentTimeMillis())
+            if (!deTeste()) AvisoAoChiron.missaoViva(this@AlarmeService, System.currentTimeMillis())
             processador.acquire(RENOVAR_MS * 12)
             salvarProgresso()
             atualizarNotificacao()
@@ -576,7 +576,7 @@ class AlarmeService : Service() {
     }
 
     /**
-     * Enquanto um alarme toca, o log do app (só o dele, tag [TAG]) também vai pra um arquivo na pasta do app
+     * Enquanto um alarme toca, o log do app (a tag [TAG] e a pilha de uma queda) também vai pra um arquivo na pasta do app
      * (Android/data/com.implacavel.alarme/files/diagnostico.log, mais os antigos .1 a .4, de 1 MB cada). O log do
      * Android some quando o celular reinicia; o arquivo fica, e dá pra ler depois pelo cabo (veja o README). Começa
      * com o que o app logou desde [ultimaGravacao] (no primeiro, o último minuto), pra não repetir linhas. Antes do
@@ -589,7 +589,7 @@ class AlarmeService : Service() {
         val desde = maxOf(ultimaGravacao, System.currentTimeMillis() - 60_000)
         val inicio = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date(desde))
         gravadorDoLog = runCatching {
-            ProcessBuilder("logcat", "-v", "time", "-s", "$TAG:V", "-T", inicio, "-f", File(pasta, "diagnostico.log").path, "-r", "1024", "-n", "4").start()
+            ProcessBuilder("logcat", "-v", "time", "-s", "$TAG:V", "AndroidRuntime:E", "-T", inicio, "-f", File(pasta, "diagnostico.log").path, "-r", "1024", "-n", "4").start()
         }.onFailure { Log.w(TAG, "Serviço: não deu pra gravar o diagnóstico", it) }.getOrNull()
         ultimaGravacao = System.currentTimeMillis()
     }
@@ -1090,8 +1090,8 @@ class AlarmeService : Service() {
         if (cumprido) return
         // No meio da saudação: ela para (a música cala a fala) e a etapa não começa
         fimDaSaudacao()
-        // A etapa para; a posição e o progresso ficam pra depois do STOP
-        pausarEtapa()
+        // A etapa para; a posição e o progresso ficam pra depois do STOP. Antes dele não há etapa, só a IA se preparando, que segue
+        if (_silenciado.value) pausarEtapa()
         sirene.manterAcordado(false)
         if (_silenciado.value) {
             _silenciado.value = false
@@ -1615,8 +1615,6 @@ class AlarmeService : Service() {
         if (prazoAte != 0L) return comecarCaminhada()
         val rodada = ++rodadaConversa // nada que estava pendente (IA, voz, fala da pessoa) vale mais
         voz?.cancelar()
-        // A chuva de agora, 100% assíncrona (thread própria + callback no main): nunca trava o toque. Só o botão de trocar pela câmera depende dela; sem dado, segue a rua.
-        Clima.chuva(this) { _chuvaForte.value = it }
         // O bom dia acabou (ou a conversa): a tela mostra a fala no cartão da conversa e pode fechar nesse meio tempo (emSegundoPlano)
         fimDaSaudacao()
         if (_conversa.value == null) {
@@ -1640,6 +1638,8 @@ class AlarmeService : Service() {
      */
     private fun comecarCaminhada() {
         val etapa = _etapa.value?.etapa ?: return
+        // A chuva de agora, 100% assíncrona (thread própria + callback no main): nunca trava o toque. Só o botão de trocar pela câmera depende dela; sem dado, segue a rua. Uma busca que falha numa Walk seguinte não apaga a chuva já vista.
+        Clima.chuva(this) { if (it) _chuvaForte.value = true }
         val meta = meta(etapa, deTeste())
         val agora = SystemClock.elapsedRealtime()
         if (prazoAte == 0L) prazoAte = agora + prazoDeSair(deTeste())
@@ -1819,7 +1819,6 @@ class AlarmeService : Service() {
         mortes = total
         _partida.value = partida.copy(mortes = total)
         Log.i(TAG, "Jogo: $total de ${partida.meta} mortes")
-        salvarProgresso()
         if (total >= partida.meta) proximaEtapa()
     }
 
@@ -2074,7 +2073,8 @@ class AlarmeService : Service() {
     /** O texto da notificação com o que está acontecendo; se mudou, a notificação vai de novo (a mesma, só o texto). */
     private fun atualizarNotificacao() {
         val alarme = _tocando.value ?: return
-        if (cumprido) return
+        // Com a tela na frente ninguém a lê; antes do STOP ela segue viva, porque a tela cheia pode não ter aberto
+        if (cumprido || telaAberta && _silenciado.value) return
         val texto = textoDaNotificacao(alarme)
         if (texto == ultimoTextoDaNotificacao) return
         ultimoTextoDaNotificacao = texto
@@ -2089,7 +2089,7 @@ class AlarmeService : Service() {
         val relogio = SystemClock.elapsedRealtime()
         return when {
             _liberado.value -> "$agora, ringing"
-            c != null -> "Talking with the AI, ${tempoAndado(c.conversadoMs)} of ${tempoAndado(c.metaMs)}, tap to come back"
+            c != null && atividade() == Atividade.TALK -> "Talking with the AI, ${tempoAndado(c.conversadoMs)} of ${tempoAndado(c.metaMs)}, tap to come back"
             k != null && relogio < k.prazoAte -> "Time to go out: ${tempoRestante(k.prazoAte - relogio)}, walked ${tempoAndado(k.andadoMs)} of ${tempoAndado(k.metaMs)}"
             k != null -> "Walking, ${tempoAndado(k.andadoMs)} of ${tempoAndado(k.metaMs)}, tap to come back"
             _verificacao.value != null -> "Repeat the phrases, tap to come back"
@@ -2106,7 +2106,7 @@ class AlarmeService : Service() {
             Intent(this, AlarmeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        // Com a corrente ligada, "Desligar" abre a tela do alarme em vez de desligar direto; liberado por defeito, desliga
+        // Com a corrente ligada, o botão só abre a tela do alarme; liberado por defeito, desliga
         val desligar = if (!_liberado.value) telaCheia else comandoPendente(1, ACAO_DESLIGAR)
         return NotificationCompat.Builder(this, Notificacoes.CANAL_ALARME)
             .setSmallIcon(R.drawable.ic_alarme)
@@ -2124,7 +2124,7 @@ class AlarmeService : Service() {
             // O teste direto abre a tela pela MainActivity: o pop-up de tela cheia só taparia a atividade
             .apply { if (muda) setSilent(true) else setFullScreenIntent(telaCheia, true) }
             .setDeleteIntent(comandoPendente(2, ACAO_REEXIBIR))
-            .addAction(0, "Turn off", desligar)
+            .addAction(0, if (_liberado.value) "Turn off" else "Open alarm", desligar)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
     }
