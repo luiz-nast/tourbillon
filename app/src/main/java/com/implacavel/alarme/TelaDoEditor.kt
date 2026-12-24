@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -55,11 +56,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.DayOfWeek
+import java.time.ZonedDateTime
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * A tela pra criar ou editar um alarme. Não grava nada: devolve o alarme pronto em [onSalvar]. [onSons] abre a escolha do
@@ -109,8 +116,9 @@ private fun CorpoDoEditor(
         Column(Modifier.weight(1f).verticalScroll(rolagem).padding(bottom = Espaco.bloco)) {
             CampoDaHora(hhmm(hora, minuto), Modifier.padding(start = Espaco.margem, top = Espaco.conteudo, end = Espaco.margem)) { mudandoHora = true }
             SeletorDias(dias, Modifier.padding(top = Espaco.bloco)) { dias = it }
+            TextoDosDias(dias, hora, minuto)
             Spacer(Modifier.height(FOLGA_DOS_DIAS))
-            Linha(onClick = { tirarFoco.clearFocus(); onSons(som) { som = it } }, fim = { Icon(painterResource(R.drawable.ic_seta), contentDescription = null, tint = Cores.tinta3) }) {
+            Linha(onClick = { tirarFoco.clearFocus(); onSons(som) { som = it } }, fim = { Seta() }) {
                 Text("Sound", style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
                 Text(som?.let { nomeDoSom(it, biblioteca.map(Sons.Som::nome)) } ?: "Default", style = tipo(MaterialTheme.typography.bodyLarge))
             }
@@ -181,17 +189,17 @@ private fun CorpoDoEditor(
 private val ORDEM_SEMANA = (1..7).toList()
 
 // Compensam o padding vertical de 8 dp da Linha, que a maquete não tem; não são tokens do ui.md.
-private val FOLGA_DOS_DIAS = 3.dp // entre os dias e a linha Sound
+private val FOLGA_DOS_DIAS = 3.dp // entre o texto dos dias e a linha Sound
 private val FOLGA_DO_CABECALHO = 23.dp // acima do "Chain"
 private val FOLGA_DA_LIXEIRA = 3.dp // a lixeira de "Delete alarm" sai da margem, pra o desenho dela alinhar com ela
 
-/** O campo da hora: 96 dp, contorno e a hora em 48; o toque abre a [EscolhaDaHora]. */
+/** O campo da hora: 96 dp (mais, com a fonte do sistema grande), contorno e a hora em 48; o toque abre a [EscolhaDaHora]. */
 @Composable
 private fun CampoDaHora(hora: String, modifier: Modifier, onClick: () -> Unit) {
     val forma = MaterialTheme.shapes.small
     Column(
-        modifier.fillMaxWidth().height(96.dp).clip(forma).background(Cores.superficie).border(1.dp, Cores.contorno, forma)
-            .clickable(onClickLabel = "Change the time", onClick = onClick).padding(top = Espaco.pequeno),
+        modifier.fillMaxWidth().heightIn(min = 96.dp).clip(forma).background(Cores.superficie).border(1.dp, Cores.contorno, forma)
+            .clickable(onClickLabel = "Change the time", onClick = onClick).padding(vertical = Espaco.pequeno),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(hora, style = tipo(MaterialTheme.typography.displayMedium))
@@ -222,7 +230,8 @@ private fun SeletorDias(dias: Set<Int>, modifier: Modifier, onMudar: (Set<Int>) 
         ORDEM_SEMANA.forEach { dia ->
             val marcado = dia in dias
             Column(
-                Modifier.weight(1f).toggleable(marcado, role = Role.Checkbox) { onMudar(if (marcado) dias - dia else dias + dia) },
+                Modifier.weight(1f).toggleable(marcado, role = Role.Checkbox) { onMudar(if (marcado) dias - dia else dias + dia) }
+                    .semantics { contentDescription = DayOfWeek.of(dia).getDisplayName(TextStyle.FULL, Locale.ENGLISH) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
@@ -246,6 +255,22 @@ private fun SeletorDias(dias: Set<Int>, modifier: Modifier, onMudar: (Set<Int>) 
         }
     }
 }
+
+/** Quando o alarme repete; sem dias, o dia em que toca (hoje ou amanhã) e que depois se desliga. */
+internal fun textoDosDias(dias: Set<Int>, hora: Int, minuto: Int, agora: ZonedDateTime): String {
+    if (dias.isNotEmpty()) return resumoDias(dias)
+    val hoje = Alarme(0, hora, minuto).proximoDisparo(agora).toLocalDate() == agora.toLocalDate()
+    return "Once, ${if (hoje) "today" else "tomorrow"}. Then it turns itself off."
+}
+
+/** O [textoDosDias] sob os dias. Composable à parte pra o relógio não recompor o editor inteiro. */
+@Composable
+private fun TextoDosDias(dias: Set<Int>, hora: Int, minuto: Int) = Text(
+    textoDosDias(dias, hora, minuto, lidoAoVoltar(Triple(relogioACada(60_000), hora, minuto)) { ZonedDateTime.now() }),
+    style = tipo(MaterialTheme.typography.bodyMedium),
+    color = Cores.tinta2,
+    modifier = Modifier.padding(start = Espaco.margem, top = Espaco.conteudo, end = Espaco.margem),
+)
 
 /** O rodapé fixo: divisor de 1 dp e o único botão cheio da tela. */
 @Composable
@@ -272,7 +297,7 @@ private fun CorpoDoTeste(onVoltar: () -> Unit) {
         testeAoVoltar = false
     }
     val rolagem = rememberScrollState()
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().imePadding()) {
         BarraDoApp("Test a chain", rolavel = rolagem, onVoltar = onVoltar)
         Column(Modifier.weight(1f).verticalScroll(rolagem).padding(bottom = Espaco.bloco)) {
             Text(
