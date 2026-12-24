@@ -10,6 +10,11 @@ class EscutaTest {
         assertEquals("Nice, I slept well", falaComAlternativas("Nice, I slept well", emptyList()))
         // Iguais à fala (mesmo de outro jeito) e repetidas ficam de fora; no máximo duas
         assertEquals("Nice, I slept well", falaComAlternativas("Nice, I slept well", listOf("nice, i slept well", " Nice, I slept well ")))
+        assertEquals("Nice, I slept well", falaComAlternativas("Nice, I slept well", listOf("Nice I slept well."))) // só a pontuação mudou
+        assertEquals(
+            "I need a nice cream\n(The speech recognizer also heard: \"I need an ice cream\".)",
+            falaComAlternativas("I need a nice cream", listOf("I need an ice cream")), // as mesmas letras, outras palavras
+        )
         assertEquals(
             "Nice, I slept well\n(The speech recognizer also heard: \"Knife, I slept well\" / \"Nice, I slept while\".)",
             falaComAlternativas("Nice, I slept well", listOf("Knife, I slept well", "Nice, I slept while", "Knife, I slept well", "Mice, I slept well")),

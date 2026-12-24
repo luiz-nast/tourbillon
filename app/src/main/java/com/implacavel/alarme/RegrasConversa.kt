@@ -66,6 +66,9 @@ fun somDaPessoa(db: Float, nivelDaPessoa: Float?): Boolean = nivelDaPessoa == nu
  */
 fun quantasPalavras(texto: String): Int = semAcento(texto).split(Regex("[^a-z0-9']+")).count { it.isNotEmpty() }
 
+/** O que sobra de [texto] pra comparar falas: o reconhecedor muda maiúscula, acento e pontuação da mesma frase. O espaço fica: "a nice" não é "an ice". */
+private fun chaveDaFala(texto: String): String = semAcento(texto).filter { it.isLetterOrDigit() || it == ' ' }.trim()
+
 /**
  * O que a pessoa disse ([fala]) do jeito que vai pra IA, com as outras hipóteses do reconhecedor ([alternativas], da
  * mais provável pra menos, até [ALTERNATIVAS_MAX], sem as iguais à fala): "Nice, I slept well\n(The speech recognizer
@@ -73,7 +76,7 @@ fun quantasPalavras(texto: String): Int = semAcento(texto).split(Regex("[^a-z0-9
  * resposta de até [RESPOSTA_CURTA_PALAVRAS] palavras vai marcada: o modelo pequeno não conta, e deixava "Yeah" passar.
  */
 fun falaComAlternativas(fala: String, alternativas: List<String>): String {
-    val outras = alternativas.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(fala.trim(), ignoreCase = true) }.distinct().take(ALTERNATIVAS_MAX)
+    val outras = alternativas.map { it.trim() }.distinctBy(::chaveDaFala).filter { chaveDaFala(it) !in setOf("", chaveDaFala(fala)) }.take(ALTERNATIVAS_MAX)
     return buildString {
         append(fala)
         if (outras.isNotEmpty()) append("\n(The speech recognizer also heard: ${outras.joinToString(" / ") { "\"$it\"" }}.)")
@@ -210,9 +213,8 @@ fun pedidoDepoisDeInterrompida(antes: String, fala: String): String {
     val dita = fala.substringBefore("\n(")
     val palavrasAntes = antes.substringBefore("\n(").trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
     val palavras = dita.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    val mesmas = { a: String, b: String -> semAcento(a).filter(Char::isLetterOrDigit) == semAcento(b).filter(Char::isLetterOrDigit) }
     // O reconhecedor reescreve umas palavras do começo quando fecha a frase: 70% iguais já é a mesma
-    val iguais = palavrasAntes.indices.count { it < palavras.size && mesmas(palavrasAntes[it], palavras[it]) }
+    val iguais = palavrasAntes.indices.count { it < palavras.size && chaveDaFala(palavrasAntes[it]) == chaveDaFala(palavras[it]) }
     val continua = palavrasAntes.isNotEmpty() && palavras.size > palavrasAntes.size && iguais * 10 >= palavrasAntes.size * 7
     return if (continua) {
         "[He did not hear your last reply: he was still talking. He went on:] ${palavras.drop(palavrasAntes.size).joinToString(" ")}${fala.removePrefix(dita)}"
@@ -245,9 +247,14 @@ fun conversaAnda(iaFalando: Boolean, suaVez: Boolean, vezComecouHaMs: Long, ouvi
 /** Tempo de conversa depois de [passoMs] (o tempo real desde a última conferência): só sobe se ela [anda]. Nunca desce. */
 fun avancarConversa(conversadoMs: Long, anda: Boolean, passoMs: Long): Long = if (anda) conversadoMs + passoMs else conversadoMs
 
-private val NAO_CONTINUA = Regex("\\b(no|nope|nah|not now|not really|i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega)\\b")
+private val NAO_CONTINUA = Regex(
+    // "why not?", "why don't we", "I don't mind" e "I can't wait" são sins
+    "\\b(no|nope|nah|(?<!why )(not|don'?t)(?! mind)|won'?t|(can'?t|cannot)(?! wait)|done|let me go(?! (on|ahead))|" +
+        "i'?m good|i am good|i'?m fine|i am fine|enough|stop|nao|chega)\\b"
+)
 private val SIM_CONTINUA = Regex(
-    "\\b(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course|let'?s|let us|go on|keep going|keep talking|sim|claro|bora|quero|vamos)\\b"
+    "\\b(yes|yeah|yep|yup|sure|ok|okay|alright|all right|of course|let'?s|let us|go on|keep going|keep talking|" +
+        "i do|please|continue|more|absolutely|definitely|go ahead|why not|sim|claro|bora|quero|vamos)\\b"
 )
 
 /**
@@ -384,12 +391,12 @@ fun limparFala(texto: String): String = texto
 /**
  * Sem a frase cortada no fim: um texto que não termina em ponto, exclamação ou interrogação (a resposta passou do
  * teto de tokens no meio de uma frase) fica só até a última frase inteira, se o que sobra tiver pelo menos
- * [PALAVRAS_MINIMAS] palavras (um "Yes." sozinho perderia a resposta). Sem isso, vai como está.
+ * [PALAVRAS_MINIMAS] palavras (um "Yes." sozinho perderia a resposta). Sem isso, vai como está. O ponto de "3.5" não
+ * acaba frase: só conta o que vem antes de um espaço.
  */
 fun ateAUltimaFrase(texto: String): String {
     if (texto.isEmpty() || texto.last() in FIM_DE_FRASE) return texto
-    val fim = texto.indexOfLast { it in FIM_DE_FRASE }
-    if (fim < 0) return texto
+    val fim = texto.indices.lastOrNull { texto[it] in FIM_DE_FRASE && texto[it + 1].isWhitespace() } ?: return texto
     val inteiro = texto.substring(0, fim + 1).trim()
     return if (quantasPalavras(inteiro) >= PALAVRAS_MINIMAS) inteiro else texto
 }
@@ -399,18 +406,17 @@ private const val PALAVRAS_MINIMAS = 3
 
 /**
  * A IA pediu uma busca na internet? A resposta dela é só uma linha "SEARCH: o que procurar" (pelo
- * [instrucaoDoTreinador]); devolve o que procurar, limpo (sem aspas nem ponto final, até [CONSULTA_MAX_PALAVRAS]
- * palavras e [CONSULTA_MAX_LETRAS] letras), ou null se a resposta é uma fala normal. Aceita maiúsculas e minúsculas
- * e uma pontuação antes ("- Search: ..."). O que vier depois de dois-pontos, ponto ou ponto e vírgula fica de fora:
- * num teste o modelo emendou o chute dele na consulta ("who invented the transistor: Alexander Fleming…"), e
- * o chute errado puxava artigos errados.
+ * [instrucaoDoTreinador]), às vezes com uma fala numa linha antes ("Let me check that."), que não conta. Devolve o que
+ * procurar, limpo (sem aspas nem ponto final, até [CONSULTA_MAX_PALAVRAS] palavras e [CONSULTA_MAX_LETRAS] letras), ou
+ * null se a resposta é uma fala normal. Aceita maiúsculas e minúsculas e uma pontuação antes ("- Search: ..."). O que
+ * vier depois de dois-pontos, ponto (não o de "15.5") ou ponto e vírgula fica de fora: num teste o modelo emendou o
+ * chute dele na consulta ("who invented the transistor: Alexander Fleming…"), e o chute errado puxava artigos errados.
  */
 fun consultaDaBusca(resposta: String): String? {
     // O juízo sai da resposta inteira antes: "[OK]" numa linha e "SEARCH: ..." na outra ainda é busca
-    val linha = vereditoDaFala(resposta).second.lineSequence().firstOrNull { it.isNotBlank() } ?: return null
-    val achada = BUSCA.find(linha) ?: return null
+    val achada = vereditoDaFala(resposta).second.lineSequence().firstNotNullOfOrNull { BUSCA.find(it) } ?: return null
     val consulta = achada.groupValues[1]
-        .split(Regex("[:.;!?]"))[0]
+        .split(Regex("[:;!?]|\\.(?!\\w)"))[0]
         .trim().trim('"', '“', '”', '\'', ',', ' ')
         .split(Regex("\\s+")).filter { it.isNotEmpty() }.take(CONSULTA_MAX_PALAVRAS).joinToString(" ")
         .take(CONSULTA_MAX_LETRAS).trim()
@@ -534,7 +540,7 @@ fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime,
     appendLine("- [OK]: a real answer to what you asked or said, a full thought, even in Portuguese, even with speech recognition mistakes. Reply normally. Your opening and your answers to his questions are [OK] too.")
     appendLine("- [VAGUE]: he dodged, rambled, gave only filler or a lazy \"I don't know\", went off topic, or gave one or two words to an open question (a line in parentheses tells you). One or two words are [OK] only when they are enough (a time, a name, a number, yes or no to a yes or no question) or when he asks you something or asks you to repeat. For [VAGUE], start with one rough sentence (you may call him lazy, a dumbass or a son of a bitch, one insult at most), then ask your question again, shorter and more direct.")
     appendLine("- [BAD]: nonsense, or a really terrible answer. Like [VAGUE], but ruder; the alarm also beeps at him.")
-    appendLine("- Never blame him for the speech recognizer's mistakes: if the words look misheard, judge what he meant. Insults only after [VAGUE] or [BAD], and never about his body, his race or his religion.")
+    appendLine("- Insults only after [VAGUE] or [BAD], and never about his body, his race or his religion.")
     appendLine("How to talk:")
     appendLine("- Subjects, in this order: his day today (the first task, the hardest part, what could go wrong and his plan for it), then his projects and goals, then a headline or an idea that makes him think.")
     appendLine("- Short and direct: two short sentences, three at most, 30 words at most. A phone voice reads them aloud: plain text only, no lists, no emojis, no markdown.")
@@ -545,8 +551,8 @@ fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime,
     appendLine("- Use what you know about him (the notes below): bring up his plans and interests, ask how something went, connect today's talk with yesterday's. Never read the notes back to him word by word, and never invent details that are not in them (if the notes say he works with software, do not assume Python or a project). The notes come from speech recognition and may be wrong: mention them lightly, never insist, and drop the subject if he says it was not like that.")
     appendLine("- Vary your words: do not start two replies the same way, and do not repeat his sentence back to him.")
     appendLine("- Prefer open questions (What, How, Why, Which) over yes or no questions.")
-    appendLine("- Simple, everyday English: he is Brazilian and still sleepy. He may answer in Portuguese: the speech recognizer is set to English, so Portuguese comes out as odd English words; work out what he meant when you can. Always reply in English.")
-    appendLine("- His words come from speech recognition and may have mistakes: guess what he meant. When a line in parentheses says what the recognizer also heard, answer the version that makes sense, and never mention the recognizer. If his answer seems cut in the middle, ask him to go on.")
+    appendLine("- Simple, everyday English: he is Brazilian and still sleepy. Always reply in English.")
+    appendLine("- His words come from an English speech recognizer and may have mistakes. He may answer in Portuguese, which comes out as odd English words. Work out what he meant and judge that, never the mistakes. When a line in parentheses says what the recognizer also heard, answer the version that makes sense, and never mention the recognizer. If his answer seems cut in the middle, ask him to go on.")
     appendLine("- But if what he said makes no sense at all (noise or gibberish, nothing you can work out), do not guess and do not judge him: reply exactly \"$FALA_NAO_ENTENDI\" and nothing else.")
     appendLine("- Never suggest resting, sleeping, snoozing, staying in bed or \"five more minutes\". Never say that the alarm, the activity or the conversation is over, paused or shorter: you do not control them. If he asks for more sleep, to stop or to end the alarm, say \"Not my call, sir.\" and move on.")
     appendLine("- No medical advice.")

@@ -45,10 +45,10 @@ class ConversaTest {
 
     @Test
     fun respostaAoQuerContinuar() {
-        for (fala in listOf("yes", "Yeah, sure", "OK", "okay let's go", "of course", "lets keep talking", "Sim", "claro")) {
+        for (fala in listOf("yes", "Yeah, sure", "OK", "okay let's go", "of course", "lets keep talking", "Sim", "claro", "I do", "please", "a little more", "go ahead", "why not?", "absolutely", "Sure, I don't mind", "why don't we keep going", "Yes, I can't wait", "let me go on")) {
             assertEquals(fala, true, querContinuar(fala))
         }
-        for (fala in listOf("no", "Nope", "not now", "I'm good", "I’m good, thanks", "não", "yeah, no", "sure, not now", "stop")) {
+        for (fala in listOf("no", "Nope", "not now", "I'm good", "I’m good, thanks", "não", "yeah, no", "sure, not now", "stop", "no more", "I don't want more", "I do not", "not today", "I can't continue", "absolutely not", "of course not", "I'd rather not continue", "not any more", "I won't continue", "I'm done, please", "let me go, please")) {
             assertEquals(fala, false, querContinuar(fala))
         }
         for (fala in listOf("", "what?", "I know", "tomorrow")) {
@@ -154,6 +154,9 @@ class ConversaTest {
         assertEquals("Not my call", ateAUltimaFrase("Not my call"))
         assertEquals("Yes. The coffee went up because", ateAUltimaFrase("Yes. The coffee went up because"))
         assertEquals("Good morning, sir.", limparFala("Good morning, sir."))
+        // O ponto de um número não é fim de frase
+        assertEquals("It costs about 3.5 dollars a kilo and the", ateAUltimaFrase("It costs about 3.5 dollars a kilo and the"))
+        assertEquals("Coffee went up again, sir.", ateAUltimaFrase("Coffee went up again, sir. It costs about 3.5 dollars a"))
     }
 
     @Test
@@ -164,6 +167,9 @@ class ConversaTest {
         // O chute do modelo emendado na consulta fica de fora (10-18: "…transistor: Alexander Fleming invented…")
         assertEquals("who invented the transistor", consultaDaBusca("SEARCH: who invented the transistor: Alexander Fleming invented the transistor in 1947 a"))
         assertEquals("coffee price Brazil", consultaDaBusca("SEARCH: coffee price Brazil. It rose 30% this year"))
+        assertEquals("iPhone 15.5 battery size", consultaDaBusca("SEARCH: iPhone 15.5 battery size"))
+        assertEquals("who invented the transistor", consultaDaBusca("SEARCH: \"who invented the transistor.\""))
+        assertEquals("coffee price Brazil", consultaDaBusca("[OK] Let me check that.\nSEARCH: coffee price Brazil")) // uma fala antes
         assertEquals(CONSULTA_MAX_PALAVRAS, consultaDaBusca("SEARCH: " + "w ".repeat(30))!!.split(" ").size)
         assertNull(consultaDaBusca("I would search for that, sir. What do you think?"))
         assertNull(consultaDaBusca("SEARCH:"))
@@ -248,6 +254,7 @@ class ConversaTest {
         // A instrução manda julgar, deixa o português e leva as palavras dele
         val instrucao = instrucaoDoTreinador(emptyList(), "", LocalTime.of(6, 40), palavras = listOf("Arduino", "Opala"))
         assertTrue(instrucao.contains("[VAGUE]") && instrucao.contains("[BAD]") && instrucao.contains("He may answer in Portuguese"))
+        assertEquals(1, instrucao.lines().count { it.startsWith("- ") && "recognizer" in it }) // uma regra só: repetida, gastava a memória da IA
         assertTrue(instrucao.contains("Words he often says, which the speech recognizer may mishear: Arduino, Opala."))
         assertFalse(instrucaoDoTreinador(emptyList(), "", LocalTime.of(6, 40)).contains("Words he often says"))
     }
