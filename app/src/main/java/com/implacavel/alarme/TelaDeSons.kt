@@ -132,7 +132,7 @@ fun TelaDeSons(escolhido: String?, onEscolher: (String?) -> Unit, paraUmAlarme: 
             cancelar = { BotaoDeTexto("Cancel", { removendo = null }) },
         ) {
             Text(
-                "${nomeDoSom(som.nome, nomes)} will be deleted from the app." +
+                "${nomeDoSom(som.nome, nomes)} will be removed from the app." +
                     (if (usam > 0) " $usam alarm${if (usam == 1) "" else "s"} will go back to the default sound." else "") +
                     (if (padrao == som.nome) " The default will go back to the phone alarm ringtone." else ""),
             )
