@@ -81,13 +81,10 @@ private fun estilo(tamanho: Int, linha: Int, peso: Int, espaco: Float = 0f) = Te
 val Tipo = Typography(
     displayLarge = estilo(96, 104, 300),
     displayMedium = estilo(48, 56, 400),
-    displaySmall = estilo(48, 56, 400),
     headlineLarge = estilo(32, 40, 500),
     headlineMedium = estilo(28, 32, 500),
-    headlineSmall = estilo(22, 28, 500),
     titleLarge = estilo(22, 28, 500),
     titleMedium = estilo(20, 28, 500),
-    titleSmall = estilo(14, 20, 500),
     bodyLarge = estilo(16, 24, 400),
     bodyMedium = estilo(14, 20, 400),
     bodySmall = estilo(14, 20, 400),
