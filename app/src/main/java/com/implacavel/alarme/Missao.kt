@@ -232,7 +232,7 @@ fun EtapaVerificacao(passo: Verificacao) {
         if (passo.frase.isEmpty()) {
             Text("Let's verify that you are awake", style = MaterialTheme.typography.headlineLarge, color = Cores.tinta)
         } else {
-            val ditas = palavrasDitas(passo.frase, passo.ouvido)
+            val ditas = remember(passo.frase, passo.ouvido) { palavrasDitas(passo.frase, passo.ouvido) }
             // Na vez da pessoa, um cursor piscando depois da última palavra certa (antes da primeira, se nenhuma): de onde
             // continuar. Apagado, fica transparente, pra frase não pular
             val depoisDe = if (passo.suaVez && !ditas.all { it.second }) ditas.indexOfLast { it.second } else null
@@ -415,12 +415,15 @@ fun EtapaOlhar(
         return
     }
     // A câmera, o anel e a escada de bipes são do serviço (seguem com a tela fechada): aqui só se desenha
-    val agora = relogioACada(PASSO_DA_CAMERA_MS)
+    val agora = relogioACada(500)
     val olhadoMs by AlarmeService.olhado.collectAsStateWithLifecycle()
     val aviso by AlarmeService.avisoDaEscada.collectAsStateWithLifecycle()
     // Câmera travada vale como sem rosto: imagem velha não enche o anel (o serviço faz a mesma conta)
     val velha = agora - leituraDaCamera.quando > QUADRO_VELHO_MS
-    val mensagem = mensagemDaLeitura(if (velha) Leitura.SEM_ROSTO else leituraDaCamera.leitura)
+    val leitura = if (velha) Leitura.SEM_ROSTO else leituraDaCamera.leitura
+    // Problema: o ícone e o texto na tinta, e o texto em Medium, como na Walk
+    val olhando = leitura == Leitura.OLHANDO
+    val cor = if (olhando) Cores.tinta2 else Cores.tinta
 
     val paginas = rememberPagerState(initialPage = PAGINA_CAMERA) { 2 }
     val escopo = rememberCoroutineScope()
@@ -445,8 +448,8 @@ fun EtapaOlhar(
             } else {
                 paginaCheia {
                     Row(horizontalArrangement = Arrangement.spacedBy(Espaco.pequeno), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_olho), contentDescription = null, modifier = Modifier.size(20.dp), tint = Cores.tinta2)
-                        Text(mensagem, style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
+                        Icon(painterResource(R.drawable.ic_olho), contentDescription = null, modifier = Modifier.size(20.dp), tint = cor)
+                        Text(mensagemDaLeitura(leitura), style = MaterialTheme.typography.bodyLarge.let { if (olhando) it else it.copy(fontWeight = FontWeight.Medium) }, color = cor)
                     }
                     Spacer(Modifier.height(Espaco.medio))
                     // O lugar da câmera (ela é desenhada por cima, em CameraMovel, pra poder virar a bolinha): o visor toma a sobra, até a faixa do pop-up

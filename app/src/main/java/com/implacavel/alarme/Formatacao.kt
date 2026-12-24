@@ -58,6 +58,8 @@ fun duracaoPorExtenso(ms: Long): String {
 /** Uma fração (0,3) em porcentagem inteira pra tela (30). */
 fun porcento(fracao: Float): Int = (fracao * 100).roundToInt()
 
+private val ACENTOS = Regex("\\p{M}")
+
 /** Minúsculas, sem acento ("não" vira "nao") e com o apóstrofo comum, pra comparar fala (o "stop", as frases, a conversa). */
 fun semAcento(texto: String): String =
-    Normalizer.normalize(texto.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").replace("’", "'")
+    Normalizer.normalize(texto.lowercase(), Normalizer.Form.NFD).replace(ACENTOS, "").replace("’", "'")

@@ -16,6 +16,12 @@ class FrasesTest {
         assertEquals(38, FRASES_MOTIVACIONAIS.toSet().size)
     }
 
+    /** Uma frase decorada de outro dia não passa no lugar da pedida ([repetiu]). */
+    @Test
+    fun cadaFraseSoPassaNoProprioJuiz() {
+        for (a in FRASES_MOTIVACIONAIS) for (b in FRASES_MOTIVACIONAIS) assertEquals("pedida \"$a\", dita \"$b\"", a == b, repetiu(a, b))
+    }
+
     @Test
     fun menorQueABaseNaoRepete() {
         assertEquals(7, frasesDoDia(dia, 7).toSet().size)

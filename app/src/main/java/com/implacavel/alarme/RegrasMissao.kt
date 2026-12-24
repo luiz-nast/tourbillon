@@ -8,9 +8,12 @@ import kotlin.math.sqrt
 /** O que a câmera está vendo agora. */
 enum class Leitura { SEM_CAMERA, SEM_ROSTO, OLHOS_FECHADOS, OLHANDO }
 
+private val STOP_FALADO = Regex("\\b[ei]?stop")
+private val ENTRE_PALAVRAS = Regex("[^a-z0-9]+")
+
 /** Aceita "stop" e jeitos de falar ou transcrever com sotaque ("estop", "istópi", "stopi"). */
 fun disseStop(texto: String): Boolean {
-    return Regex("\\b[ei]?stop").containsMatchIn(semAcento(texto))
+    return STOP_FALADO.containsMatchIn(semAcento(texto))
 }
 
 /**
@@ -110,7 +113,7 @@ private fun acertos(alvo: List<String>, ouviu: String): List<Boolean> {
 private fun palavras(texto: String): List<String> =
     semAcento(texto).replace("i'm", "i am").replace("n't", " not").replace("'re", " are").replace("'ll", " will")
         .replace("'ve", " have").replace("it's", "it is").replace("'", "")
-        .split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+        .split(ENTRE_PALAVRAS).filter { it.isNotBlank() }
 
 /** Quantas letras trocar, pôr ou tirar pra uma palavra virar a outra. */
 private fun distancia(a: String, b: String): Int {

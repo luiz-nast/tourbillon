@@ -12,7 +12,7 @@ val FRASES_MOTIVACIONAIS = listOf(
     "My mind is clear and my body is ready",
     "I get up early because my goals matter",
     "Every morning I become a better version of myself",
-    "I am focused, full of energy and unstoppable today",
+    "I am focused, strong and unstoppable today",
     "Hard work today builds my freedom tomorrow",
     "I wake up with purpose and gratitude",
     "I am the boss of my time and my day",

@@ -10,7 +10,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -24,7 +23,9 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import java.time.ZonedDateTime
 
 /** As cores do tema claro. Estado nunca só por cor: sempre também forma ou palavra. */
@@ -142,21 +143,16 @@ fun TemaImplacavel(content: @Composable () -> Unit) {
 
 /** O relógio do aparelho (SystemClock.elapsedRealtime), que se atualiza sozinho a cada [intervaloMs]. */
 @Composable
-fun relogioACada(intervaloMs: Long): Long = produceState(SystemClock.elapsedRealtime(), intervaloMs) {
-    while (true) {
-        delay(intervaloMs)
-        value = SystemClock.elapsedRealtime()
-    }
-}.value
+fun relogioACada(intervaloMs: Long): Long = lidoACada(intervaloMs) { SystemClock.elapsedRealtime() }
 
 /** Hora atual, que se atualiza sozinha a cada [intervaloMs] (relógio da tela do alarme, textos "toca em 9 h"). */
 @Composable
-fun agoraACada(intervaloMs: Long): ZonedDateTime = produceState(ZonedDateTime.now(), intervaloMs) {
-    while (true) {
-        delay(intervaloMs)
-        value = ZonedDateTime.now()
-    }
-}.value
+fun agoraACada(intervaloMs: Long): ZonedDateTime = lidoACada(intervaloMs) { ZonedDateTime.now() }
+
+/** O que [ler] devolve a cada [intervaloMs], só com a tela à vista: o delay para com o celular dormindo, então relê na hora em que ela volta. */
+@Composable
+private fun <T> lidoACada(intervaloMs: Long, ler: () -> T): T =
+    remember(intervaloMs) { flow { while (true) { emit(ler()); delay(intervaloMs) } } }.collectAsStateWithLifecycle(ler()).value
 
 /**
  * O que [ler] devolve, lido de novo toda vez que a tela volta pro primeiro plano (depois do diálogo de
