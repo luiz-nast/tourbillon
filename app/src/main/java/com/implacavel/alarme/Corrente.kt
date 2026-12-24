@@ -69,8 +69,8 @@ data class AvisoDeRemedio(val hora: Int, val minuto: Int, val dias: Set<Int>, va
     }
 }
 
-/** Os dias gravados num JSON (DayOfWeek.value, 1 = segunda … 7 = domingo); sem eles, nenhum. */
-fun diasDeJson(a: JSONArray?): Set<Int> = if (a == null) emptySet() else (0 until a.length()).map { a.getInt(it) }.toSet()
+/** Os dias gravados num JSON (DayOfWeek.value, 1 = segunda … 7 = domingo); sem eles, nenhum. Fora da faixa fica de fora: [Alarme.proximoDisparo] o procuraria pra sempre. */
+fun diasDeJson(a: JSONArray?): Set<Int> = if (a == null) emptySet() else (0 until a.length()).map { a.getInt(it) }.filter { it in 1..7 }.toSet()
 
 /** O que sobra de um alarme antigo: a [corrente] nova, ou (corrente vazia) o [aviso] de remédio. */
 data class Migrado(val corrente: List<Etapa>, val aviso: AvisoDeRemedio? = null)

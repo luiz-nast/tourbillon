@@ -224,6 +224,31 @@ class AlarmeTest {
     }
 
     @Test
+    fun oMesmoAlarmeDisparandoDeNovoNaoMudaNada() {
+        // A foto já teve uma etapa trocada pelo serviço, e o progresso está no meio: o alarme salvo, inteiro, não toma o lugar dela
+        val salvo = Alarme(1, 6, 0, corrente = listOf(Etapa(Atividade.TALK, 8), Etapa(Atividade.WALK, 8)))
+        val atual = EmAndamento(salvo.copy(corrente = listOf(Etapa(Atividade.WALK, 8), Etapa(Atividade.WALK, 8))), desde = 7, musica = null, volume = 5)
+        assertEquals(atual, atual.juntar(salvo, agora = 99, musicaDoOutro = "file:///sons/a.mp3", progresso = Progresso(desde = 7, etapa = 1)))
+    }
+
+    @Test
+    fun oAlarmeDeReservaNaoEDeTesteETemACorrentePadrao() {
+        val reserva = Alarme.reserva(3, 4, 50)
+        assertEquals(Alarme(3, 4, 50, corrente = CORRENTE_DO_TESTE_PADRAO), reserva)
+        assertFalse(reserva.deTeste)
+        assertTrue(reserva.ativo)
+        assertTrue(reserva.corrente.isNotEmpty())
+    }
+
+    @Test(timeout = 2000)
+    fun horaEDiasForaDaFaixaNaoDerrubam() {
+        fun lido(dias: String) = Alarme.deJson(JSONObject("""{"id":1,"hora":24,"minuto":60,"dias":$dias,"corrente":[]}"""))
+        assertEquals(em(9, 29, 23, 59), lido("[8]").proximoDisparo(em(9, 29, 21, 30)))
+        assertEquals(setOf(1), lido("[1,8]").dias)
+        assertEquals(em(10, 5, 23, 59), lido("[1,8]").proximoDisparo(em(9, 29, 21, 30))) // a segunda seguinte
+    }
+
+    @Test
     fun oQueFaltaDaAtualVemDoProgresso() {
         // 30 min de câmera, 10 já olhados: faltam 20, e uma de 25 min toma o lugar; uma de 15 não
         val atual = EmAndamento(Alarme(1, 6, 0, corrente = listOf(Etapa(Atividade.CAMERA, 30))), desde = 7, musica = null, volume = 5)

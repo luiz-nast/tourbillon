@@ -5,11 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.util.Log
+import java.time.LocalTime
 
 /**
  * Recebe os disparos do [Agendador]:
- * - DISPARAR: atualiza o alarme salvo, grava a foto do alarme em andamento, arma a retomada e põe
- *   o [AlarmeService] pra tocar;
+ * - DISPARAR: grava a foto do alarme em andamento, arma a retomada, põe o [AlarmeService] pra tocar e só
+ *   então atualiza o alarme salvo;
  * - RETOMAR: se há alarme em andamento (o app morreu no meio dele), põe ele pra tocar de novo.
  */
 class AlarmeReceiver : BroadcastReceiver() {
@@ -31,12 +32,23 @@ class AlarmeReceiver : BroadcastReceiver() {
 
     private fun disparar(ctx: Context, id: Int, atividade: String?, direto: Boolean) {
         Log.i(TAG, "Disparo recebido: alarme $id")
-        val alarme = when (id) {
-            Alarme.ID_TESTE -> Alarme.teste(
+        val salvo = if (id == Alarme.ID_TESTE) null else Alarmes.buscar(id)
+        val alarme = when {
+            id == Alarme.ID_TESTE -> Alarme.teste(
                 atividade?.let { a -> listOf(Atividade.valueOf(a).let { Etapa(it, it.padrao) }) } ?: Ajustes.correnteDoTeste.value,
                 direto,
             )
-            else -> atualizarSalvo(ctx, id) ?: return
+            salvo != null -> salvo
+            id > Alarme.ID_TESTE -> {
+                // Excluir cancela o disparo antes: um id que não está na lista é a lista perdida, e engolir seria não acordar
+                Log.e(TAG, "Alarme $id disparou mas não está na lista: tocando o de reserva")
+                LocalTime.now().let { Alarme.reserva(id, it.hour, it.minute) }
+            }
+            else -> return
+        }
+        if (!alarme.ativo) {
+            Log.i(TAG, "Disparo ignorado: alarme $id foi desligado depois de agendado")
+            return
         }
         // Foto e rede de segurança antes do serviço: se o app cair daqui pra frente, o alarme volta.
         // Se outro alarme já está em andamento, os dois viram um (EmAndamento.juntar).
@@ -45,24 +57,17 @@ class AlarmeReceiver : BroadcastReceiver() {
         val agora = System.currentTimeMillis()
         val musica = Sons.uriDoAlarme(alarme)
         val antes = Ajustes.emAndamento
-        Ajustes.emAndamento = antes?.juntar(alarme, agora, musica, Ajustes.progresso) ?: EmAndamento(alarme, agora, musica, volume, Ajustes.tempos.value)
+        val novo = antes?.juntar(alarme, agora, musica, Ajustes.progresso) ?: EmAndamento(alarme, agora, musica, volume, Ajustes.tempos.value)
+        Ajustes.emAndamento = novo
         // A corrente de outro alarme começa do começo: o progresso gravado era da outra ([juntar] mantém o desde dele)
-        if (antes != null && Ajustes.emAndamento?.alarme?.id != antes.alarme.id) Ajustes.progresso = null
+        if (antes != null && novo.alarme.id != antes.alarme.id) Ajustes.progresso = null
         Agendador.agendarRetomada(ctx)
         AlarmeService.tocar(ctx)
-    }
-
-    /** Alarme de uma vez só se desliga; repetido já agenda a próxima vez. Null se ele não deve tocar. */
-    private fun atualizarSalvo(ctx: Context, id: Int): Alarme? {
-        val alarme = Alarmes.buscar(id) ?: return null // excluído depois de agendado
+        // Só depois de tocar: uma falha aqui não pode gastar o disparo. De uma vez só se desliga; repetido agenda a próxima vez
         when {
-            !alarme.ativo -> {
-                Log.i(TAG, "Disparo ignorado: alarme $id foi desligado depois de agendado")
-                return null
-            }
-            alarme.dias.isEmpty() -> Alarmes.salvar(alarme.copy(ativo = false))
-            else -> Agendador.agendar(ctx, alarme)
+            salvo == null -> Unit // o teste e o de reserva não são salvos
+            salvo.dias.isEmpty() -> Alarmes.salvar(salvo.copy(ativo = false))
+            else -> Agendador.agendar(ctx, salvo)
         }
-        return alarme
     }
 }

@@ -7,8 +7,8 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
+import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
@@ -46,13 +46,16 @@ object Agendador {
     /** O despertador perdido toca daqui a este tempo: o suficiente pro boot assentar, e ainda pelo mesmo caminho do alarme normal. */
     private const val PERDIDO_TOCA_EM_MS = 2_000L
 
-    /** Agenda a próxima ocorrência (ou a cancela, se o alarme estiver desligado). Retorna quando vai tocar. */
-    fun agendar(ctx: Context, alarme: Alarme): ZonedDateTime? {
+    /**
+     * Agenda a próxima ocorrência depois de [agora] (ou a cancela, se o alarme estiver desligado). Retorna quando vai tocar.
+     * Se ela já passou quando chega aqui (o [reagendarTodos] em cima da hora), o Android a dispara na hora.
+     */
+    fun agendar(ctx: Context, alarme: Alarme, agora: ZonedDateTime = ZonedDateTime.now()): ZonedDateTime? {
         if (!alarme.ativo) {
             cancelar(ctx, alarme.id)
             return null
         }
-        val quando = alarme.proximoDisparo(ZonedDateTime.now())
+        val quando = alarme.proximoDisparo(agora)
         val millis = quando.toInstant().toEpochMilli()
         // A hora guardada vai antes de armar: se o processo cair no meio, sobra uma hora futura, nunca uma velha que tocaria em dobro
         if (!alarme.deTeste) guardarArmado(ctx, alarme.id, millis)
@@ -67,6 +70,17 @@ object Agendador {
      */
     fun perdido(armadoPara: Long, agora: Long): Boolean =
         armadoPara > 0 && armadoPara <= agora && agora - armadoPara <= JANELA_PERDIDO_MS
+
+    /**
+     * O [alarme] armado pra [armadoPara] deve tocar já, como [perdido]? Também o repetido armado pra antes da janela (o celular
+     * passou dias desligado) que tem uma ocorrência dentro dela.
+     */
+    fun tocaComoPerdido(alarme: Alarme, armadoPara: Long, agora: ZonedDateTime): Boolean {
+        val agoraMs = agora.toInstant().toEpochMilli()
+        if (!alarme.ativo || alarme.deTeste || armadoPara !in 1..agoraMs) return false
+        return perdido(armadoPara, agoraMs) ||
+            alarme.dias.isNotEmpty() && !alarme.proximoDisparo(agora.minus(Duration.ofMillis(JANELA_PERDIDO_MS))).isAfter(agora)
+    }
 
     /** Botão de teste: toca o alarme de teste ([Alarme.teste]) daqui a [segundos], com a corrente do dono ou só a [atividade] (o botão de um toque). */
     fun agendarTeste(ctx: Context, segundos: Int, atividade: Atividade? = null, direto: Boolean = false) {
@@ -100,24 +114,25 @@ object Agendador {
     }
 
     /**
-     * Refaz os disparos a partir do que está salvo. Chamado pelo [BootReceiver] (reiniciar o celular
-     * apaga tudo) e ao abrir o app (o "Forçar parada" também apaga). A retomada é refeita pelo [App].
+     * Refaz os disparos a partir do que está salvo. Chamado em toda partida do processo ([App]: o "Forçar parada" apaga
+     * tudo, e reiniciar o celular também), pelo [BootReceiver] e ao abrir o app; cada chamada reavisa o Chiron das horas.
+     * A retomada é refeita pelo [App].
      *
-     * O despertador ativo que devia ter tocado há até [JANELA_PERDIDO_MS] ([perdido]) toca agora: rearma o mesmo DISPARAR
+     * O despertador ativo que devia ter tocado há até [JANELA_PERDIDO_MS] ([tocaComoPerdido]) toca agora: rearma o mesmo DISPARAR
      * daqui a 2 s, sem passar pelo [agendar]. Quando ele chegar, o [AlarmeReceiver] arma a próxima ocorrência (ou desliga o
      * alarme de uma vez só), e é aí que a hora guardada muda: até lá ela continua velha, então um segundo reagendamento
      * nesses 2 s só empurra o mesmo DISPARAR (mesmo PendingIntent), sem tocar em dobro.
      */
     fun reagendarTodos(ctx: Context) {
-        val agora = System.currentTimeMillis()
+        val agora = ZonedDateTime.now()
         Alarmes.lista.value.forEach {
             val armado = armados(ctx).getLong(it.id.toString(), 0)
-            if (it.ativo && !it.deTeste && perdido(armado, agora)) {
-                val hora = Instant.ofEpochMilli(armado).atZone(ZoneId.systemDefault()).toLocalTime()
-                Log.i(TAG, "Despertador ${it.id} perdido (o celular estava desligado às ${hhmm(hora)}): tocando agora")
-                agendarEm(ctx, agora + PERDIDO_TOCA_EM_MS, disparo(ctx, it.id))
+            if (tocaComoPerdido(it, armado, agora)) {
+                val armadoPara = Instant.ofEpochMilli(armado).atZone(agora.zone).toLocalDateTime()
+                Log.i(TAG, "Despertador ${it.id} (${it.horario}) perdido, o celular estava desligado (armado pra $armadoPara): tocando agora")
+                agendarEm(ctx, agora.toInstant().toEpochMilli() + PERDIDO_TOCA_EM_MS, disparo(ctx, it.id))
             } else {
-                agendar(ctx, it)
+                agendar(ctx, it, agora) // o mesmo agora da decisão: outro, já depois da hora, pularia o de hoje
             }
         }
     }

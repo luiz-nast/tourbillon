@@ -86,14 +86,17 @@ data class Alarme(
         /** O alarme do botão de teste, com a [corrente] que o dono montou nos ajustes. */
         fun teste(corrente: List<Etapa>, direto: Boolean = false) = Alarme(id = ID_TESTE, hora = 0, minuto = 0, rotulo = "Test", corrente = corrente, direto = direto)
 
+        /** O alarme que toca no lugar do [id] que disparou e não está mais na lista (ela se perdeu): a corrente padrão, no tamanho de verdade. */
+        fun reserva(id: Int, hora: Int, minuto: Int) = Alarme(id, hora, minuto, corrente = CORRENTE_DO_TESTE_PADRAO)
+
         /**
          * De um JSON gravado. Sem "corrente" é um alarme de antes dela: migra com [migrar], pros [temposAntigos] gravados
          * (um alarme de remédio fica com a corrente vazia; quem lê a lista o separa, veja [lerAlarmes]).
          */
         fun deJson(o: JSONObject, temposAntigos: JSONObject? = null) = Alarme(
             id = o.getInt("id"),
-            hora = o.getInt("hora"),
-            minuto = o.getInt("minuto"),
+            hora = o.getInt("hora").coerceIn(0, 23),
+            minuto = o.getInt("minuto").coerceIn(0, 59),
             rotulo = o.optString("rotulo"),
             dias = diasDeJson(o.optJSONArray("dias")),
             ativo = o.optBoolean("ativo", true),
@@ -115,7 +118,7 @@ data class Alarme(
 data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?, val volume: Int, val tempos: Tempos = TEMPOS_PADRAO) {
     /**
      * Outro alarme disparou no meio, [agora] (epoch em ms), com a música dele ([musicaDoOutro]). Teste no meio de um
-     * alarme não muda nada. Alarme de verdade no meio do teste toma o lugar dele, com a corrente e a música dele,
+     * alarme não muda nada, nem o mesmo alarme disparando de novo. Alarme de verdade no meio do teste toma o lugar dele, com a corrente e a música dele,
      * tocando desde agora e com o volume de antes do teste. Dois alarmes de verdade viram um ([deveTrocar]): fica a
      * corrente do outro, do começo, se ela pede mais que o que falta da atual ([restanteMs], pelo [progresso] gravado);
      * senão a atual continua. A música é a deste, ou a do outro se este não tiver.
@@ -123,6 +126,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
     fun juntar(outro: Alarme, agora: Long, musicaDoOutro: String? = musica, progresso: Progresso? = null): EmAndamento = when {
         outro.deTeste -> this
         alarme.deTeste -> copy(alarme = outro, desde = agora, musica = musicaDoOutro)
+        outro.id == alarme.id -> this
         else -> copy(
             alarme = if (deveTrocar(restanteMs(progresso), outro.corrente)) outro else alarme,
             musica = musica ?: musicaDoOutro,
