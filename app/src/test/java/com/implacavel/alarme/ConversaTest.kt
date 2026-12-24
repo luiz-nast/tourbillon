@@ -381,6 +381,23 @@ class ConversaTest {
     }
 
     @Test
+    fun falaTrocadaPelaFixaAvisaAIa() {
+        val pedido = pedidoDepoisDeTrocada("I will make some coffee")
+        assertEquals("[He did not hear your last reply. He heard this instead: \"$FALA_NAO_NEGOCIA\"]\nI will make some coffee", pedido)
+    }
+
+    @Test
+    fun recomecoLevaAsUltimasFalas() {
+        val fala = "Why is coffee so expensive?"
+        val pedido = pedidoDeRecomeco(listOf(Turno(daIa = true, texto = "What will you drink?"), Turno(daIa = false, texto = "Coffee")), fala)
+        assertEquals(
+            "[You were already talking with him. The last lines:\nYou: What will you drink?\nHe: Coffee\n" +
+                "Go on from there; do not say good morning again.]\n$fala",
+            pedido,
+        )
+    }
+
+    @Test
     fun detectorPegaUmAhnCurtoNoQuartoQuieto() {
         val d = DetectorDeSom()
         repeat(200) { assertNull(d.quadro(-62f + it % 3)) } // o ruído do quarto

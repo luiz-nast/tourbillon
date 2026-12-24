@@ -221,6 +221,16 @@ fun pedidoDepoisDeInterrompida(antes: String, fala: String): String {
     }
 }
 
+/** A resposta da IA foi barrada ([respostaSegura]) e ele ouviu a frase fixa: sem saber, ela acharia a [fala] dele fora do assunto. */
+fun pedidoDepoisDeTrocada(fala: String): String =
+    "[He did not hear your last reply. He heard this instead: \"$FALA_NAO_NEGOCIA\"]\n$fala"
+
+/** A memória da IA encheu e a conversa é outra: as [ultimas] falas, da mais antiga pra mais nova, e a [fala] de agora. */
+fun pedidoDeRecomeco(ultimas: List<Turno>, fala: String): String =
+    "[You were already talking with him. The last lines:\n" +
+        ultimas.joinToString("") { "${if (it.daIa) "You" else "He"}: ${it.texto}\n" } +
+        "Go on from there; do not say good morning again.]\n$fala"
+
 /** Quanto a meta da conversa sobe quando a pessoa quer continuar; no [teste], o extra curto. */
 fun extraDaConversa(teste: Boolean): Long = if (teste) CONVERSA_EXTRA_TESTE_MS else CONVERSA_EXTRA_MS
 

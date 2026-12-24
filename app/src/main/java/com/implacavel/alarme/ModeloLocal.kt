@@ -42,10 +42,16 @@ private const val MEMORIA_MINIMA = 1_500L * 1024 * 1024
  * Quanto de conversa (instrução, falas e respostas, em tokens) cabe: a instrução (~1000, com as anotações e o que o
  * dono contou de si) e umas 25 trocas de ~100 tokens (uma busca gasta uns 250), os 10 min de conversa pura e quase
  * todo o extra. Medido no S24 FE: com 6144 ou 8192, ler a instrução e responder fica ~40% mais lento (a primeira fala
- * demora o dobro), sem mudar a memória. Se encher, a IA para de responder e a conversa acaba uns minutos antes (a
- * caminhada vem igual).
+ * demora o dobro), sem mudar a memória. Cheia, a IA para de responder: faltando [FOLGA_DO_CONTEXTO], a conversa recomeça
+ * limpa, com as últimas falas no pedido seguinte ([pedidoDeRecomeco]).
  */
 const val CONTEXTO_TOKENS = 4096
+
+/** O que precisa sobrar do contexto pra próxima troca caber: uma com busca gasta uns 510 tokens. */
+private const val FOLGA_DO_CONTEXTO = 700
+
+/** Quantas trocas (a fala dele e a resposta) a conversa que recomeça leva da anterior. */
+private const val TROCAS_NO_RECOMECO = 3
 
 /**
  * Tamanho máximo de uma resposta, em tokens: duas ou três frases curtas, 30 palavras (uns 45 tokens), com folga; passou,
@@ -97,9 +103,10 @@ data class Turno(val daIa: Boolean, val texto: String)
  * pede a ela as anotações sobre a pessoa pra manhã seguinte ([pedidoDeAnotacoes]; valem um dia, [MEMORIA_VALIDA_MS]).
  *
  * Um pedido cancelado não para o modelo: ele termina de escrever e a resposta é jogada fora. Parar no meio
- * (`cancelProcess`) estraga a conversa pra sempre: medido no S24 FE (`TesteDaIa --ez cancelar true`), todo pedido
+ * (`cancelProcess`) estraga a conversa pra sempre: medido no S24 FE, todo pedido
  * depois dele falha com "CANCELLED", cancelando escrevendo ou ainda lendo, na hora ou meio segundo depois. E a
- * resposta jogada fora fica na memória da IA: o pedido seguinte avisa que ele não ouviu ([pedidoDepoisDeInterrompida]).
+ * resposta jogada fora fica na memória da IA: o pedido seguinte avisa que ele não ouviu ([pedidoDepoisDeInterrompida]),
+ * ou que ouviu a frase fixa no lugar ([pedidoDepoisDeTrocada]).
  */
 class ModeloLocal(ctx: Context, private val instrucao: String, private val abertura: String) {
 
@@ -306,6 +313,9 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
     @Volatile private var conversa: Conversation? = null // criada no primeiro pedido, com a instrução, na thread do modelo
     @Volatile private var pedidos = 0 // muda a cada pedido e cancelamento: resposta de um pedido velho não chega
     @Volatile private var naoOuvida: String? = null // o modelo respondeu este pedido, e a pessoa não ouviu a resposta (está na memória dele)
+    @Volatile private var trocada = false // a última resposta foi barrada ([respostaSegura]): ele ouviu a [FALA_NAO_NEGOCIA] no lugar
+    @Volatile private var recomecou = false // a conversa encheu e é outra: o próximo pedido leva as [ultimas] trocas
+    @Volatile private var ultimas = emptyList<List<Turno>>() // o que os dois disseram em cada uma das últimas trocas, como ele ouviu
     @Volatile private var ultimaFala = "" // a do último pedido
     @Volatile private var respondido = -1 // o último pedido que o modelo terminou de responder (thread do modelo)
     private var entregue = -1 // o último pedido cuja resposta chegou no serviço (thread principal)
@@ -327,18 +337,21 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
 
     fun responder(fala: String, aoResponder: (String?) -> Unit) = perguntar(fala, aoResponder)
 
-    fun retomar(aoResponder: (String?) -> Unit) = perguntar(if (conversa == null) abertura else PEDIDO_DE_RETOMADA, aoResponder)
+    fun retomar(aoResponder: (String?) -> Unit) = perguntar(if (conversa == null && !recomecou) abertura else PEDIDO_DE_RETOMADA, aoResponder)
 
     /** O pedido em curso fica sem resposta (o modelo termina de escrever, e a resposta vai fora). A conversa fica. */
     fun cancelar() {
-        // Já respondido e ainda não entregue: a resposta está na memória dele, e a pessoa não vai ouvir
-        if (respondido == pedidos && entregue != pedidos) naoOuvida = ultimaFala
-        pedidos++
+        synchronized(this) {
+            // Já respondido e ainda não entregue: a resposta está na memória dele, e a pessoa não vai ouvir
+            if (respondido == pedidos && entregue != pedidos) naoOuvida = ultimaFala
+            pedidos++
+        }
     }
 
     /** A resposta que já chegou não vai ser dita: ela está na memória da IA, e o próximo pedido avisa que ele não ouviu. */
-    fun descartar() {
+    fun descartar() = synchronized(this) {
         naoOuvida = ultimaFala
+        ultimas = ultimas.dropLast(1)
         cancelar()
     }
 
@@ -387,22 +400,52 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
             val resposta = try {
                 val c = conversaPronta()
                 if (numero != pedidos || desligado) return@execute // cancelado enquanto carregava ou lia a instrução
-                val mensagem = naoOuvida?.let { pedidoDepoisDeInterrompida(it, fala) } ?: fala
-                naoOuvida = null
+                val mensagem = mensagemPara(fala)
                 val troca = trocar(c, mensagem, podeBuscar = buscas < BUSCAS_MAX, pergunta = fala) { consulta ->
                     buscas++
                     handler.post { if (numero == pedidos && !desligado) aoProcurar?.invoke(consulta) }
                 }
-                troca.fala.also {
+                synchronized(this) {
                     respondido = numero
                     if (numero != pedidos) naoOuvida = fala // cancelado enquanto escrevia
                 }
+                troca.fala
             } catch (e: Throwable) {
                 if (numero == pedidos) Log.w(TAG, "IA do celular: sem resposta (${e.javaClass.simpleName}: ${e.message?.take(120)})")
                 null
             }
             handler.post { entregar(numero, resposta, SystemClock.elapsedRealtime() - inicio, aoResponder) }
+            // Depois de entregar: a voz desta resposta dá o tempo de reler a instrução. Cancelado, não: o próximo pedido já
+            // espera, com o prazo correndo, e ainda cabe na folga
+            if (numero == pedidos) recomecarSeEncheu()
         }
+    }
+
+    /** O que vai pro modelo com a [fala]: ela e, antes, o que a memória dele tem de diferente do que a pessoa ouviu. Só na thread do modelo. */
+    private fun mensagemPara(fala: String): String = synchronized(this) {
+        val antes = naoOuvida
+        val mensagem = when {
+            recomecou -> pedidoDeRecomeco(ultimas.flatten(), fala)
+            antes != null -> pedidoDepoisDeInterrompida(antes, fala)
+            trocada -> pedidoDepoisDeTrocada(fala)
+            else -> fala
+        }
+        recomecou = false
+        naoOuvida = null
+        trocada = false
+        mensagem
+    }
+
+    /** Perto de encher ([FOLGA_DO_CONTEXTO]), troca a conversa por uma limpa; se não deu, o próximo pedido cria. Só na thread do modelo. */
+    private fun recomecarSeEncheu() {
+        runCatching {
+            val cheia = conversa?.takeIf { !desligado && it.getTokenCount() > CONTEXTO_TOKENS - FOLGA_DO_CONTEXTO } ?: return
+            Log.i(TAG, "IA do celular: a memória da conversa encheu, recomeça com as últimas falas")
+            recomecou = true // antes de soltar a conversa: o [retomar] não pode achar que é a abertura
+            conversa = null
+            runCatching { cheia.close() }
+            conversaPronta()
+        }.onFailure { Log.w(TAG, "IA do celular: não recomeçou a conversa (${it.javaClass.simpleName}: ${it.message?.take(120)})") }
     }
 
     /** A conversa com a instrução do treinador, criada no primeiro pedido (já lendo a instrução). Só na thread do modelo. */
@@ -418,8 +461,17 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         val (veredito, corpo) = resposta?.let(::vereditoDaFala) ?: (Veredito.BOM to "")
         val limpa = limparFala(corpo).ifEmpty { null }
         val segura = limpa == null || respostaSegura(limpa)
-        if (!segura) Log.i(TAG, "Conversa: a IA sugeriu descansar ou parar, vai a frase fixa no lugar")
+        if (!segura) {
+            trocada = true
+            Log.i(TAG, "Conversa: a IA sugeriu descansar ou parar, vai a frase fixa no lugar")
+        }
         val texto = if (segura) limpa?.let { comVeredito(veredito, it) } else FALA_NAO_NEGOCIA
+        if (limpa != null) {
+            // Os pedidos do app ("[...]") e as linhas depois da fala ([falaComAlternativas]) não são dele
+            val dele = Turno(daIa = false, texto = ultimaFala.lineSequence().first()).takeUnless { ultimaFala.startsWith("[") }
+            val dela = Turno(daIa = true, texto = if (segura) limpa else FALA_NAO_NEGOCIA)
+            ultimas = ultimas.plusElement(listOfNotNull(dele, dela)).takeLast(TROCAS_NO_RECOMECO)
+        }
         Log.i(TAG, "Conversa: ${if (texto != null) "IA respondeu (${texto.length} letras)" else "IA sem resposta"} em $demora ms")
         aoResponder(texto)
     }
