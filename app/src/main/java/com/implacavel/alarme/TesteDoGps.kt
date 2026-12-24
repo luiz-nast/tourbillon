@@ -65,6 +65,7 @@ class TesteDoGps : ComponentActivity() {
     private var somaDosQuadrados = 0.0
     private val tamanhos = StringBuilder() // o tamanho de cada amostra no último segundo, em décimos de m/s²
 
+    private val sentidos = SentidosDaCaminhada()
     private var marcas = 0
     private var gravador: Process? = null
 
@@ -100,6 +101,7 @@ class TesteDoGps : ComponentActivity() {
             amostras = 0
             soma = 0.0
             somaDosQuadrados = 0.0
+            sentidos.ligar(this@TesteDoGps) // já ligados, não faz nada; liberada nas Configurações no meio, liga
             principal.postDelayed(this, 1_000)
         }
     }
@@ -125,11 +127,10 @@ class TesteDoGps : ComponentActivity() {
         Log.i(TAG, "Teste GPS: começou, $minutos min")
         setContent {
             TemaImplacavel {
-                val sentidos = rememberSentidosDaCaminhada()
                 // O relógio da caminhada, como no serviço, só que sem alarme: soma e conclui no log
                 var andadoMs by remember { mutableLongStateOf(0L) }
                 var conferindoMs by remember { mutableLongStateOf(0L) }
-                DisposableEffect(sentidos) {
+                DisposableEffect(Unit) {
                     val contador = ContadorDaCaminhada(
                         this@TesteDoGps, sentidos, 0L,
                         metaMs = { minutos * 60_000L },
@@ -174,6 +175,7 @@ class TesteDoGps : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        sentidos.desligar()
         gps.unregisterGnssStatusCallback(satelitesOuvinte)
         sensores.unregisterListener(acelerometro)
         principal.removeCallbacksAndMessages(null)

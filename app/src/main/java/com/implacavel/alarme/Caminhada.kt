@@ -33,14 +33,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,7 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.location.LocationCompat
 import androidx.core.location.LocationListenerCompat
-import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.hypot
@@ -75,9 +71,6 @@ private const val AVISO_ANDANDO_MS = 1_000L
 /** Sem fixo novo por esse tempo (o GPS manda um por segundo), o último deixa de valer: "sem sinal", e parado. */
 private const val LEITURA_VELHA_MS = 4_000L
 
-/** De quanto em quanto tempo os sentidos releem a permissão da localização (liberada ou tirada no meio). */
-private const val RELER_PERMISSAO_MS = 1_000L
-
 /** Quantos pontos da rota a tela guarda (um por segundo: uma hora de caminhada). */
 private const val PONTOS_DA_ROTA = 3_600
 
@@ -86,8 +79,7 @@ data class LeituraGps(val avaliacao: Avaliacao, val precisao: Float?, val quando
 
 /**
  * O GPS (um fixo por segundo) e o acelerômetro da caminhada, com o [detector] que lê os dois. Ligados
- * pelo serviço desde o STOP de uma manhã com caminhada (AlarmeService.ligarSentidos; no TesteDoGps, pela tela, com
- * [rememberSentidosDaCaminhada]): o GPS acerta a mira durante a conversa e, na hora de sair, já está pronto (a ideia
+ * pelo serviço desde o STOP de uma manhã com caminhada (AlarmeService.ligarSentidos; no TesteDoGps, por ele): o GPS acerta a mira durante a conversa e, na hora de sair, já está pronto (a ideia
  * do dono; ligado só na caminhada, o 1º minuto dela era o GPS escorregando e saltando). Vivem no serviço, não na tela
  * (serviço com o tipo "location", ganho no STOP com a tela na frente), pra caminhada seguir com a tela fechada ou no
  * bolso, e passam da conversa pra caminhada sem desligar. Só o relógio da caminhada ([ContadorDaCaminhada], via
@@ -128,7 +120,7 @@ class SentidosDaCaminhada {
         this.distanciaM = distanciaM
     }
 
-    /** A permissão da localização, relida a cada [RELER_PERMISSAO_MS]. */
+    /** A permissão da localização, relida a cada [ligar]. */
     var permitida by mutableStateOf(true)
         internal set
 
@@ -294,27 +286,6 @@ class ContadorDaCaminhada(
             aoConcluir()
         }
     }
-}
-
-/**
- * Os [SentidosDaCaminhada] de uma tela (o TesteDoGps), ligados enquanto ela vive e a localização está permitida
- * (relida a cada [RELER_PERMISSAO_MS]). No alarme, quem os tem é o serviço.
- */
-@Composable
-fun rememberSentidosDaCaminhada(): SentidosDaCaminhada {
-    val ctx = LocalContext.current
-    val sentidos = remember { SentidosDaCaminhada() }
-    DisposableEffect(Unit) {
-        sentidos.ligar(ctx)
-        onDispose { sentidos.desligar() }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(RELER_PERMISSAO_MS)
-            sentidos.ligar(ctx) // liberada nas Configurações no meio: liga; já ligados, não faz nada
-        }
-    }
-    return sentidos
 }
 
 /**
