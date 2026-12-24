@@ -293,21 +293,16 @@ class ContadorDaCaminhada(
  * do alarme). Até [prazoAte] (SystemClock.elapsedRealtime) é o prazo pra sair de casa: "Leave in" e o tempo, os sapatos e,
  * de borda a borda no pé, as ondas; andar nele já conta. Depois, o status do GPS logo abaixo do título, e os passos e os
  * quilômetros lado a lado; parado, a escada de bipes (o pop-up dela também é da casca). Os [sentidos] contam, o serviço
- * soma [andadoMs] com o [ContadorDaCaminhada] e decide tudo (somar, bipar, concluir), seguindo com a tela fechada: aqui só se desenha.
+ * soma o tempo com o [ContadorDaCaminhada] e decide tudo (somar, bipar, concluir), seguindo com a tela fechada: aqui só se desenha.
  *
  * Funciona sem internet: é o GPS puro, ouvindo os satélites. Sem sinal (dentro de casa), com a localização desligada
- * (botão pra ligar) ou sem a permissão dela (botão pra liberar), não conta: tem que ir pra rua. Com [detalhar] (o
- * TesteDoGps, sem casca), sem prazo nem bipe, e com o próprio rodapé ([andadoMs], [conferindoMs], [metaMs]). No prazo, o botão
+ * (botão pra ligar) ou sem a permissão dela (botão pra liberar), não conta: tem que ir pra rua. No prazo, o botão
  * das ondas ([ondasMudas], [onOndas]): quem não quer ouvir o mar emudece nesta manhã.
  */
 @Composable
 fun ColumnScope.EtapaCaminhada(
     sentidos: SentidosDaCaminhada,
-    andadoMs: Long,
-    conferindoMs: Long,
-    metaMs: Long,
     prazoAte: Long,
-    detalhar: Boolean = false,
     ondasMudas: Boolean = false,
     onOndas: ((ligadas: Boolean) -> Unit)? = null,
     chuvaForte: Boolean = false,
@@ -322,7 +317,7 @@ fun ColumnScope.EtapaCaminhada(
         !sentidos.localizacaoLigada -> false to "Turn on location"
         else -> retorno(recente(sentidos.leitura, agora))
     }
-    val naPrazo = !detalhar && agora < prazoAte
+    val naPrazo = agora < prazoAte
     if (naPrazo) {
         Spacer(Modifier.height(Espaco.grupo * 2)) // a maquete põe o bloco a 176 dp do topo
         Text("Leave in", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
@@ -346,11 +341,6 @@ fun ColumnScope.EtapaCaminhada(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Espaco.bloco)) {
             Medida(String.format(Locale.US, "%,d", sentidos.passos), "steps", Modifier.weight(1f))
             Medida(String.format(Locale.US, "%.1f", sentidos.distanciaM / 1_000), "kilometers", Modifier.weight(1f))
-        }
-        if (detalhar) {
-            Text("GPS test: no beeps", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta3)
-            Spacer(Modifier.height(Espaco.bloco))
-            RodapeDaAtividade(rodapeDoTempo(andadoMs, metaMs, conferindoMs))
         }
     }
     // Chuva forte lá fora: oferece ficar em casa e fazer a tarefa da câmera. Só com a câmera já liberada, pra a troca nunca prender (sem permissão, segue a rua)

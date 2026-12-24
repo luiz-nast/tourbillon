@@ -55,10 +55,9 @@ data class Conversa(
 )
 
 /**
- * A caminhada da manhã: o tempo já [andadoMs] (somado pelo serviço, [ContadorDaCaminhada]), o que ainda está
- * [conferindoMs], a meta e o fim do prazo pra sair de casa ([prazoAte], SystemClock.elapsedRealtime).
+ * A caminhada da manhã: o tempo já [andadoMs] (somado pelo serviço, [ContadorDaCaminhada]), a meta e o fim do prazo pra sair de casa ([prazoAte], SystemClock.elapsedRealtime).
  */
-data class Caminhada(val andadoMs: Long, val metaMs: Long, val prazoAte: Long, val conferindoMs: Long = 0)
+data class Caminhada(val andadoMs: Long, val metaMs: Long, val prazoAte: Long)
 
 /** A etapa Game de agora: as [mortes] já contadas (ficam no serviço: a tela nova continua daqui), a [meta] e o id do [mapa] (o serviço o guarda: a mesma partida volta nele). */
 data class Partida(val mortes: Int, val meta: Int, val etapa: Int, val mapa: String)
@@ -1647,9 +1646,9 @@ class AlarmeService : Service() {
         contador = ContadorDaCaminhada(
             this, s, andado,
             metaMs = { meta },
-            aoSomar = { somado, conferindo ->
+            aoSomar = { somado, _ ->
                 andado = maxOf(andado, somado)
-                _caminhada.value = _caminhada.value?.copy(andadoMs = andado, conferindoMs = conferindo)
+                _caminhada.value = _caminhada.value?.copy(andadoMs = andado)
             },
             aoViver = ::andou,
             aoConcluir = { proximaEtapa() },

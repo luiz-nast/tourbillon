@@ -212,9 +212,6 @@ private fun TelaAlarme(alarme: Alarme) {
                     } else {
                         EtapaCaminhada(
                             sentidos = s,
-                            andadoMs = c.andadoMs,
-                            conferindoMs = c.conferindoMs,
-                            metaMs = c.metaMs,
                             prazoAte = c.prazoAte,
                             ondasMudas = ondasMudas,
                             onOndas = { AlarmeService.ondas(ctx, ligadas = it) },
