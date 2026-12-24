@@ -84,15 +84,15 @@ class AlarmeService : Service() {
     companion object {
         private const val ACAO_TOCAR = "tocar"
         private const val ACAO_ENCERRAR_SEM_MISSAO = "encerrar_sem_missao"
-        internal const val ACAO_DESLIGAR = "desligar"
+        private const val ACAO_DESLIGAR = "desligar"
         private const val ACAO_REEXIBIR = "reexibir"
         private const val ACAO_TELA = "tela"
         private const val ACAO_SILENCIAR = "silenciar"
         private const val ACAO_VOLUME = "volume"
         private const val ACAO_DAR_TEMPO = "dar_tempo"
         private const val ACAO_ONDAS = "ondas"
-        internal const val ACAO_ETAPA = "etapa"
-        internal const val ACAO_CANCELAR_TESTE = "cancelar_teste"
+        private const val ACAO_ETAPA = "etapa"
+        private const val ACAO_CANCELAR_TESTE = "cancelar_teste"
         private const val ACAO_TROCAR_CAMERA = "trocar_camera"
         private const val ACAO_JOGAR = "jogar"
         private const val ACAO_JOGO_FALHOU = "jogo_falhou"
@@ -594,7 +594,6 @@ class AlarmeService : Service() {
         val acao = intent?.action
         if (acao in setOf(ACAO_TOCAR, ACAO_ENCERRAR_SEM_MISSAO, ACAO_DESLIGAR, ACAO_SILENCIAR, ACAO_DAR_TEMPO)) Log.i(TAG, "Serviço: comando $acao")
         val alarme = _tocando.value
-        val obedece = obedece(acao, deTeste(), _liberado.value, cumprido)
         when {
             acao == ACAO_TOCAR -> iniciar()
             // Comando atrasado, de quando o alarme já tinha parado: só fecha o serviço. Com o startId: se um TOCAR veio
@@ -602,7 +601,7 @@ class AlarmeService : Service() {
             alarme == null -> pararServico(startId)
             acao == ACAO_ENCERRAR_SEM_MISSAO -> concluir(comemorar = false)
             // Nem repetindo o DESLIGAR de outro alarme (a notificação sempre traz o mesmo) dá pra fugir da corrente
-            acao == ACAO_DESLIGAR -> if (obedece) concluir() else if (cumprido) encerrar()
+            acao == ACAO_DESLIGAR -> if (_liberado.value) concluir() else if (cumprido) encerrar()
             // Desde o Android 14 dá pra arrastar a notificação pro lado; ela volta enquanto o alarme durar
             acao == ACAO_REEXIBIR -> mostrarNotificacao(alarme)
             acao == ACAO_TELA -> telaMudou(intent.getBooleanExtra(EXTRA_ABERTA, true))
@@ -615,8 +614,8 @@ class AlarmeService : Service() {
             acao == ACAO_JOGO_FALHOU -> jogoFalhou(intent.getIntExtra(EXTRA_ETAPA, -1), intent.getStringExtra(EXTRA_MAPA))
             acao == ACAO_JOGAR -> jogou(intent.getIntExtra(EXTRA_ETAPA, -1), intent.getIntExtra(EXTRA_MORTES, 0), intent.getBooleanExtra(EXTRA_ANDANDO, false))
             // Os botões de etapa e de cancelar só existem na tela de um alarme de teste; um comando atrasado não mexe num alarme de verdade
-            acao == ACAO_ETAPA -> if (obedece) irPraEtapa(intent.getIntExtra(EXTRA_ETAPA, -1))
-            acao == ACAO_CANCELAR_TESTE -> if (obedece) {
+            acao == ACAO_ETAPA -> if (alarme.deTeste) irPraEtapa(intent.getIntExtra(EXTRA_ETAPA, -1))
+            acao == ACAO_CANCELAR_TESTE -> if (alarme.deTeste && !cumprido) {
                 Log.i(TAG, "Teste: cancelado pelo botão")
                 concluir(comemorar = false)
             }
