@@ -139,7 +139,7 @@ class AlarmeService : Service() {
         private const val COMEMORACAO_MAX_MS = 20_000L
 
         /** Se a voz travar, a câmera começa assim mesmo depois disso. */
-        private const val SAUDACAO_MAX_MS = 20_000L
+        internal const val SAUDACAO_MAX_MS = 20_000L
 
         /**
          * Etapa Talk com a IA já preparada durante a música: o máximo de espera pela abertura dela depois do bom dia (as
