@@ -72,19 +72,16 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
     var escolhendoMapa by rememberSaveable { mutableStateOf(false) }
 
     // Permissões do alarme: relidas toda vez que a tela volta (do diálogo do sistema ou das Configurações)
-    val poderes = lidoAoVoltar { Poder.entries.associateWith { it.liberado(ctx) } }
+    val faltam = lidoAoVoltar { Poder.entries.filterNot { it.liberado(ctx) } }
     // Permissões com diálogo do sistema (notificação, microfone, câmera, localização). Negada
-    // uma vez, o diálogo ainda volta (rationale true); depois disso o sistema não pergunta mais e, se o pedido veio de uma linha tocada, abre as Configurações.
+    // uma vez, o diálogo ainda volta (rationale true); depois disso o sistema não pergunta mais, e o toque abre as Configurações.
     var pedidoDaLinha by remember { mutableStateOf<Poder?>(null) }
-    var testeAoVoltar by remember { mutableStateOf<Atividade?>(null) } // o teste de um toque que espera o pedido da localização
     val pedirPermissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
         pedidoDaLinha?.let { poder ->
             val falta = poder.permissaoFaltando(ctx)
             if (falta != null && activity?.shouldShowRequestPermissionRationale(falta) != true) poder.abrirConfiguracao(ctx)
         }
         pedidoDaLinha = null
-        testeAoVoltar?.let { Agendador.agendarTesteDoDono(ctx, it) }
-        testeAoVoltar = null
     }
     val liberar: (Poder) -> Unit = { poder ->
         if (poder.permissaoFaltando(ctx) != null) {
@@ -95,15 +92,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
         }
     }
 
-    // Os testes de um toque: o alarme de teste (em 10 s, ou em uns 5 s sem o "Ring first") com a corrente de só aquela atividade (o mesmo caminho do "Test a chain")
-    val testar: (Atividade) -> Unit = { atividade ->
-        // Sem a localização, a caminhada não conta: pede no diálogo agora (sem abrir as Configurações). Sem o "Ring first" o teste abre em uns 5 s e taparia o
-        // pedido, então ele só é agendado quando o pedido volta
-        val semLocalizacao = (atividade == Atividade.WALK || atividade == Atividade.TALK) && Poder.LOCALIZACAO.permissaoFaltando(ctx) != null
-        if (semLocalizacao && !tocarAntes) testeAoVoltar = atividade else Agendador.agendarTesteDoDono(ctx, atividade)
-        if (semLocalizacao) pedirPermissao.launch(Poder.LOCALIZACAO.pedido)
-        Toast.makeText(ctx, avisoDoTeste(tocarAntes, semLocalizacao), Toast.LENGTH_LONG).show()
-    }
+    val testar = lancadorDeTeste()
 
     if (escolhendoMapa) EscolhaDoMapa(mapaDoTeste, { Ajustes.escolherMapaDoTeste(it); escolhendoMapa = false }, { escolhendoMapa = false })
     val rolagem = rememberScrollState()
@@ -114,11 +103,16 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                 Modifier.verticalScroll(rolagem).navigationBarsPadding().padding(top = Espaco.conteudo, bottom = Espaco.bloco),
                 verticalArrangement = Arrangement.spacedBy(Espaco.bloco),
             ) {
-                val ordem = poderes.entries.sortedBy { it.value } // a que falta vem primeiro (sortedBy é estável)
                 val samsung = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
-                // O vão até o grupo seguinte é o da maquete, medido do texto da última linha: 8 dp a menos depois de uma linha de texto só, 3 dp a mais depois do volume e da linha de duas linhas
-                Grupo("Permissions", duasLinhas = ordem.first().value.not(), recuoFim = if (samsung || !ordem.last().value) 0.dp else 8.dp) {
-                    ordem.forEach { (poder, liberado) -> LinhaDoPoder(poder, liberado, divisor = samsung || poder != ordem.last().key, onLiberar = liberar) }
+                // O vão até o grupo seguinte é o da maquete, medido do texto da última linha: 3 dp a mais depois do volume e da linha de duas linhas
+                Grupo("Permissions", duasLinhas = true, recuoFim = if (samsung) 0.dp else (-3).dp) {
+                    faltam.forEach { LinhaDoPoder(it, divisor = samsung || it != faltam.last(), onLiberar = liberar) }
+                    if (faltam.isEmpty()) {
+                        Linha(divisor = samsung) {
+                            Text("All allowed", style = MaterialTheme.typography.bodyLarge)
+                            Text("${Poder.entries.size} permissions", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+                        }
+                    }
                     if (samsung) {
                         Text(
                             "Samsung: in Settings › Battery › Background usage limits, check that the app " +
@@ -151,16 +145,11 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                     LinhaQueAbre("Test a chain", "Run a chain with short times", onTeste, divisor = true)
                     val testes = listOf(Atividade.GAME) + (Atividade.entries - Atividade.GAME)
                     testes.forEach { atividade ->
-                        // O destaque da tela é do "Needed"; sem permissão faltando, é do Test game
-                        val destaque = atividade == Atividade.GAME && poderes.values.all { it }
-                        Linha(onClick = { testar(atividade) }, divisor = atividade != testes.last()) {
-                            Text(
-                                "Test ${atividade.rotulo.lowercase()}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (destaque) FontWeight.Medium else null,
-                                color = if (destaque) Cores.destaque else Cores.tinta,
-                            )
-                        }
+                        Linha(
+                            onClick = { testar(atividade) },
+                            divisor = atividade != testes.last(),
+                            fim = { Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = Cores.tinta3) },
+                        ) { Text("Test ${atividade.rotulo.lowercase()}", style = MaterialTheme.typography.bodyLarge) }
                         if (atividade == Atividade.GAME) LinhaQueAbre("Game map", mapaDoTeste?.let(Mapa::nomeDe) ?: "Random", { escolhendoMapa = true }, divisor = true)
                     }
                     Text(
@@ -197,6 +186,28 @@ private fun EscolhaDoMapa(atual: String?, onEscolher: (String?) -> Unit, onFecha
 fun avisoDoTeste(toca: Boolean, semLocalizacao: Boolean): String {
     val dica = if (semLocalizacao) "Allow location in the prompt: without it, the walk does not count." else "Lock the screen to see the full effect."
     return if (toca) "Rings in 10 seconds. $dica" else if (semLocalizacao) dica else "Opening in about 5 seconds"
+}
+
+/** Lança o alarme de teste (em 10 s, ou em uns 5 s sem o "Ring first") com a corrente de só aquela [Atividade], ou com a do "Test a chain" se ela vem null. */
+@Composable
+internal fun lancadorDeTeste(): (Atividade?) -> Unit {
+    val ctx = LocalContext.current
+    var testeAoVoltar by remember { mutableStateOf<(() -> Unit)?>(null) } // o teste que espera o pedido da localização; null: nenhum
+    val pedirLocalizacao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        testeAoVoltar?.invoke()
+        testeAoVoltar = null
+    }
+    return { atividade ->
+        // Sem a localização, a caminhada não conta: pede no diálogo agora (sem abrir as Configurações; a tela da caminhada também tem o botão de liberar).
+        // Sem o "Ring first" o teste abre em uns 5 s e taparia o pedido, então ele só é agendado quando o pedido volta
+        val atividades = atividade?.let(::listOf) ?: Ajustes.correnteDoTeste.value.map { it.atividade }
+        val semLocalizacao = (Atividade.WALK in atividades || Atividade.TALK in atividades) && Poder.LOCALIZACAO.permissaoFaltando(ctx) != null
+        val toca = Ajustes.tocarAntes.value
+        val agendar = { Agendador.agendarTesteDoDono(ctx, atividade) }
+        if (semLocalizacao && !toca) testeAoVoltar = agendar else agendar()
+        if (semLocalizacao) pedirLocalizacao.launch(Poder.LOCALIZACAO.pedido)
+        Toast.makeText(ctx, avisoDoTeste(toca, semLocalizacao), Toast.LENGTH_LONG).show()
+    }
 }
 
 /**
@@ -248,24 +259,15 @@ private fun LinhaQueAbre(titulo: String, resumo: String, onClick: () -> Unit, di
     }
 }
 
-/**
- * A linha de uma permissão do alarme: o nome e a palavra "Needed" (destaque) ou "Allowed". A que falta também diz o motivo e
- * abre o pedido num toque ([onLiberar]); a liberada não reage a toque.
- */
+/** A linha de uma permissão do alarme que falta: o nome, a palavra "Needed" (destaque) e o motivo; o toque abre o pedido ([onLiberar]). */
 @Composable
-private fun LinhaDoPoder(poder: Poder, liberado: Boolean, divisor: Boolean, onLiberar: (Poder) -> Unit) {
-    Linha(onClick = if (liberado) null else ({ onLiberar(poder) }), divisor = divisor) {
+private fun LinhaDoPoder(poder: Poder, divisor: Boolean, onLiberar: (Poder) -> Unit) {
+    Linha(onClick = { onLiberar(poder) }, divisor = divisor) {
         Row(Modifier.fillMaxWidth()) {
             Text(poder.titulo, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).alignByBaseline())
-            Text(
-                if (liberado) "Allowed" else "Needed",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (liberado) null else FontWeight.Medium,
-                color = if (liberado) Cores.tinta2 else Cores.destaque,
-                modifier = Modifier.alignByBaseline(),
-            )
+            Text("Needed", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Cores.destaque, modifier = Modifier.alignByBaseline())
         }
-        if (!liberado) Text("${poder.explicacao} Tap to allow.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+        Text("${poder.explicacao} Tap to allow.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
     }
 }
 

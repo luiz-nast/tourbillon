@@ -1,10 +1,7 @@
 // O editor de alarme (hora, dias, som, rótulo e a corrente de atividades) e o teste da corrente, que usa o mesmo editor da corrente.
 package com.implacavel.alarme
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -291,11 +288,7 @@ private fun CorpoDoTeste(onVoltar: () -> Unit) {
     val corrente by Ajustes.correnteDoTeste.collectAsStateWithLifecycle()
     // A IA do celular está pronta: o modelo copiado pro celular e memória livre
     val iaPronta = lidoAoVoltar { ModeloLocal.disponivel(ctx) }
-    var testeAoVoltar by remember { mutableStateOf(false) }
-    val pedirLocalizacao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (testeAoVoltar) Agendador.agendarTesteDoDono(ctx)
-        testeAoVoltar = false
-    }
+    val testar = lancadorDeTeste()
     val rolagem = rememberScrollState()
     Column(Modifier.fillMaxSize().imePadding()) {
         BarraDoApp("Test a chain", rolavel = rolagem, onVoltar = onVoltar)
@@ -317,16 +310,7 @@ private fun CorpoDoTeste(onVoltar: () -> Unit) {
             }
         }
         RodapeFixo("Run test") {
-            // Sem a localização, a caminhada não conta: pede no diálogo agora (sem abrir as Configurações;
-            // a tela da caminhada também tem o botão de liberar)
-            val andando = corrente.any { it.atividade == Atividade.WALK || it.atividade == Atividade.TALK }
-            val semLocalizacao = andando && Poder.LOCALIZACAO.permissaoFaltando(ctx) != null
-            val toca = Ajustes.tocarAntes.value
-            // Sem o "Ring first" o teste abre em uns 5 s e taparia o pedido: só é agendado quando o pedido volta
-            testeAoVoltar = semLocalizacao && !toca
-            if (semLocalizacao) pedirLocalizacao.launch(Poder.LOCALIZACAO.pedido)
-            if (!testeAoVoltar) Agendador.agendarTesteDoDono(ctx)
-            Toast.makeText(ctx, avisoDoTeste(toca, semLocalizacao), Toast.LENGTH_LONG).show()
+            testar(null)
         }
     }
 }
