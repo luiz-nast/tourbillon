@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -18,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +44,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Depois de uma tela fechar, voltar não vale por este tempo. */
+private const val TOQUE_DUPLO_MS = 500L
+
 /** As telas: Main, Editor, Sounds, Settings, AI e Test a chain. O ux.md §1 tem o mapa de quem abre quem. */
 private sealed interface Tela {
     data object Principal : Tela
@@ -59,10 +64,15 @@ private fun Navegacao() {
     val ctx = LocalContext.current
     // Todas as telas da pilha ficam compostas (só a de cima aparece e responde): o editor guarda o que o dono já mexeu enquanto ele escolhe o som
     val pilha = remember { mutableStateListOf<Tela>(Tela.Principal) }
-    // Dois toques podem chegar antes de a tela sair (Save grava na thread da tela): cada tela só fecha a si mesma, e a Principal nunca sai
-    fun fechar(tela: Tela) { if (pilha.size > 1 && pilha.last() === tela) pilha.removeAt(pilha.lastIndex) }
-    val deCima = pilha.last()
-    BackHandler(pilha.size > 1) { fechar(deCima) }
+    // Dois toques podem chegar antes de a tela sair (Save grava na thread da tela): a Principal nunca sai
+    var fechouEm by remember { mutableLongStateOf(0L) }
+    val fechar = {
+        if (pilha.size > 1) pilha.removeAt(pilha.lastIndex)
+        fechouEm = SystemClock.uptimeMillis()
+    }
+    // O segundo de dois toques rápidos na seta dos sons cai na seta do editor, no mesmo lugar, e jogaria fora o que não foi salvo
+    val voltar = { if (SystemClock.uptimeMillis() - fechouEm > TOQUE_DUPLO_MS) fechar() }
+    BackHandler(pilha.size > 1) { voltar() }
 
     // No primeiro uso, o diálogo do sistema da permissão de notificação (o alarme é uma notificação de tela cheia)
     val pedirNotificacao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
@@ -78,7 +88,6 @@ private fun Navegacao() {
     Box(Modifier.fillMaxSize()) {
         pilha.forEachIndexed { i, tela ->
             val aberta = i == pilha.lastIndex
-            val voltar = { fechar(tela) }
             Surface(if (aberta) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics { }, color = Cores.fundo) {
                 when (tela) {
                     Tela.Principal -> TelaPrincipal(onEditar = { pilha += Tela.Editor(it, novo = Alarmes.buscar(it.id) == null) }, onAjustes = { pilha += Tela.Ajustes })
@@ -87,12 +96,12 @@ private fun Navegacao() {
                         novo = tela.novo,
                         onSalvar = {
                             salvarEAgendar(ctx, it)
-                            voltar()
+                            fechar()
                         },
                         onExcluir = {
                             Agendador.cancelar(ctx, tela.alarme.id)
                             Alarmes.remover(tela.alarme.id)
-                            voltar()
+                            fechar()
                         },
                         onCancelar = { voltar() },
                         onSons = { atual, aoEscolher -> pilha += Tela.SonsDoAlarme(atual, aoEscolher) },
