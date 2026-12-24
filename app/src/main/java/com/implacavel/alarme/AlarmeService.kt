@@ -22,7 +22,6 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import com.implacavel.alarme.jogo.Mapa
 import com.implacavel.alarme.jogo.tela.MapaSorteado
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
