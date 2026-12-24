@@ -5,6 +5,7 @@ package com.implacavel.alarme
 
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -47,6 +48,9 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -59,6 +63,7 @@ import kotlin.math.roundToInt
 @Composable
 fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onVoltar: () -> Unit) {
     val ctx = LocalContext.current
+    val activity = LocalActivity.current
     val sons by Sons.lista.collectAsStateWithLifecycle()
     val volumeDaVoz by Ajustes.volumeDaVoz.collectAsStateWithLifecycle()
     val tempos by Ajustes.tempos.collectAsStateWithLifecycle()
@@ -68,12 +73,15 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
 
     // Permissões do alarme: relidas toda vez que a tela volta (do diálogo do sistema ou das Configurações)
     val poderes = lidoAoVoltar { Poder.entries.associateWith { it.liberado(ctx) } }
-    // Permissões com diálogo do sistema (notificação, microfone, câmera, localização). Se o usuário já
-    // negou, o sistema não pergunta de novo; aí, se o pedido veio de uma linha tocada, abre as Configurações.
+    // Permissões com diálogo do sistema (notificação, microfone, câmera, localização). Negada
+    // uma vez, o diálogo ainda volta (rationale true); depois disso o sistema não pergunta mais e, se o pedido veio de uma linha tocada, abre as Configurações.
     var pedidoDaLinha by remember { mutableStateOf<Poder?>(null) }
     var testeAoVoltar by remember { mutableStateOf<Atividade?>(null) } // o teste de um toque que espera o pedido da localização
     val pedirPermissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
-        pedidoDaLinha?.let { if (it.permissaoFaltando(ctx) != null) it.abrirConfiguracao(ctx) }
+        pedidoDaLinha?.let { poder ->
+            val falta = poder.permissaoFaltando(ctx)
+            if (falta != null && activity?.shouldShowRequestPermissionRationale(falta) != true) poder.abrirConfiguracao(ctx)
+        }
         pedidoDaLinha = null
         testeAoVoltar?.let { Agendador.agendarTesteDoDono(ctx, it) }
         testeAoVoltar = null
@@ -210,7 +218,7 @@ fun TipoSemCorte(conteudo: @Composable () -> Unit) {
 private fun Grupo(titulo: String, duasLinhas: Boolean, recuoFim: Dp = 0.dp, linhas: @Composable () -> Unit) {
     val sobe = if (duasLinhas) 10.dp else 20.dp
     Column(Modifier.ajustar(recuoFim)) {
-        Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = Espaco.margem))
+        Text(titulo, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = Espaco.margem).semantics { heading() })
         Column(Modifier.ajustar(sobe, sobe)) { linhas() }
     }
 }
@@ -229,7 +237,7 @@ private fun Modifier.alargar(lado: Dp) = layout { medido, restricoes ->
 }
 
 @Composable
-private fun Seta() = Icon(painterResource(R.drawable.ic_seta), contentDescription = null, tint = Cores.tinta3)
+internal fun Seta() = Icon(painterResource(R.drawable.ic_seta), contentDescription = null, tint = Cores.tinta3)
 
 /** A linha que abre outra tela: [titulo], [resumo] embaixo e a seta. Sem divisor, salvo se não for a última do grupo. */
 @Composable
@@ -272,6 +280,7 @@ private fun VolumeDaVoz(volumeDaVoz: Float, onVolumeDaVoz: (Float) -> Unit) {
         Slider(
             value = arrastando,
             onValueChange = { arrastando = it },
+            modifier = Modifier.semantics { contentDescription = "Voice volume" },
             onValueChangeFinished = { onVolumeDaVoz(arrastando) },
             valueRange = VOLUME_DA_VOZ_MIN..1f,
             steps = ((1f - VOLUME_DA_VOZ_MIN) / PASSO_DO_VOLUME).roundToInt() - 1,
