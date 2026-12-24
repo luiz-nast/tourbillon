@@ -124,6 +124,9 @@ class AlarmeService : Service() {
         /** Entre dois pedidos dos tipos do serviço ([atualizarTipos]): o Android recusou, não adianta pedir a cada segundo. */
         private const val REPEDIR_TIPOS_MS = 15_000L
 
+        /** Câmera aberta sem entregar leitura por este tempo: fecha e abre de novo ([tiqueDaCamera]). */
+        private const val CAMERA_MUDA_MS = 10_000L
+
         private const val LIMITE_QUEDAS = 2
 
         /** Entre a saudação falada e o "Activity starting now". */
@@ -289,6 +292,11 @@ class AlarmeService : Service() {
 
         /** Toca o alarme em andamento (ou atualiza o que já toca). */
         fun tocar(ctx: Context) {
+            // O wakelock do AlarmManager acaba com o onReceive: este segura o processador até o onStartCommand
+            runCatching {
+                ctx.getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AlarmeImplacavel:partida").acquire(10_000)
+            }.onFailure { Log.w(TAG, "Serviço: sem o wakelock da partida", it) }
             // Falha se o Android não deixa iniciar serviço em segundo plano: o disparo sem alarme exato (Android 12 sem a
             // permissão), ou a volta direto do [App] sem o app fora da economia de bateria (aí vale a retomada, logo depois)
             runCatching { ContextCompat.startForegroundService(ctx, comando(ctx, ACAO_TOCAR)) }
@@ -309,8 +317,10 @@ class AlarmeService : Service() {
             if (_tocando.value != null) ctx.startService(comando(ctx, ACAO_TELA).putExtra(EXTRA_ABERTA, aberta))
         }
 
-        /** A pessoa disse "stop": cala a música sem encerrar o alarme e a corrente começa. */
-        fun silenciar(ctx: Context) { ctx.startService(comando(ctx, ACAO_SILENCIAR)) }
+        /** A pessoa disse "stop": cala a música sem encerrar o alarme e a corrente começa. Sem alarme, nada (pelo cabo, o Android recusaria o startService em segundo plano). */
+        fun silenciar(ctx: Context) {
+            if (_tocando.value != null) ctx.startService(comando(ctx, ACAO_SILENCIAR))
+        }
 
         /** Volume da música, de 0 a 1, relativo ao volume de alarme. */
         fun volume(ctx: Context, fator: Float) { ctx.startService(comando(ctx, ACAO_VOLUME).putExtra(EXTRA_VOLUME, fator)) }
@@ -502,6 +512,7 @@ class AlarmeService : Service() {
      * tela cheia. A etapa e o progresso dela ficam onde estavam (com 40 min de câmera, uma ligação custaria tudo).
      */
     private val chamarDeVolta = Runnable {
+        if (emSegundoPlano()) return@Runnable // o bom dia acabou durante a espera: a etapa já segue com a tela fechada
         val alarme = _tocando.value ?: return@Runnable
         Log.i(TAG, "Tela do alarme fechada: música volta e a tela reabre (anel guardado em ${_olhado.value / 1000} s)")
         religarMusica()
@@ -751,7 +762,7 @@ class AlarmeService : Service() {
         val motivos = if (faltaDeMemoria) quedas + ApplicationExitInfo.REASON_LOW_MEMORY else quedas
         return getSystemService(ActivityManager::class.java)
             .getHistoricalProcessExitReasons(packageName, 0, 0)
-            .count { it.timestamp > desde && it.reason in motivos }
+            .count { it.processName == packageName && it.timestamp > desde && it.reason in motivos } // o processo isolado do WebView também vem na lista
     }
 
     private fun telaMudou(aberta: Boolean) {
@@ -896,6 +907,13 @@ class AlarmeService : Service() {
             ultimoTiqueDaCamera = agora
             if (!_silenciado.value || _saudando.value || etapa.etapa.atividade != Atividade.CAMERA || cumprido) return
             val l = _leituraDaCamera.value
+            // SEM_CAMERA é defeito e fica: reabrir tiraria da tela o botão de desligar
+            if (cameraDoServico != null && l.leitura != Leitura.SEM_CAMERA && agora - l.quando > CAMERA_MUDA_MS) {
+                Log.w(TAG, "Câmera: aberta e sem leitura há mais de ${CAMERA_MUDA_MS / 1000} s, abre de novo")
+                desligarCamera()
+                comecarCamera()
+                return
+            }
             val velha = agora - l.quando > QUADRO_VELHO_MS
             val leitura = if (velha) Leitura.SEM_ROSTO else l.leitura
             // Vale o quadro atual: tirou o rosto ou fechou os olhos, o anel para na hora
@@ -962,6 +980,7 @@ class AlarmeService : Service() {
             _leituraDaCamera.value = LeituraDaCamera(leitura, aberto, SystemClock.elapsedRealtime())
         }
         cameraDoServico = c
+        _leituraDaCamera.value = LeituraDaCamera(Leitura.SEM_ROSTO, null, SystemClock.elapsedRealtime()) // o prazo da câmera muda conta da abertura
         _camera.value = c
         c.ligar()
     }
