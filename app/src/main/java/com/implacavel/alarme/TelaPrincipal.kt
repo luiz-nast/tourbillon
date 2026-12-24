@@ -245,7 +245,6 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
         ) { Icon(painterResource(R.drawable.ic_add), contentDescription = "New alarm") }
     }
 
-    // Os lembretes de remédio que saíram da lista na migração: uma vez só, até o "Got it"
     if (avisosDeRemedio.isNotEmpty()) {
         DialogoDoRemedio(avisosDeRemedio)
     }

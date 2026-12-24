@@ -125,7 +125,6 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
                                 onDragEnd = {
                                     val destino = destinoAgora(i)
                                     arrastando = null
-                                    deslocamento = 0f
                                     if (destino != i) {
                                         mover(i, destino)
                                         aberta = null

@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** A tela da IA. */
 @Composable
 fun TelaDaIa(onVoltar: () -> Unit) {
     val memoria by Ajustes.memoriaDaIa.collectAsStateWithLifecycle()

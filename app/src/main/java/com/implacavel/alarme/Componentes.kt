@@ -97,11 +97,10 @@ fun Nota(texto: String, topo: Dp = Espaco.conteudo, estilo: TextStyle = Material
 
 /** O botão cheio (Save, Run test, Done): 48 dp de altura (56 no Done), a largura do que o contém; o único cheio da tela. */
 @Composable
-fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, altura: Dp = 48.dp, habilitado: Boolean = true) {
+fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, altura: Dp = 48.dp) {
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(altura),
-        enabled = habilitado,
         shape = MaterialTheme.shapes.small,
         colors = ButtonDefaults.buttonColors(containerColor = Cores.destaque, contentColor = Cores.sobreDestaque),
     ) { Text(texto) }
@@ -183,13 +182,12 @@ fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> U
 @Composable
 fun BarraDoApp(
     titulo: String,
-    modifier: Modifier = Modifier,
     rolavel: ScrollableState? = null,
     onVoltar: (() -> Unit)? = null,
     acoes: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
             .background(Cores.fundo)
             .statusBarsPadding()
