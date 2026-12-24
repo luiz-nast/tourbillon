@@ -225,7 +225,7 @@ class ContadorDaCaminhada(
     andadoInicialMs: Long,
     private val metaMs: () -> Long,
     private val aoSomar: (andadoMs: Long, conferindoMs: Long) -> Unit,
-    private val aoViver: (andadoMs: Long) -> Unit,
+    private val aoViver: () -> Unit,
     private val aoConcluir: () -> Unit,
     private val aoDefeito: () -> Unit,
 ) {
@@ -274,7 +274,7 @@ class ContadorDaCaminhada(
         if (andando != andavaAntes) Log.i(TAG, "Caminhada: ${retorno(leitura).second}, ${andadoMs / 1000} s de ${metaMs() / 1000}")
         // A cada segundo andando, e no instante em que parou: o serviço zera a escada de bipes
         if (andando && agora - ultimoAviso >= AVISO_ANDANDO_MS || andavaAntes && !andando) {
-            aoViver(andadoMs)
+            aoViver()
             ultimoAviso = agora
         }
         andavaAntes = andando

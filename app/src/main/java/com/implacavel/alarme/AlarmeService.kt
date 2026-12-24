@@ -1749,12 +1749,10 @@ class AlarmeService : Service() {
         comecarEtapa()
     }
 
-    /** Sinal de vida do relógio da caminhada ([ContadorDaCaminhada]): guarda o tempo andado e conta como fazer a Walk ([fez]). */
-    private fun andou(andadoMs: Long) {
+    /** Sinal de vida do relógio da caminhada ([ContadorDaCaminhada]): conta como fazer a Walk ([fez]). */
+    private fun andou() {
         // Sinal atrasado, de quando a música voltou
         if (_caminhada.value == null || !_silenciado.value || _saudando.value || cumprido) return
-        andado = maxOf(andado, andadoMs)
-        _caminhada.value = _caminhada.value?.copy(andadoMs = andado) // a tela recriada no meio continua daqui
         if (valeComoCaminhada(SystemClock.elapsedRealtime(), sirene.balancouEm)) fez = true // o celular sacudido (e o passo que sobra dele) não é sinal de vida
     }
 
