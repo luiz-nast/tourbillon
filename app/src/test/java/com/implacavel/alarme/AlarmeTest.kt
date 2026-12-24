@@ -264,6 +264,23 @@ class AlarmeTest {
     }
 
     @Test
+    fun oQueFaltaDeCadaAtividade() {
+        fun atual(atividade: Atividade, valor: Int) = EmAndamento(Alarme(1, 6, 0, corrente = listOf(Etapa(atividade, valor))), desde = 7, musica = null, volume = 5)
+        assertEquals(minutos(12), atual(Atividade.CAMERA, 20).restanteMs(Progresso(desde = 7, olhadoMs = minutos(8))))
+        assertEquals(6 * MS_POR_FRASE, atual(Atividade.REPEAT, 10).restanteMs(Progresso(desde = 7, frasesFeitas = 4)))
+        assertEquals(minutos(5), atual(Atividade.TALK, 8).restanteMs(Progresso(desde = 7, conversadoMs = minutos(3))))
+        assertEquals(150 * MS_POR_MORTE, atual(Atividade.GAME, 250).restanteMs(Progresso(desde = 7, mortes = 100)))
+        // Walk: o prazo de sair inteiro, no meio e vencido
+        val walk = atual(Atividade.WALK, 8)
+        assertEquals(minutos(8) + PRAZO_SAIR_MS, walk.restanteMs(Progresso(desde = 7)))
+        assertEquals(minutos(8 + 2), walk.restanteMs(Progresso(desde = 7, prazoRestanteMs = minutos(2))))
+        val noFim = Progresso(desde = 7, andadoMs = minutos(7), prazoRestanteMs = 0)
+        assertEquals(minutos(1), walk.restanteMs(noFim))
+        // Falta 1 min de Walk: uma Camera de 5 min toma o lugar
+        assertEquals(2, walk.juntar(Alarme(2, 6, 0, corrente = listOf(Etapa(Atividade.CAMERA, 5))), 9, progresso = noFim).alarme.id)
+    }
+
+    @Test
     fun alarmeDeVerdadeNoMeioDoTesteTomaOLugarDele() {
         val teste = EmAndamento(Alarme.teste(CAMERA_E_FRASES), desde = 0, musica = "content://musica/1", volume = 3)
         val real = Alarme(5, 7, 0, corrente = listOf(Etapa(Atividade.WALK, 8)))

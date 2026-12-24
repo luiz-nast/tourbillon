@@ -21,6 +21,13 @@ class TemposTest {
     }
 
     @Test
+    fun naNVoltaProPadrao() {
+        assertEquals(TEMPOS_PADRAO, Tempos(volumeInicio = Float.NaN, volumeFim = Float.NaN).ajustado())
+        assertEquals(TEMPOS_PADRAO.copy(volumeFim = 0.65f), Tempos(volumeInicio = Float.NaN, volumeFim = 0.65f).ajustado())
+        assertEquals(Tempos(volumeInicio = 0.9f, volumeFim = 0.9f), Tempos(volumeInicio = 0.9f, volumeFim = Float.NaN).ajustado()) // o fim padrão também não fica abaixo do início
+    }
+
+    @Test
     fun jsonIdaEVoltaEOQueFaltaVemDoPadrao() {
         val t = Tempos(volumeInicio = 0.15f, volumeFim = 0.65f)
         assertEquals(t, Tempos.deJson(t.paraJson()))

@@ -1,4 +1,4 @@
-// O volume da música dos despertadores, escolhido pelo dono na tela principal ("More" › Settings) e guardado em
+// O volume da música dos despertadores, escolhido pelo dono em Settings (TelaDeAjustes.kt) e guardado em
 // [Ajustes.tempos]. Quando um alarme toca, a foto dele ([EmAndamento.tempos]) leva uma cópia: mexer nos ajustes com o
 // alarme tocando não muda a subida em andamento. Quanto cada etapa pede está na corrente do alarme (Corrente.kt); os
 // botões de teste têm tempos curtos fixos (veja [meta]) e a subida de volume de sempre. Sem o Android (fora o JSON),
@@ -32,8 +32,10 @@ data class Tempos(
 
     /** Tudo dentro da faixa (uma gravação velha ou torta não quebra nada); o fim do volume nunca abaixo do início. */
     fun ajustado(): Tempos {
-        val inicio = volumeInicio.coerceIn(VOLUME_DA_MUSICA.start, VOLUME_DA_MUSICA.endInclusive)
-        return Tempos(volumeInicio = inicio, volumeFim = volumeFim.coerceIn(inicio, VOLUME_DA_MUSICA.endInclusive))
+        // coerceIn deixa NaN passar, e a conta do volume cairia na hora de tocar
+        val inicio = (volumeInicio.takeUnless { it.isNaN() } ?: SUBIDA_ALARME.inicio).coerceIn(VOLUME_DA_MUSICA.start, VOLUME_DA_MUSICA.endInclusive)
+        val fim = (volumeFim.takeUnless { it.isNaN() } ?: SUBIDA_ALARME.fim).coerceIn(inicio, VOLUME_DA_MUSICA.endInclusive)
+        return Tempos(volumeInicio = inicio, volumeFim = fim)
     }
 }
 

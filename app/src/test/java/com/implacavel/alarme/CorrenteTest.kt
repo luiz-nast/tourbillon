@@ -97,6 +97,14 @@ class CorrenteTest {
     }
 
     @Test
+    fun duasWalksSeguidasTemUmPrazoSo() {
+        val walk = Etapa(Atividade.WALK, 8)
+        assertEquals(minutos(16) + PRAZO_SAIR_MS, duracaoEstimadaMs(listOf(walk, walk)))
+        // Com outra etapa no meio, o prazo começa de novo
+        assertEquals(minutos(17) + 2 * PRAZO_SAIR_MS, duracaoEstimadaMs(listOf(walk, Etapa(Atividade.CAMERA, 1), walk)))
+    }
+
+    @Test
     fun doisAlarmesJuntos() {
         val outra = listOf(Etapa(Atividade.CAMERA, 10)) // 10 min
         assertTrue(deveTrocar(minutos(9), outra))

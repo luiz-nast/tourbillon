@@ -18,8 +18,8 @@ data class Subida(val inicio: Float, val fim: Float, val ms: Long)
 val SUBIDA_ALARME = Subida(0.10f, 0.40f, 30_000)
 
 /**
- * A voz do app (bom dia, avisos, frases, a IA, parabéns) de começo: 30%. O dono muda na tela principal (Ajustes ▾,
- * [Ajustes.volumeDaVoz]); instalado de novo, volta pra cá. 45% ficou alto.
+ * A voz do app (bom dia, avisos, frases, a IA, parabéns) de começo: 30%. O dono muda em Settings
+ * ([Ajustes.volumeDaVoz]); instalado de novo, volta pra cá. 45% ficou alto.
  */
 const val VOLUME_DA_VOZ = 0.30f
 
@@ -141,7 +141,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
             Atividade.CAMERA -> p.olhadoMs
             Atividade.REPEAT -> p.frasesFeitas * MS_POR_FRASE
             Atividade.TALK -> p.conversadoMs
-            Atividade.WALK -> p.andadoMs
+            Atividade.WALK -> p.andadoMs + PRAZO_SAIR_MS - (p.prazoRestanteMs ?: PRAZO_SAIR_MS) // o prazo que já passou também conta
             Atividade.GAME -> p.mortes * MS_POR_MORTE
             null -> 0L
         }
@@ -168,8 +168,8 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
     val subida: Subida get() = if (alarme.deTeste) SUBIDA_ALARME else tempos.subida
 
     /**
-     * Volume da voz do app: o degrau do volume de alarme logo acima da [fracao] do máximo (a escolhida na tela
-     * principal; de começo, [VOLUME_DA_VOZ]), de 1 ao máximo. O resto vem do [ganhoDaVoz]: com 15 degraus, 30% e 35%
+     * Volume da voz do app: o degrau do volume de alarme logo acima da [fracao] do máximo (a escolhida em
+     * Settings; de começo, [VOLUME_DA_VOZ]), de 1 ao máximo. O resto vem do [ganhoDaVoz]: com 15 degraus, 30% e 35%
      * cairiam no mesmo degrau.
      */
     fun volumeDaVoz(maximo: Int, fracao: Float = VOLUME_DA_VOZ): Int = ceil(maximo * fracao - 0.001).toInt().coerceIn(1, maximo)

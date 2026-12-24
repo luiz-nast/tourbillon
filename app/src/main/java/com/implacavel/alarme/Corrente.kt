@@ -105,13 +105,13 @@ fun meta(etapa: Etapa, teste: Boolean): Long = when (etapa.atividade) {
     Atividade.GAME -> etapa.valor.toLong() // no teste também: o dono joga de verdade, o "Cancel test" encerra
 }
 
-/** Duração estimada da corrente inteira, em ms (a caminhada leva também o [PRAZO_SAIR_MS]). */
-fun duracaoEstimadaMs(etapas: List<Etapa>): Long = etapas.sumOf {
-    when (it.atividade) {
-        Atividade.CAMERA, Atividade.TALK -> minutos(it.valor)
-        Atividade.WALK -> minutos(it.valor) + PRAZO_SAIR_MS
-        Atividade.REPEAT -> it.valor * MS_POR_FRASE
-        Atividade.GAME -> it.valor * MS_POR_MORTE
+/** Duração estimada da corrente inteira, em ms (a caminhada leva também o [PRAZO_SAIR_MS], um só pras Walks seguidas: ele já saiu de casa). */
+fun duracaoEstimadaMs(etapas: List<Etapa>): Long = etapas.withIndex().sumOf { (i, etapa) ->
+    when (etapa.atividade) {
+        Atividade.CAMERA, Atividade.TALK -> minutos(etapa.valor)
+        Atividade.WALK -> minutos(etapa.valor) + if (etapas.getOrNull(i - 1)?.atividade == Atividade.WALK) 0L else PRAZO_SAIR_MS
+        Atividade.REPEAT -> etapa.valor * MS_POR_FRASE
+        Atividade.GAME -> etapa.valor * MS_POR_MORTE
     }
 }
 
