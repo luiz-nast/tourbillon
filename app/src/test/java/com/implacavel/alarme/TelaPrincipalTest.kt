@@ -46,12 +46,6 @@ class TelaPrincipalTest {
         assertFalse(a.tocaEm(domingo.plusDays(1), noite))
     }
 
-    @Test fun idRepetidoNoMesmoDiaVaiUmSo() {
-        val l = { id: String, dia: LocalDate -> LembreteDoChiron(id, dia, "09:00", "Dentist", false) }
-        val dia = l("7", quarta).dia
-        assertEquals(1, listOf(l("7", quarta), l("7", quarta), l("7", quarta.plusDays(1))).doDia(dia).size)
-    }
-
     @Test fun oProximoEOMaisCedoDosLigados() {
         val alarmes = listOf(Alarme(1, 10, 0, ativo = false), Alarme(2, 7, 0), Alarme(3, 21, 0))
         assertEquals("Next alarm Wed 21:00, in 11 h 19 min", textoDoProximo(alarmes, agora))

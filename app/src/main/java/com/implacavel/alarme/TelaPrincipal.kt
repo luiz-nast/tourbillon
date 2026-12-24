@@ -81,9 +81,6 @@ internal fun semanaDe(hoje: LocalDate): List<LocalDate> = (0L..6L).map { hoje.wi
 internal fun Alarme.tocaEm(dia: LocalDate, agora: ZonedDateTime): Boolean =
     if (dias.isEmpty()) minOf(proximoDisparo(agora).toLocalDate(), agora.toLocalDate().with(DayOfWeek.SUNDAY)) == dia else dia.dayOfWeek.value in dias
 
-/** Os lembretes de [dia]; o id repetido no mesmo dia vale um só (a chave da lista não pode repetir). */
-internal fun List<LembreteDoChiron>.doDia(dia: LocalDate): List<LembreteDoChiron> = filter { it.dia == dia }.distinctBy { it.id }
-
 /** Quando toca o primeiro dos alarmes ligados: "Next alarm Mon 04:50, in 6 h 50 min". */
 internal fun textoDoProximo(alarmes: List<Alarme>, agora: ZonedDateTime): String {
     val proximo = alarmes.filter { it.ativo }.minOfOrNull { it.proximoDisparo(agora) } ?: return "No alarm is on."
@@ -170,7 +167,7 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
         }
     }
 
-    val itens = (alarmes.filter { it.tocaEm(dia, agora) }.map { ItemDoDia.DeAlarme(it) } + doChiron.doDia(dia).map { ItemDoDia.DoChiron(it) }).sortedBy { it.hora }
+    val itens = (alarmes.filter { it.tocaEm(dia, agora) }.map { ItemDoDia.DeAlarme(it) } + doChiron.filter { it.dia == dia }.map { ItemDoDia.DoChiron(it) }).sortedBy { it.hora }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
