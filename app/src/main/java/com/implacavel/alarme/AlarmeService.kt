@@ -410,8 +410,6 @@ class AlarmeService : Service() {
     private var cameraDoServico: CameraDaMissao? = null // a câmera frontal da missão (o mesmo objeto que [camera] mostra)
     private var ouvinteDaFrase: Ouvinte? = null // o reconhecedor da Repeat, na vez da pessoa
     private var ultimoTiqueDaCamera = 0L // do relógio da câmera ([tiqueDaCamera])
-    private var ultimoAvisoDaCamera = 0L
-    private var olhadoNoUltimoAviso = 0L
     private var olhavaAntes = false
     private var sentidosDoServico: SentidosDaCaminhada? = null // o GPS e os passos da caminhada (o mesmo objeto que [sentidos] mostra)
     private var contador: ContadorDaCaminhada? = null // o relógio da caminhada, sobre os sentidos do serviço
@@ -895,9 +893,8 @@ class AlarmeService : Service() {
 
     /**
      * O relógio da etapa Camera, a cada [PASSO_DA_CAMERA_MS], com a música calada: vale o quadro atual da câmera do serviço
-     * ([leituraDaCamera]; um quadro velho, câmera travada, é sem rosto); o anel ([olhado]) sobe só olhando; a cada
-     * [AVISO_OLHANDO_MS] olhando, e no instante em que parou, [olhou] (os avisos de 10 min); olhando é fazer a atividade
-     * ([fez]), o que zera a escada de bipes; com a meta, a etapa acaba. Era o laço da tela da câmera: foi pro serviço pra câmera seguir com a tela fechada.
+     * ([leituraDaCamera]; um quadro velho, câmera travada, é sem rosto); o anel ([olhado]) sobe só olhando;
+     * olhando é fazer a atividade ([fez]), o que zera a escada de bipes; com a meta, a etapa acaba.
      */
     private val tiqueDaCamera = object : Runnable {
         override fun run() {
@@ -928,11 +925,10 @@ class AlarmeService : Service() {
             }
             val depois = minOf(avancarOlhar(antes, olhando, passo), maxOf(meta, antes))
             _olhado.value = depois
-            // A cada segundo olhando, e no instante em que parou
-            if (olhando && agora - ultimoAvisoDaCamera >= AVISO_OLHANDO_MS || olhavaAntes && !olhando) {
-                olhou(olhadoNoUltimoAviso, depois)
-                olhadoNoUltimoAviso = depois
-                ultimoAvisoDaCamera = agora
+            // A cada 10 min completos, a voz avisa ("10 minutes passed")
+            marcoCompletado(antes, depois, meta)?.let { minutos ->
+                Log.i(TAG, "Câmera: $minutos min")
+                voz?.gravar("minutos_${++rodadas}", falaDosMinutos(minutos)) { sirene.falarDepoisDeAcordar(it) }
             }
             olhavaAntes = olhando
             if (depois >= meta) {
@@ -942,24 +938,10 @@ class AlarmeService : Service() {
         }
     }
 
-    /**
-     * Sinal de "olhando" do relógio da câmera, com o anel de [antes] pra [depois]: a cada
-     * 10 min completos ([marcoCompletado]), a voz avisa ("10 minutes passed").
-     */
-    private fun olhou(antes: Long, depois: Long) {
-        val etapa = _etapa.value?.etapa ?: return
-        if (!_silenciado.value || _saudando.value || etapa.atividade != Atividade.CAMERA || cumprido) return
-        marcoCompletado(antes, depois, meta(etapa, deTeste()))?.let { minutos ->
-            Log.i(TAG, "Câmera: $minutos min")
-            voz?.gravar("minutos_${++rodadas}", falaDosMinutos(minutos)) { sirene.falarDepoisDeAcordar(it) }
-        }
-    }
-
     /** A câmera da etapa e o relógio dela começam. */
     private fun comecarCamera() {
         handler.removeCallbacks(tiqueDaCamera)
         ultimoTiqueDaCamera = SystemClock.elapsedRealtime()
-        olhadoNoUltimoAviso = _olhado.value
         olhavaAntes = false
         handler.post(tiqueDaCamera)
         ligarCamera()
@@ -1932,7 +1914,6 @@ class AlarmeService : Service() {
     /** O progresso da etapa de agora zera: a etapa vai começar de novo, ou outra vai. */
     private fun zerarProgresso() {
         _olhado.value = 0
-        olhadoNoUltimoAviso = 0
         frasesFeitas = 0
         talkComecou = false
         conversadoMs = 0
