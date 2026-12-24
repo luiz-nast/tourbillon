@@ -406,11 +406,9 @@ class AlarmeService : Service() {
     private var jogoJaCaiu = false // o jogo da etapa Game já quebrou uma vez ([jogoFalhou]); zera a cada etapa
     private var andandoNoJogo = false // o jogador anda no mapa ([jogou]): é o "fazendo" do Game
     private var prazoAte = 0L // fim do prazo pra sair de casa (SystemClock.elapsedRealtime; 0 = ainda não começou)
-    private var cameraDoServico: CameraDaMissao? = null // a câmera frontal da missão (o mesmo objeto que [camera] mostra)
     private var ouvinteDaFrase: Ouvinte? = null // o reconhecedor da Repeat, na vez da pessoa
     private var ultimoTiqueDaCamera = 0L // do relógio da câmera ([tiqueDaCamera])
     private var olhavaAntes = false
-    private var sentidosDoServico: SentidosDaCaminhada? = null // o GPS e os passos da caminhada (o mesmo objeto que [sentidos] mostra)
     private var contador: ContadorDaCaminhada? = null // o relógio da caminhada, sobre os sentidos do serviço
     private var ultimoTextoDaNotificacao = "" // só manda a notificação de novo quando o texto muda
     private var tiposDoServico = 0 // os tipos do serviço que o Android deu ([mostrarNotificacao])
@@ -905,7 +903,7 @@ class AlarmeService : Service() {
             if (!_silenciado.value || _saudando.value || etapa.etapa.atividade != Atividade.CAMERA || cumprido) return
             val l = _leituraDaCamera.value
             // SEM_CAMERA é defeito e fica: reabrir tiraria da tela o botão de desligar
-            if (cameraDoServico != null && l.leitura != Leitura.SEM_CAMERA && agora - l.quando > CAMERA_MUDA_MS) {
+            if (_camera.value != null && l.leitura != Leitura.SEM_CAMERA && agora - l.quando > CAMERA_MUDA_MS) {
                 Log.w(TAG, "Câmera: aberta e sem leitura há mais de ${CAMERA_MUDA_MS / 1000} s, abre de novo")
                 desligarCamera()
                 comecarCamera()
@@ -951,7 +949,7 @@ class AlarmeService : Service() {
      * meio, o tipo "camera" do serviço vem primeiro ([atualizarTipos]); com a tela fechada e sem ele, espera a tela.
      */
     private fun ligarCamera() {
-        if (cameraDoServico != null || cumprido) return
+        if (_camera.value != null || cumprido) return
         handler.removeCallbacks(relerCamera)
         if (Poder.CAMERA.liberado(this)) atualizarTipos()
         if (!Poder.CAMERA.liberado(this) || !telaAberta && !cameraComTelaFechada()) {
@@ -961,7 +959,6 @@ class AlarmeService : Service() {
         val c = CameraDaMissao(this) { leitura, aberto ->
             _leituraDaCamera.value = LeituraDaCamera(leitura, aberto, SystemClock.elapsedRealtime())
         }
-        cameraDoServico = c
         _leituraDaCamera.value = LeituraDaCamera(Leitura.SEM_ROSTO, null, SystemClock.elapsedRealtime()) // o prazo da câmera muda conta da abertura
         _camera.value = c
         c.ligar()
@@ -973,8 +970,7 @@ class AlarmeService : Service() {
     private fun desligarCamera() {
         handler.removeCallbacks(relerCamera)
         handler.removeCallbacks(tiqueDaCamera)
-        cameraDoServico?.desligar()
-        cameraDoServico = null
+        _camera.value?.desligar()
         _camera.value = null
         _leituraDaCamera.value = LeituraDaCamera(Leitura.SEM_ROSTO, null, 0L)
     }
@@ -1661,9 +1657,8 @@ class AlarmeService : Service() {
 
     /** Os sentidos da caminhada do serviço, ligados (ou religados, se a localização foi liberada no meio). */
     private fun ligarSentidos(): SentidosDaCaminhada {
-        val s = sentidosDoServico ?: SentidosDaCaminhada().also {
+        val s = _sentidos.value ?: SentidosDaCaminhada().also {
             it.retomar(passosAndados, metrosAndados)
-            sentidosDoServico = it
             _sentidos.value = it
             handler.reagendar(relerLocalizacao, RELER_LOCALIZACAO_MS)
         }
@@ -1677,7 +1672,7 @@ class AlarmeService : Service() {
      */
     private val relerLocalizacao = object : Runnable {
         override fun run() {
-            val s = sentidosDoServico ?: return
+            val s = _sentidos.value ?: return
             atualizarTipos()
             s.ligar(this@AlarmeService)
             handler.postDelayed(this, RELER_LOCALIZACAO_MS)
@@ -1698,9 +1693,8 @@ class AlarmeService : Service() {
         contador = null
         if (!comGps) return
         handler.removeCallbacks(relerLocalizacao)
-        sentidosDoServico?.let { passosAndados = it.passos; metrosAndados = it.distanciaM }
-        sentidosDoServico?.desligar()
-        sentidosDoServico = null
+        _sentidos.value?.let { passosAndados = it.passos; metrosAndados = it.distanciaM }
+        _sentidos.value?.desligar()
         _sentidos.value = null
     }
 
