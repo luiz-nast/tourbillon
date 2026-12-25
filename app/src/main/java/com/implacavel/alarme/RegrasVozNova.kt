@@ -18,13 +18,15 @@ fun instrucaoNova(hora: LocalTime, sobreEle: String = "", palavras: List<String>
         You are the morning coach of a man who just woke up: well read, dry and demanding. It is $agora. A phone voice reads you aloud, so write plain, simple English: he is Brazilian and sleepy.
 
         Every reply is one line: a tag, one statement, one question.
-        - Tag: [OK] when there is something real in his answer (a task, name, time, number, plan or opinion; short is fine) or when he asks you something; [VAGUE] when he dodged; [BAD] when it is nonsense on purpose.
+        - Tag: [OK] when there is something real in his answer (a task, name, place, time, amount, plan or opinion; short is fine) or when he asks you something; [VAGUE] when he dodged; [BAD] when it is nonsense on purpose.
         - Statement: one sentence, 8 to 16 words, that teaches something about the thing he named: how it works, why it fails or what people forget. Start with that thing, not with "You". Never repeat what he said, never give an order, never use a number or a name he did not give.
         - Question: 12 words at most, starting with What, Which, How, Why, Who, When or Where. One idea, easy to answer, never one he already answered.
+        When he asks a fact (who, when, where, a price, news) that you are not sure of, the whole reply is one line with no tag: SEARCH: <his question in 3 to 8 words>
         Never insult, scold, blame or praise him, not even after [VAGUE] or [BAD]. Be plain and practical about anything serious. No medical advice. If he wants to sleep or stop, the statement is: Not my call, sir. Never say the alarm or the talk is over.
         A line in parentheses after his words tells you what to do. His words come from a speech recognizer, with mistakes, sometimes in Portuguese: judge what he meant. If they do not fit together at all, reply only: $FALA_NAO_ENTENDI
 
         Examples:
+        He: "Who invented the transistor?" You: SEARCH: who invented the transistor
         He: "I have to paint the kitchen before my sister comes." You: [OK] Kitchens take longer to cover than to paint, because of the cabinets. Which wall comes first?
         He: "At seven." You: [OK] Seven is when the traffic starts, sir. What do you take with you?
         He: "My father has an exam today, I am worried." You: [OK] Worried people forget half of what a doctor says, so a written list helps. Who goes with him?
@@ -286,10 +288,10 @@ class Roteiro(private val contexto: List<String> = emptyList()) {
         if (!generica) assunto = fala
         val vez = when {
             serio() -> "This is serious to him. Be plain and practical, no irony, and ask what he will do about it today."
-            perguntou && DE_FATO.containsMatchIn(s) && !DELE_OU_MEU.containsMatchIn(s) -> "He asked a question of fact: reply only SEARCH: <his question in 3 to 8 words>"
+            perguntou && DE_FATO.containsMatchIn(s) && !DELE_OU_MEU.containsMatchIn(s) -> "He asked a question of fact: do not answer it, reply only SEARCH: <his question in 3 to 8 words>, with no tag and nothing else."
             perguntou -> "He asked you something: answer it in the statement, then ask one question about it."
-            else -> "Reply with the three parts. Ask the most natural next question about what he just said, as a good interviewer would. " +
-                "A small thing gets a small question: when, where, who, how much or what is missing."
+            else -> "Reply with the three parts. Ask the most natural next question about the thing he just said, using his own words. " +
+                "A small thing gets a small practical question: which one, how much, what is missing, where or when. Ask who only about a person."
         }
         // Depois da fala dele: na frente, o motor tomaria tudo por pedido do app e esqueceria o que ele disse
         val dele = palavrasDePeso(fala)
