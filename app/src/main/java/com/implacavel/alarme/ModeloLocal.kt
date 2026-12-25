@@ -21,6 +21,7 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import java.io.File
@@ -93,7 +94,8 @@ data class Turno(val daIa: Boolean, val texto: String)
  * continua depois de uma interrupção. Cada pedido chama o `aoResponder` uma vez só, na thread principal, com a fala pronta
  * pra voz ([limparFala]; se a IA sugerir descansar ou disser que o alarme acabou, [respostaSegura], vem a [FALA_NAO_NEGOCIA]
  * no lugar) ou null (sem resposta). Um pedido novo toma o lugar do que ainda não respondeu; depois de [cancelar] ou
- * [desligar], resposta atrasada não chega em ninguém. [descartar]: a última resposta, que já chegou, não vai ser dita (a
+ * [desligar], resposta atrasada não chega em ninguém. Com `aoComecar` (voz nova), [responder] entrega antes a 1ª frase,
+ * com a IA ainda escrevendo ([respostaAosPedacos]). [descartar]: a última resposta, que já chegou, não vai ser dita (a
  * pessoa voltou a falar). O construtor e os pedidos voltam na hora: carregar o modelo e gerar a fala é em outra thread. O
  * motor pode demorar ou nem responder: quem corta a espera é o AlarmeService ([RESPOSTA_IA_MAX_MS] por fala, e o prazo da
  * decisão depois do bom dia pra abertura).
@@ -282,8 +284,15 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
          * a linha "SEARCH:" fica na memória da IA, e ela precisa ver a resposta pra conversa seguir fazendo sentido.
          * A [pergunta] repetida com o resultado é a fala dele crua, sem o aviso de [pedidoDepoisDeInterrompida].
          */
-        internal fun trocar(conversa: Conversation, mensagem: String, podeBuscar: Boolean, pergunta: String = mensagem, aoProcurar: (String) -> Unit): Troca {
-            var texto = textoDe(conversa.sendMessage(mensagem))
+        internal fun trocar(
+            conversa: Conversation,
+            mensagem: String,
+            podeBuscar: Boolean,
+            pergunta: String = mensagem,
+            primeiro: (String) -> String = { textoDe(conversa.sendMessage(it)) }, // o 1º envio (voz nova: aos pedaços)
+            aoProcurar: (String) -> Unit,
+        ): Troca {
+            var texto = primeiro(mensagem)
             val consulta = consultaDaBusca(texto) ?: return Troca(texto, null)
             val pedido = if (podeBuscar) {
                 aoProcurar(consulta)
@@ -320,6 +329,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
     @Volatile private var respondido = -1 // o último pedido que o modelo terminou de responder (thread do modelo)
     private var entregue = -1 // o último pedido cuja resposta chegou no serviço (thread principal)
     @Volatile private var desligado = false
+    @Volatile private var semFluxo = false // escrever aos pedaços já falhou nesta conversa: os pedidos voltam a ser inteiros
     private var buscas = 0 // buscas feitas nesta conversa (thread do modelo), até [BUSCAS_MAX]
 
     /** A IA pediu uma busca e o motor está procurando isto: chamado na thread principal, antes da fala desse pedido. */
@@ -335,7 +345,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
 
     fun abrir(aoResponder: (String?) -> Unit) = perguntar(abertura, aoResponder)
 
-    fun responder(fala: String, aoResponder: (String?) -> Unit) = perguntar(fala, aoResponder)
+    fun responder(fala: String, aoResponder: (String?) -> Unit, aoComecar: ((Veredito, String) -> Unit)? = null) = perguntar(fala, aoResponder, aoComecar)
 
     fun retomar(aoResponder: (String?) -> Unit) = perguntar(if (conversa == null && !recomecou) abertura else PEDIDO_DE_RETOMADA, aoResponder)
 
@@ -389,7 +399,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         }
     }
 
-    private fun perguntar(fala: String, aoResponder: (String?) -> Unit) {
+    private fun perguntar(fala: String, aoResponder: (String?) -> Unit, aoComecar: ((Veredito, String) -> Unit)? = null) {
         if (desligado) return
         cancelar() // um pedido por vez
         ultimaFala = fala
@@ -401,7 +411,9 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
                 val c = conversaPronta()
                 if (numero != pedidos || desligado) return@execute // cancelado enquanto carregava ou lia a instrução
                 val mensagem = mensagemPara(fala)
-                val troca = trocar(c, mensagem, podeBuscar = buscas < BUSCAS_MAX, pergunta = fala) { consulta ->
+                val primeiro: (String) -> String =
+                    if (aoComecar == null || semFluxo) { m -> textoDe(c.sendMessage(m)) } else { m -> aosPedacos(c, m, numero, aoComecar) }
+                val troca = trocar(c, mensagem, podeBuscar = buscas < BUSCAS_MAX, pergunta = fala, primeiro = primeiro) { consulta ->
                     buscas++
                     handler.post { if (numero == pedidos && !desligado) aoProcurar?.invoke(consulta) }
                 }
@@ -419,6 +431,24 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
             // espera, com o prazo correndo, e ainda cabe na folga
             if (numero == pedidos) recomecarSeEncheu()
         }
+    }
+
+    /** O envio escrevendo aos pedaços, com a 1ª frase avisada na thread principal. Só na thread do modelo. */
+    private fun aosPedacos(conversa: Conversation, mensagem: String, numero: Int, aoComecar: (Veredito, String) -> Unit): String = try {
+        val vale = { numero == pedidos && !desligado }
+        respostaAosPedacos(RESPOSTA_IA_MAX_MS, vale, { veredito, frase -> handler.post { if (vale()) aoComecar(veredito, frase) } }) { pedaco, fim ->
+            conversa.sendMessageAsync(
+                mensagem,
+                object : MessageCallback {
+                    override fun onMessage(message: Message) = pedaco(textoDe(message))
+                    override fun onDone() = fim(null)
+                    override fun onError(throwable: Throwable) = fim(throwable)
+                },
+            )
+        }
+    } catch (e: Throwable) {
+        semFluxo = true
+        throw e
     }
 
     /** O que vai pro modelo com a [fala]: ela e, antes, o que a memória dele tem de diferente do que a pessoa ouviu. Só na thread do modelo. */
