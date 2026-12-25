@@ -1,0 +1,158 @@
+package com.implacavel.alarme
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
+
+/** As regras da voz nova da Talk (RegrasVozNova.kt). */
+class VozNovaTest {
+
+    private val abre = "What will you cook for lunch today?"
+
+    @Test
+    fun instrucaoNovaTerminaComOsMesmosBlocosDaDeAntes() {
+        val dia = LocalDate.of(2027, 3, 5)
+        val nova = instrucaoNova(listOf("Chuva no fim de semana"), "Ler mais", LocalTime.of(5, 10), "I cook.", "Bought a bike (Mar 4)", listOf("Fulano"), dia)
+        val antiga = instrucaoDoTreinador(listOf("Chuva no fim de semana"), "Ler mais", LocalTime.of(5, 10), "I cook.", "Bought a bike (Mar 4)", listOf("Fulano"), dia)
+        fun blocos(s: String) = s.substring(s.indexOf("Words he often says"))
+        assertEquals(blocos(antiga), blocos(nova))
+        assertTrue(nova.startsWith("You are the morning coach"))
+        assertTrue("It is 5:10 AM on Friday, March 5." in nova)
+        assertTrue("You: $FALA_NAO_ENTENDI\n\nWords he often says" in nova)
+    }
+
+    @Test
+    fun aberturaPegaANotaDoDiaSenaoAPrimeira() {
+        val sexta = LocalDate.of(2027, 3, 5)
+        val notas = "Wants to fix the bike (Mar 4)\nDentist on friday at ten (Mar 4)"
+        assertTrue("\"Dentist on friday at ten (Mar 4)\"" in aberturaNova(emptyList(), notas, sexta))
+        assertTrue("\"Wants to fix the bike (Mar 4)\"" in aberturaNova(emptyList(), notas, sexta.plusDays(1)))
+        assertEquals(pedidoDeAbertura(listOf("Chuva")), aberturaNova(listOf("Chuva"), "", sexta))
+    }
+
+    @Test
+    fun respostaGenericaSoQuandoNaoSobraNada() {
+        for (fala in listOf("Not much, the usual stuff.", "Tanto faz.", "Não sei, sei lá.", "Uh, maybe, I guess.", "Everything is alright, really.", "Study.")) {
+            assertTrue(fala, respostaGenerica(fala, abre))
+        }
+        for (fala in listOf("Rice and beans.", "Ana.", "Forty.", "No banco.", "Probably the invoices.", "How should I know?", "")) {
+            assertFalse(fala, respostaGenerica(fala, abre))
+        }
+        // "Work" e "study" respondem a quem perguntou qual, onde ou quando
+        assertFalse(respostaGenerica("Study.", "Which one comes before breakfast?"))
+        assertFalse(respostaGenerica("Work.", "Where are you heading at eight?"))
+        assertTrue(respostaGenerica("Work.", "Why are you up so early?"))
+    }
+
+    @Test
+    fun repeteEQueixaNaoConfundemComResposta() {
+        for (fala in listOf("Repeat, please.", "Sorry, could you repeat that?", "Pode repetir?", "What did you say?", "Say that again.")) {
+            assertTrue(fala, pediuRepetir(fala))
+        }
+        for (fala in listOf("I will repeat the exam in May", "I have to repeat the whole test with the new phone tomorrow morning")) {
+            assertFalse(fala, pediuRepetir(fala))
+        }
+        for (fala in listOf("I already said that.", "Sir, I just told you.", "Já falei isso.")) {
+            assertEquals(fala, "he already told you that", queixaDaPergunta(fala))
+        }
+        for (fala in listOf("I didn't get the question.", "Como assim?", "That makes no sense.")) {
+            assertEquals(fala, "he did not understand it", queixaDaPergunta(fala))
+        }
+        for (fala in listOf("I already told my landlord", "Já falei com o gerente", "I don't understand my tax form at all")) {
+            assertNull(fala, queixaDaPergunta(fala))
+        }
+    }
+
+    @Test
+    fun perguntaQueNaoPresta() {
+        val feitas = listOf("Which wall do you paint first?")
+        for ((pergunta, defeito) in listOf(
+            "" to "there was no question",
+            "Who helps you and when do they arrive?" to "it was two questions",
+            "What is the one thing about that garden that you would change before the summer ends?" to "it was too long",
+            "Which wall will you be painting first?" to "you already asked that",
+            "What do you think about that?" to "it fits any answer",
+            "Are you taking the bus?" to "it was a yes or no question",
+            "Bus or bike?" to null,
+            "So, where do you buy the paint?" to null,
+            "At what time does the shop open?" to null,
+        )) {
+            assertEquals(pergunta, defeito, defeitoDaPergunta(pergunta, feitas))
+        }
+    }
+
+    @Test
+    fun falaDaIaCortaDepoisDaPrimeiraPergunta() {
+        assertEquals("Bread rests. It needs time." to "How long do you wait?", partesDaFala("Bread rests. It needs time. How long do you wait? Tell me."))
+        assertEquals("Bread needs time." to "how long do you wait?", partesDaFala("Bread needs time: how long do you wait?"))
+        assertEquals("Bread needs time." to "", partesDaFala("\"Bread needs time.\""))
+    }
+
+    @Test
+    fun cadaTipoDeFalaLevaOSeuPedido() {
+        val r = Roteiro().apply { ouviu("Morning. $abre") }
+        val vez = r.aoOuvir("A fish stew for my parents")
+        assertEquals("A fish stew for my parents\n(Reply with the three parts. Ask about what could go wrong with it, or about why it matters to him if that fits better.)", vez.pedido)
+        assertNull(vez.fala)
+        assertFalse(vez.soPergunta)
+        assertTrue("This is serious" in r.aoOuvir("Meu tio está no hospital").pedido!!)
+        assertTrue("He asked you something" in r.aoOuvir("Is salt bad for bread").pedido!!)
+        assertEquals(Lance(abre), r.aoOuvir("Repeat, please."))
+        val queixa = r.aoOuvir("What do you mean?")
+        assertEquals("My mistake, sir. Let me ask it better.", queixa.fala)
+        assertTrue(queixa.soPergunta)
+        assertTrue(queixa.pedido!!.startsWith("[Your question was bad: he did not understand it. He said: \"Is salt bad for bread\" Write only [OK]"))
+    }
+
+    @Test
+    fun tresVagasSeguidasBroncaBipeEAssuntoNovo() {
+        val r = Roteiro().apply { ouviu(abre) }
+        val primeira = r.aoOuvir("Nothing.")
+        assertEquals("That tells me nothing, sir.", primeira.fala)
+        assertTrue(primeira.pedido!!.startsWith("[He answered \"Nothing.\". That is a generic answer, and he already heard: \"That tells me nothing, sir.\""))
+        assertFalse(primeira.bipe)
+        val segunda = r.aoOuvir("Whatever.")
+        assertEquals("Lazy answer, you dumbass. Wake up.", segunda.fala)
+        assertTrue(segunda.bipe)
+        val terceira = r.aoOuvir("Maybe.")
+        assertTrue(terceira.fala!!.startsWith("New subject, sir. "))
+        assertNull(terceira.pedido)
+        // A próxima bronca é outra, e a IA fica sabendo da pergunta que ela não escreveu
+        r.ouviu(terceira.fala!!)
+        assertEquals("Anyone could say that, sir.", r.aoOuvir("Fine.").fala)
+        assertTrue(r.aoOuvir("I will wash the car").pedido!!.startsWith("[He did not hear your question. He heard this one instead: \"${partesDaFala(terceira.fala!!).second}\"]\nI will wash the car\n"))
+        // Tudo que ela fala sem a IA está na lista das gravadas
+        for (fala in listOf(primeira.fala, segunda.fala, terceira.fala)) assertTrue(fala, fala in FALAS_DA_VOZ_NOVA)
+    }
+
+    @Test
+    fun perguntaRecusadaRefazUmaVezEDepoisVaiADeReserva() {
+        val r = Roteiro().apply { ouviu(abre) }
+        r.aoOuvir("A fish stew for my parents")
+        assertEquals(Lance("Fish cooks fast. Which fish do you buy?"), r.conferir(Veredito.BOM, "Fish cooks fast. Which fish do you buy?"))
+        val recusada = r.conferir(Veredito.BOM, "Stock is the whole stew. Do you like it?")
+        assertEquals("Stock is the whole stew.", recusada.fala)
+        assertTrue(recusada.soPergunta)
+        assertTrue("it was a yes or no question" in recusada.pedido!!)
+        assertEquals(Lance("Who buys the fish?"), r.daResposta("[OK] Who buys the fish?"))
+        val reserva = r.daResposta(null) // falhou ou passou do prazo
+        assertEquals(Lance("What could go wrong with that?"), reserva)
+        r.ouviu(reserva.fala!!)
+        // A mesma não volta
+        assertEquals(Lance("Who else does that depend on?"), r.daResposta("Is it good?"))
+    }
+
+    @Test
+    fun broncaDaIaNaoRefazEBipaNaSegunda() {
+        val r = Roteiro().apply { ouviu(abre) }
+        r.aoOuvir("The sofa will swim home")
+        val primeira = r.conferir(Veredito.VAGO, "Wake up, lazy man.")
+        assertEquals(Lance("Wake up, lazy man. What could go wrong with that?"), primeira)
+        assertTrue(r.conferir(Veredito.VAGO, "Again? Which pot?").bipe)
+        assertTrue(r.conferir(Veredito.PESSIMO, "Garbage. What time is lunch?").bipe)
+    }
+}

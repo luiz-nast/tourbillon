@@ -75,12 +75,12 @@ private fun chaveDaFala(texto: String): String = semAcento(texto).filter { it.is
  * also heard: "Knife, I slept well".)". A instrução manda a IA responder à versão que faz sentido, sem comentar. Uma
  * resposta de até [RESPOSTA_CURTA_PALAVRAS] palavras vai marcada: o modelo pequeno não conta, e deixava "Yeah" passar.
  */
-fun falaComAlternativas(fala: String, alternativas: List<String>): String {
+fun falaComAlternativas(fala: String, alternativas: List<String>, marcarCurta: Boolean = true): String {
     val outras = alternativas.map { it.trim() }.distinctBy(::chaveDaFala).filter { chaveDaFala(it) !in setOf("", chaveDaFala(fala)) }.take(ALTERNATIVAS_MAX)
     return buildString {
         append(fala)
         if (outras.isNotEmpty()) append("\n(The speech recognizer also heard: ${outras.joinToString(" / ") { "\"$it\"" }}.)")
-        if (quantasPalavras(fala) in 1..RESPOSTA_CURTA_PALAVRAS) append("\n(He said only one or two words.)")
+        if (marcarCurta && quantasPalavras(fala) in 1..RESPOSTA_CURTA_PALAVRAS) append("\n(He said only one or two words.)")
     }
 }
 
@@ -570,6 +570,11 @@ fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime,
     appendLine("He: \"Hmm, I don't know, whatever.\" You: \"[VAGUE] Lazy answer, sir, wake that brain up. What is the one thing you must finish today?\"")
     appendLine("He: \"The banana drives the car to the moon.\" You: \"[BAD] That was garbage, you dumbass. Straight answer now: what time do you leave home today?\"")
     appendLine()
+    oQueSabeDele(noticias, metas, sobreEle, memoria, palavras)
+}
+
+/** O fim das duas instruções (esta e a da voz nova): o que ela sabe dele e do dia. */
+internal fun StringBuilder.oQueSabeDele(noticias: List<String>, metas: String, sobreEle: String, memoria: String, palavras: List<String>) {
     if (palavras.isNotEmpty()) {
         appendLine("Words he often says, which the speech recognizer may mishear: ${palavras.joinToString(", ")}.")
         appendLine()
@@ -601,4 +606,3 @@ fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime,
         append(suasMetas)
     }
 }
-
