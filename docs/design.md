@@ -128,7 +128,7 @@ then the activities, then the celebration; none of them has a way out by touch.
 The AI screen (three stacked fields: "About you", "Your words", "What the AI remembers"; the note "Saved as you type." (written at every letter); no Save)
 has no mockup here, because the mockup shows the owner's own first name. The Chiron side of the bridge belongs to the Chiron repo.
 
-Newer than the mockups: on Main, above the week ruler, when it rings next: "**Thu 23:30** in 6 h 47 min" (time-row in ink, then
+Newer than the mockups: on Main, above the week ruler, when it rings next: "Next alarm" (body-s, ink-2) over "**Thu 23:30** in 6 h 47 min" (time-row in ink, then
 body in ink-2, same baseline) or "**No alarm is on**" (time-row, ink); 8 dp above and below, 24 above when the permission row shows. On the
 Editor, under the days, when it repeats ("Weekdays", "Every Mon, Fri", "Once, today. Then it turns itself off."; body-s, ink-2, 12 dp above
 and 24 dp down to "Sound").

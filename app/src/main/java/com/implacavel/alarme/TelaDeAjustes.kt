@@ -115,7 +115,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                     }
                     if (samsung) {
                         Nota(
-                            "The app cannot check one thing: in Settings › Battery › Background usage limits, " +
+                            "The app cannot check one thing: in the phone's Settings › Battery › Background usage limits, " +
                                 "keep it out of \"Sleeping apps\" and \"Deep sleeping apps\".",
                         )
                     }

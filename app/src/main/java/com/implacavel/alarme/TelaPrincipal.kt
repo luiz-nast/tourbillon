@@ -188,10 +188,14 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
                 }
                 item {
                     val (hora, falta) = textoDoProximo(alarmes, agora)
-                    Box(
+                    Column(
                         Modifier.padding(horizontal = Espaco.margem).padding(top = if (faltam.isEmpty()) Espaco.pequeno else Espaco.bloco, bottom = Espaco.pequeno)
                             .clearAndSetSemantics { contentDescription = if (falta.isEmpty()) hora else "Next alarm $hora, $falta" },
-                    ) { HoraERotulo(hora, falta, Cores.tinta, Cores.tinta2) }
+                    ) {
+                        // sem o rótulo, a hora grande no topo parece a hora de agora
+                        if (falta.isNotEmpty()) Text("Next alarm", style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
+                        HoraERotulo(hora, falta, Cores.tinta, Cores.tinta2)
+                    }
                 }
                 item {
                     Regua(
