@@ -436,7 +436,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
     /** O envio escrevendo aos pedaços, com a 1ª frase avisada na thread principal. Só na thread do modelo. */
     private fun aosPedacos(conversa: Conversation, mensagem: String, numero: Int, aoComecar: (Veredito, String) -> Unit): String = try {
         val vale = { numero == pedidos && !desligado }
-        respostaAosPedacos(RESPOSTA_IA_MAX_MS, vale, { veredito, frase -> handler.post { if (vale()) aoComecar(veredito, frase) } }) { pedaco, fim ->
+        respostaAosPedacos(vale, { veredito, frase -> handler.post { if (vale()) aoComecar(veredito, frase) } }) { pedaco, fim ->
             conversa.sendMessageAsync(
                 mensagem,
                 object : MessageCallback {

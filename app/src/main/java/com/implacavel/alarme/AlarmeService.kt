@@ -1164,8 +1164,8 @@ class AlarmeService : Service() {
         // O mesmo motor segue depois de a música voltar (a rodada muda): basta a conversa estar esperando a IA
         ia.aoProcurar = { consulta ->
             val c = _conversa.value
-            // Com a 1ª frase já na voz, a fala da busca a cortaria
-            if (motor === ia && c != null && c.pensando && dita == null) {
+            // Com a 1ª frase já na voz, ou numa troca (a voz ainda fala), a fala da busca a cortaria
+            if (motor === ia && c != null && c.pensando && dita == null && !soPergunta) {
                 Log.i(TAG, "Conversa: a IA está procurando na internet")
                 _conversa.value = c.copy(procurando = consulta)
                 falarNaConversa(voz?.fixa(FALA_DE_PROCURAR)) {}

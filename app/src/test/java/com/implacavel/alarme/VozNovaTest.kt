@@ -46,6 +46,8 @@ class VozNovaTest {
         assertFalse(respostaGenerica("Study.", "Which one comes before breakfast?"))
         assertFalse(respostaGenerica("Work.", "Where are you heading at eight?"))
         assertTrue(respostaGenerica("Work.", "Why are you up so early?"))
+        assertFalse(respostaGenerica("Work.", "So, where do you go at eight?"))
+        assertFalse(respostaGenerica("All day.", "How long will it take?"))
     }
 
     @Test
@@ -100,12 +102,14 @@ class VozNovaTest {
         assertNull(vez.fala)
         assertFalse(vez.soPergunta)
         assertTrue("This is serious" in r.aoOuvir("Meu tio está no hospital").pedido!!)
-        assertTrue("He asked you something" in r.aoOuvir("Is salt bad for bread").pedido!!)
+        for (fala in listOf("When I get home.", "Do the laundry.", "Quando eu chegar.")) assertFalse(fala, "He asked you something" in r.aoOuvir(fala).pedido!!)
+        for (fala in listOf("How do I fix it", "Salt, yes or no?")) assertTrue(fala, "He asked you something" in r.aoOuvir(fala).pedido!!)
+        assertTrue("He asked you something" in r.aoOuvir("Is it bad for bread").pedido!!)
         assertEquals(Lance(abre), r.aoOuvir("Repeat, please."))
         val queixa = r.aoOuvir("What do you mean?")
         assertEquals("My mistake, sir. Let me ask it better.", queixa.fala)
         assertTrue(queixa.soPergunta)
-        assertTrue(queixa.pedido!!.startsWith("[Your question was bad: he did not understand it. He said: \"Is salt bad for bread\" Write only [OK]"))
+        assertTrue(queixa.pedido!!.startsWith("[Your question was bad: he did not understand it. He said: \"Is it bad for bread\" Write only [OK]"))
     }
 
     @Test
@@ -144,6 +148,25 @@ class VozNovaTest {
         r.ouviu(reserva.fala!!)
         // A mesma não volta
         assertEquals(Lance("Who else does that depend on?"), r.daResposta("Is it good?"))
+        // Depois de uma da IA, o aviso da gravada não vai mais
+        assertEquals(Lance("Where is the market?"), r.daResposta("[OK] Where is the market?"))
+        assertTrue(r.aoOuvir("Near the port").pedido!!.startsWith("Near the port\n"))
+    }
+
+    @Test
+    fun noAssuntoSerioNadaDeBroncaNemDoQuePodeDarErrado() {
+        val r = Roteiro().apply { ouviu(abre) }
+        r.aoOuvir("My grandmother has surgery today")
+        assertEquals(Lance("What is the very first step, sir?"), r.daResposta(null))
+        assertFalse("could go wrong" in r.aoOuvir("What do you mean?").pedido!!)
+        for (fala in listOf("I don't know.", "Nothing.")) {
+            val vez = r.aoOuvir(fala)
+            assertNull(fala, vez.fala)
+            assertTrue(fala, "This is serious" in vez.pedido!!)
+        }
+        r.conferir(Veredito.VAGO, "Call the ward. Who goes there?")
+        assertFalse(r.bipa(Veredito.VAGO))
+        assertTrue("This is serious" in Roteiro().aoOuvir("Meu avô faleceu").pedido!!)
     }
 
     @Test
@@ -173,16 +196,15 @@ class VozNovaTest {
         )) assertNull(parcial, primeiraFrase(parcial))
     }
 
-    /** A IA de mentira: escreve os [pedacos] e acaba com [erro]; sem [acaba], fica muda. */
+    /** A IA de mentira: escreve os [pedacos] e acaba com [erro]. */
     private fun modeloFalso(
         vararg pedacos: String,
         erro: Throwable? = null,
-        acaba: Boolean = true,
         vale: Boolean = true,
         ditas: MutableList<String>,
-    ) = respostaAosPedacos(50, { vale }, { _, frase -> ditas += frase }) { pedaco, fim ->
+    ) = respostaAosPedacos({ vale }, { _, frase -> ditas += frase }) { pedaco, fim ->
         pedacos.forEach(pedaco)
-        if (acaba) fim(erro)
+        fim(erro)
     }
 
     @Test
@@ -197,10 +219,9 @@ class VozNovaTest {
         // SEARCH: a resposta volta inteira, pra busca
         assertEquals("SEARCH: who invented it", modeloFalso("SEARCH:", " who invented it", ditas = ditas))
         assertEquals(emptyList<String>(), ditas)
-        // Erro no meio e modelo mudo: lança, com a 1ª frase já dita
+        // Erro no meio: lança, com a 1ª frase já dita
         assertTrue(runCatching { modeloFalso(*pedacos, erro = IllegalStateException(), ditas = ditas) }.isFailure)
-        assertTrue(runCatching { modeloFalso(*pedacos, acaba = false, ditas = ditas) }.isFailure)
-        assertEquals(2, ditas.size)
+        assertEquals(1, ditas.size)
     }
 
     @Test

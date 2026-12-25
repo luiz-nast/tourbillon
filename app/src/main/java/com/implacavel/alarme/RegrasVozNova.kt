@@ -9,7 +9,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
 
 fun instrucaoNova(noticias: List<String>, metas: String, hora: LocalTime, sobreEle: String = "", memoria: String = "", palavras: List<String> = emptyList(), hoje: LocalDate = LocalDate.now()): String = buildString {
     val agora = hoje.atTime(hora).format(DateTimeFormatter.ofPattern("h:mm a 'on' EEEE, MMMM d", Locale.US))
@@ -95,22 +94,28 @@ private val ENCHIMENTO = ("um uh hmm hm er well so just like you know think gues
     "kind of sort sir the a an to my me do be going go gonna have got some all that and but thanks please will i'll as because when de eu o uma " +
     "vou ta tou estou esta e que ne ai muito meu minha la").split(" ").toSet()
 private val VAZIAS = ("good fine ok okay great nice normal same nothing everything something anything whatever yes yeah yep no nope maybe sure " +
-    "usual lot much many alright right dunno don't dont not bad idea possible depends special normal day life old more less see bem bom boa " +
+    "usual lot much many alright right dunno don't dont not bad idea possible depends special normal life old more less see bem bom boa " +
     "nada tudo coisa coisas sei nao sim talvez tranquilo mesmo igual demais sempre mais menos tanto faz certo claro legal").split(" ").toSet()
 
 /** Vazias só pra quem perguntou o quê, como ou por quê: a "Where do you go?", "Work." responde. */
-private val VAZIAS_DE_ASSUNTO = "work working job stuff things thing study studying finished done trabalho trabalhar trabalhando estudar".split(" ").toSet()
+private val VAZIAS_DE_ASSUNTO = "work working job stuff things thing study studying finished done day trabalho trabalhar trabalhando estudar".split(" ").toSet()
 
-private val PERGUNTA_CURTA = Regex("^(which|who|when|where|what time|how (long|many|much|old|far|often))\\b")
+private val PEDE_ASSUNTO = Regex("\\b(what(?! time)|why|how(?! (long|many|much|old|far|often)))\\b")
 private val COMECA_PERGUNTANDO = Regex("^\\W*(what|how|why|who|when|where|which|can|could|do|does|did|is|are|tell|o que|como|por ?que|quem|quando|onde|qual)\\b")
 
 /** Resposta que não dá pra anotar: tirando o enchimento, só sobra palavra vazia. Na dúvida, não (quem julga é a IA). */
 fun respostaGenerica(fala: String, pergunta: String): Boolean {
     val palavras = palavrasDe(fala)
     if (palavras.isEmpty() || COMECA_PERGUNTANDO.containsMatchIn(semAcento(fala))) return false
-    val vazias = if (PERGUNTA_CURTA.containsMatchIn(semAcento(pergunta))) VAZIAS else VAZIAS + VAZIAS_DE_ASSUNTO
+    val vazias = if (PEDE_ASSUNTO.containsMatchIn(semAcento(pergunta))) VAZIAS + VAZIAS_DE_ASSUNTO else VAZIAS
     return palavras.all { it in ENCHIMENTO || it in vazias }
 }
+
+// "When I get home" e "Do the laundry" são respostas: pergunta dele pede o auxiliar (ou o "?")
+private val ELE_PERGUNTOU = Regex(
+    "^\\W*((what time|how (long|much|far)|what|how|why|who|when|where|which)('s| (is|are|do|does|did|can|should|would|will))|" +
+        "(can|could|do|does|did|is|are|should|would|will) (you|i|it|we|there)|tell me|(o que|como|por que|quem|quando|onde|qual) (e|voce))\\b",
+)
 
 // "I will repeat the test" é resposta, não pedido
 private val PEDIU_REPETIR = Regex(
@@ -138,7 +143,7 @@ fun queixaDaPergunta(fala: String): String? {
     }
 }
 
-private val ASSUNTO_SERIO = Regex("\\b(surgery|hospital|cancer|died|death|dead|funeral|accident|divorce|fired|depress\\w*|cirurgia|morreu|morte|enterro|acidente|demitid\\w|divorcio)\\b")
+private val ASSUNTO_SERIO = Regex("\\b(surgery|hospital|cancer|died|death|dead|funeral|accident|divorce|fired|depress\\w*|cirurgia|morreu|faleceu|morte|enterro|acidente|demitid\\w|divorcio)\\b")
 
 private val FIM_DA_FRASE = Regex("(?<=[.!?])\\s+")
 private val ANTES_DA_PERGUNTA = Regex("\\s*(—|–|:| -)\\s*(?=(what|which|how|why|who|when|where)\\b)", RegexOption.IGNORE_CASE)
@@ -162,10 +167,9 @@ fun primeiraFrase(parcial: String): Pair<Veredito, String>? {
 
 /**
  * A resposta que a IA escreve aos pedaços: [mandar] liga o modelo, que chama `pedaco` e por último `fim`. Volta com ela
- * inteira (ou lança o erro dele, ou o do prazo); a [primeiraFrase] sai antes, uma vez só, se o pedido ainda [vale].
+ * inteira (ou lança o erro dele); a [primeiraFrase] sai antes, uma vez só, se o pedido ainda [vale].
  */
 fun respostaAosPedacos(
-    prazoMs: Long,
     vale: () -> Boolean,
     aoComecar: (Veredito, String) -> Unit,
     mandar: (pedaco: (String) -> Unit, fim: (Throwable?) -> Unit) -> Unit,
@@ -180,7 +184,7 @@ fun respostaAosPedacos(
             aoComecar(veredito, frase)
         }
     }) { erro -> if (erro == null) inteira.complete(texto.toString()) else inteira.completeExceptionally(erro) }
-    return inteira.get(prazoMs, TimeUnit.MILLISECONDS)
+    return inteira.get() // sem prazo: largar a geração viva poria dois usos na mesma conversa (quem corta a espera é o serviço)
 }
 
 private val PALAVRAS_LEVES = ("what which how why who when where are does did will would can could you your the and for with that this these " +
@@ -243,6 +247,8 @@ class Roteiro {
     var pergunta = ""
         private set
 
+    private fun serio() = ASSUNTO_SERIO.containsMatchIn(semAcento(assunto))
+
     /** A voz vai falar [texto]: a pergunta dele, se tiver, é a que vale daqui em diante. */
     fun ouviu(texto: String) {
         val q = partesDaFala(texto).second
@@ -255,7 +261,9 @@ class Roteiro {
     fun aoOuvir(fala: String, comAlternativas: String = fala): Lance {
         if (pergunta.isNotEmpty() && pediuRepetir(fala)) return Lance(pergunta)
         queixaDaPergunta(fala)?.let { return Lance(DESCULPA, pedidoDeTroca(it), soPergunta = true) }
-        if (respostaGenerica(fala, pergunta)) {
+        // No assunto sério a resposta vaga não leva bronca, e o assunto segue
+        val generica = respostaGenerica(fala, pergunta)
+        if (generica && !serio()) {
             if (++vagas >= 3) {
                 vagas = 0
                 assunto = ""
@@ -269,11 +277,11 @@ class Roteiro {
             return Lance(bronca, pedidoGenerico(fala, bronca), soPergunta = true, bipe = vagas > 1)
         }
         angulo++
-        assunto = fala
+        if (!generica) assunto = fala
         val s = semAcento(fala)
         val vez = when {
-            ASSUNTO_SERIO.containsMatchIn(s) -> "$comAlternativas\n(This is serious to him. Be plain and practical, no irony, and ask what he will do about it today.)"
-            COMECA_PERGUNTANDO.containsMatchIn(s) || s.endsWith("?") -> "$comAlternativas\n(He asked you something: answer it in the statement, then ask one question about it.)"
+            serio() -> "$comAlternativas\n(This is serious to him. Be plain and practical, no irony, and ask what he will do about it today.)"
+            ELE_PERGUNTOU.containsMatchIn(s) || s.endsWith("?") -> "$comAlternativas\n(He asked you something: answer it in the statement, then ask one question about it.)"
             else -> {
                 val outro = ANGULOS[(angulo + 3) % ANGULOS.size].first
                 "$comAlternativas\n(Reply with the three parts. Ask about ${ANGULOS[angulo % ANGULOS.size].first}, or about $outro if that fits better.)"
@@ -285,7 +293,7 @@ class Roteiro {
     }
 
     /** O juízo pede bipe antes da fala? */
-    fun bipa(veredito: Veredito) = veredito == Veredito.PESSIMO || veredito == Veredito.VAGO && vagas > 0
+    fun bipa(veredito: Veredito) = !serio() && (veredito == Veredito.PESSIMO || veredito == Veredito.VAGO && vagas > 0)
 
     /**
      * A resposta inteira da IA (o juízo [veredito] já separado do [corpo]): o que falar, e a troca da pergunta que não presta.
@@ -306,19 +314,24 @@ class Roteiro {
     /** A resposta ao pedido de só uma pergunta (null = falhou ou demorou): ela, se prestar, ou a de reserva. */
     fun daResposta(resposta: String?): Lance {
         val q = partesDaFala(vereditoDaFala(resposta.orEmpty()).second).second
-        return Lance(if (defeitoDaPergunta(q, feitas) == null) q else reserva())
+        if (defeitoDaPergunta(q, feitas) != null) return Lance(reserva())
+        doBanco = "" // ele vai ouvir uma da IA: o aviso da gravada ficou velho
+        return Lance(q)
     }
 
     private fun pedidoDeTroca(motivo: String): String {
         refeitas++
         val fala = if (assunto.isEmpty()) "" else "He said: \"$assunto\" "
-        return "[Your question was bad: $motivo. ${fala}Write only [OK] and one new question, one idea, 12 words at most, about ${ANGULOS[angulo % ANGULOS.size].first}.]"
+        return "[Your question was bad: $motivo. ${fala}Write only [OK] and one new question, one idea, 12 words at most, about ${ANGULOS[daVez()].first}.]"
     }
+
+    /** O ângulo da vez; no assunto sério, "o que pode dar errado" vira o primeiro passo. */
+    private fun daVez() = (angulo % ANGULOS.size).let { if (it == 1 && serio()) 0 else it }
 
     /** A pergunta gravada do ângulo da vez, ou a do próximo que ele ainda não ouviu. */
     private fun reserva(): String {
         reservas++
-        val giro = ANGULOS.indices.map { ANGULOS[(angulo + it) % ANGULOS.size].second }
+        val giro = ANGULOS.indices.map { (daVez() + it) % ANGULOS.size }.filterNot { it == 1 && serio() }.map { ANGULOS[it].second }
         return (giro.firstOrNull { it !in feitas } ?: giro.first()).also { doBanco = it }
     }
 }
