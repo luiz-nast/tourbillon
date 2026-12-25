@@ -155,4 +155,68 @@ class VozNovaTest {
         assertTrue(r.conferir(Veredito.VAGO, "Again? Which pot?").bipe)
         assertTrue(r.conferir(Veredito.PESSIMO, "Garbage. What time is lunch?").bipe)
     }
+
+    @Test
+    fun primeiraFraseSoQuandoJaDaPraFalar() {
+        assertEquals(Veredito.BOM to "Fish cooks in minutes, sir.", primeiraFrase("[OK] Fish cooks in minutes, sir. Which"))
+        assertEquals(Veredito.VAGO to "Wake up, you lazy man.", primeiraFrase("[VAGUE] Wake up, you lazy man. What"))
+        for (parcial in listOf(
+            "[OK] Fish cooks in minutes, sir.", // ainda não se sabe se acabou
+            "Fish cooks in minutes, sir. Which", // sem o juízo na frente
+            "[OK] Which fish do you buy? And",
+            "[OK] Good point, sir. What",
+            "[OK] SEARCH: who is Dr. Silva",
+            "[OK] Let me check that.\nSEARCH: transistor",
+            "[OK] You should sleep a little more. What",
+            "I did not get that, sir. Say",
+            "[OK] I did not get that. Say",
+        )) assertNull(parcial, primeiraFrase(parcial))
+    }
+
+    /** A IA de mentira: escreve os [pedacos] e acaba com [erro]; sem [acaba], fica muda. */
+    private fun modeloFalso(
+        vararg pedacos: String,
+        erro: Throwable? = null,
+        acaba: Boolean = true,
+        vale: Boolean = true,
+        ditas: MutableList<String>,
+    ) = respostaAosPedacos(50, { vale }, { _, frase -> ditas += frase }) { pedaco, fim ->
+        pedacos.forEach(pedaco)
+        if (acaba) fim(erro)
+    }
+
+    @Test
+    fun respostaAosPedacosFalaA1aFraseUmaVezEFalhaSemFicarPresa() {
+        val pedacos = arrayOf("[OK] Fish cooks", " in minutes, sir.", " Which", " fish do you buy?")
+        val ditas = mutableListOf<String>()
+        assertEquals(pedacos.joinToString(""), modeloFalso(*pedacos, ditas = ditas))
+        assertEquals(listOf("Fish cooks in minutes, sir."), ditas)
+        // Cancelado: a IA termina de escrever e nada é dito
+        ditas.clear()
+        modeloFalso(*pedacos, vale = false, ditas = ditas)
+        // SEARCH: a resposta volta inteira, pra busca
+        assertEquals("SEARCH: who invented it", modeloFalso("SEARCH:", " who invented it", ditas = ditas))
+        assertEquals(emptyList<String>(), ditas)
+        // Erro no meio e modelo mudo: lança, com a 1ª frase já dita
+        assertTrue(runCatching { modeloFalso(*pedacos, erro = IllegalStateException(), ditas = ditas) }.isFailure)
+        assertTrue(runCatching { modeloFalso(*pedacos, acaba = false, ditas = ditas) }.isFailure)
+        assertEquals(2, ditas.size)
+    }
+
+    @Test
+    fun aRespostaInteiraNaoRepeteA1aFrase() {
+        val r = Roteiro().apply { ouviu(abre) }
+        r.aoOuvir("A fish stew for my parents")
+        val dita = "Fish cooks fast."
+        assertEquals(Lance("Which fish do you buy?"), r.conferir(Veredito.BOM, "Fish cooks fast. Which fish do you buy?", dita))
+        // Sem pergunta: nada a falar agora, pede só a pergunta; atrasada ou faltando, a de reserva
+        val sem = r.conferir(Veredito.BOM, dita, dita)
+        assertNull(sem.fala)
+        assertTrue(sem.soPergunta)
+        assertEquals(Lance("What could go wrong with that?"), r.daResposta(null))
+        // O bipe foi antes da 1ª frase
+        assertTrue(r.bipa(Veredito.PESSIMO))
+        assertFalse(r.conferir(Veredito.PESSIMO, "$dita Which pot?", dita).bipe)
+        assertEquals("1 broncas, 1 refeitas, 1 reservas", r.resumo())
+    }
 }

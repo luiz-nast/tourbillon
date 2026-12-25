@@ -8,6 +8,8 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 fun instrucaoNova(noticias: List<String>, metas: String, hora: LocalTime, sobreEle: String = "", memoria: String = "", palavras: List<String> = emptyList(), hoje: LocalDate = LocalDate.now()): String = buildString {
     val agora = hoje.atTime(hora).format(DateTimeFormatter.ofPattern("h:mm a 'on' EEEE, MMMM d", Locale.US))
@@ -148,6 +150,39 @@ fun partesDaFala(fala: String): Pair<String, String> {
     return if (i < 0) frases.joinToString(" ") to "" else frases.take(i).joinToString(" ") to frases[i]
 }
 
+/** A 1ª frase fechada de uma resposta ainda nascendo, se já dá pra falar (null = espera a resposta inteira). */
+fun primeiraFrase(parcial: String): Pair<Veredito, String>? {
+    if (!parcial.trimStart().startsWith("[") || consultaDaBusca(parcial) != null) return null
+    val (veredito, corpo) = vereditoDaFala(parcial)
+    val frases = corpo.replace(ANTES_DA_PERGUNTA, ". ").trimStart('"', ' ').split(FIM_DA_FRASE, 2)
+    val frase = limparFala(frases[0])
+    val presta = frases.size > 1 && !frase.endsWith("?") && quantasPalavras(frase) >= 4 && respostaSegura(frase) && !naoEntendeu(frase)
+    return (veredito to frase).takeIf { presta }
+}
+
+/**
+ * A resposta que a IA escreve aos pedaços: [mandar] liga o modelo, que chama `pedaco` e por último `fim`. Volta com ela
+ * inteira (ou lança o erro dele, ou o do prazo); a [primeiraFrase] sai antes, uma vez só, se o pedido ainda [vale].
+ */
+fun respostaAosPedacos(
+    prazoMs: Long,
+    vale: () -> Boolean,
+    aoComecar: (Veredito, String) -> Unit,
+    mandar: (pedaco: (String) -> Unit, fim: (Throwable?) -> Unit) -> Unit,
+): String {
+    val texto = StringBuilder()
+    val inteira = CompletableFuture<String>()
+    var comecou = false
+    mandar({ pedaco ->
+        texto.append(pedaco)
+        if (!comecou && vale()) primeiraFrase(texto.toString())?.let { (veredito, frase) ->
+            comecou = true
+            aoComecar(veredito, frase)
+        }
+    }) { erro -> if (erro == null) inteira.complete(texto.toString()) else inteira.completeExceptionally(erro) }
+    return inteira.get(prazoMs, TimeUnit.MILLISECONDS)
+}
+
 private val PALAVRAS_LEVES = ("what which how why who when where are does did will would can could you your the and for with that this these " +
     "those have has had one first next most more than from about sir today now need want get make take before after").split(" ").toSet()
 
@@ -197,6 +232,12 @@ class Roteiro {
     private var broncasComBipe = 0
     private var assunto = "" // a última fala dele com conteúdo
     private var doBanco = "" // a pergunta que ele ouviu e a IA não escreveu: ela precisa saber
+    private var repreensoes = 0
+    private var refeitas = 0
+    private var reservas = 0
+
+    /** Os totais da conversa, pro log (sem texto). */
+    fun resumo() = "$repreensoes broncas, $refeitas refeitas, $reservas reservas"
 
     /** A última pergunta que ele ouviu. */
     var pergunta = ""
@@ -223,6 +264,7 @@ class Roteiro {
                 doBanco = partesDaFala(novo).second
                 return Lance(novo)
             }
+            repreensoes++
             val bronca = if (vagas == 1) BRONCAS[broncas++ % BRONCAS.size] else BRONCAS_COM_BIPE[broncasComBipe++ % BRONCAS_COM_BIPE.size]
             return Lance(bronca, pedidoGenerico(fala, bronca), soPergunta = true, bipe = vagas > 1)
         }
@@ -242,10 +284,18 @@ class Roteiro {
         return Lance(pedido = aviso + vez)
     }
 
-    /** A resposta inteira da IA (o juízo [veredito] já separado do [corpo]): o que falar, e a troca da pergunta que não presta. */
-    fun conferir(veredito: Veredito, corpo: String): Lance {
-        val (afirmacao, q) = partesDaFala(corpo)
-        val bipe = veredito == Veredito.PESSIMO || veredito == Veredito.VAGO && vagas > 0
+    /** O juízo pede bipe antes da fala? */
+    fun bipa(veredito: Veredito) = veredito == Veredito.PESSIMO || veredito == Veredito.VAGO && vagas > 0
+
+    /**
+     * A resposta inteira da IA (o juízo [veredito] já separado do [corpo]): o que falar, e a troca da pergunta que não presta.
+     * A 1ª frase [dita], que tocou antes de a resposta acabar (com o bipe dela), não repete.
+     */
+    fun conferir(veredito: Veredito, corpo: String, dita: String = ""): Lance {
+        val (tudo, q) = partesDaFala(corpo)
+        val afirmacao = tudo.removePrefix(dita).trim()
+        val bipe = dita.isEmpty() && bipa(veredito)
+        if (veredito != Veredito.BOM) repreensoes++
         vagas = if (veredito == Veredito.VAGO) vagas + 1 else 0
         val defeito = defeitoDaPergunta(q, feitas)
         // Depois de bronca não refaz: ela dura uns 2 s, e a espera apareceria
@@ -260,12 +310,14 @@ class Roteiro {
     }
 
     private fun pedidoDeTroca(motivo: String): String {
+        refeitas++
         val fala = if (assunto.isEmpty()) "" else "He said: \"$assunto\" "
         return "[Your question was bad: $motivo. ${fala}Write only [OK] and one new question, one idea, 12 words at most, about ${ANGULOS[angulo % ANGULOS.size].first}.]"
     }
 
     /** A pergunta gravada do ângulo da vez, ou a do próximo que ele ainda não ouviu. */
     private fun reserva(): String {
+        reservas++
         val giro = ANGULOS.indices.map { ANGULOS[(angulo + it) % ANGULOS.size].second }
         return (giro.firstOrNull { it !in feitas } ?: giro.first()).also { doBanco = it }
     }
