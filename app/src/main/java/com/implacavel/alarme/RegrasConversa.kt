@@ -421,14 +421,14 @@ fun consultaDaBusca(resposta: String): String? {
     // O juízo sai da resposta inteira antes: "[OK]" numa linha e "SEARCH: ..." na outra ainda é busca
     val achada = vereditoDaFala(resposta).second.lineSequence().firstNotNullOfOrNull { BUSCA.find(it) } ?: return null
     val consulta = achada.groupValues[1]
-        .split(Regex("[:;!?]|\\.(?!\\w)"))[0]
+        .split(Regex("[:;!?\\]]|\\.(?!\\w)"))[0]
         .trim().trim('"', '“', '”', '\'', ',', ' ')
         .split(Regex("\\s+")).filter { it.isNotEmpty() }.take(CONSULTA_MAX_PALAVRAS).joinToString(" ")
         .take(CONSULTA_MAX_LETRAS).trim()
     return consulta.ifEmpty { null }
 }
 
-private val BUSCA = Regex("^\\W*search\\s*:\\s*(.+)$", RegexOption.IGNORE_CASE)
+private val BUSCA = Regex("^\\W*search\\s*(?::|\\]:?)\\s*(.+)$", RegexOption.IGNORE_CASE) // também "[SEARCH: x]"
 const val CONSULTA_MAX_LETRAS = 80
 const val CONSULTA_MAX_PALAVRAS = 10
 
