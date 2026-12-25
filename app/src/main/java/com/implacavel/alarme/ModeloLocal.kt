@@ -21,9 +21,11 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
-import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.map
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.Executors
@@ -436,16 +438,9 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
     /** O envio escrevendo aos pedaços, com a 1ª frase avisada na thread principal. Só na thread do modelo. */
     private fun aosPedacos(conversa: Conversation, mensagem: String, numero: Int, aoComecar: (Veredito, String) -> Unit): String = try {
         val vale = { numero == pedidos && !desligado }
-        respostaAosPedacos(vale, { veredito, frase -> handler.post { if (vale()) aoComecar(veredito, frase) } }) { pedaco, fim ->
-            conversa.sendMessageAsync(
-                mensagem,
-                object : MessageCallback {
-                    override fun onMessage(message: Message) = pedaco(textoDe(message))
-                    override fun onDone() = fim(null)
-                    override fun onError(throwable: Throwable) = fim(throwable)
-                },
-            )
-        }
+        // Sem o buffer sem limite, o fluxo da biblioteca joga fora o pedaço que não couber
+        val pedacos = conversa.sendMessageAsync(mensagem).buffer(Channel.UNLIMITED).map(::textoDe)
+        respostaAosPedacos(pedacos, vale) { veredito, frase -> handler.post { if (vale()) aoComecar(veredito, frase) } }
     } catch (e: Throwable) {
         semFluxo = true
         throw e

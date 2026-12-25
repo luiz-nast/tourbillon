@@ -3,12 +3,13 @@
 // puras, testadas em VozNovaTest. A instrução velha (RegrasConversa.kt) sai quando esta for aprovada.
 package com.implacavel.alarme
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import java.util.concurrent.CompletableFuture
 
 fun instrucaoNova(noticias: List<String>, metas: String, hora: LocalTime, sobreEle: String = "", memoria: String = "", palavras: List<String> = emptyList(), hoje: LocalDate = LocalDate.now()): String = buildString {
     val agora = hoje.atTime(hora).format(DateTimeFormatter.ofPattern("h:mm a 'on' EEEE, MMMM d", Locale.US))
@@ -168,25 +169,21 @@ fun primeiraFrase(parcial: String): Pair<Veredito, String>? {
 }
 
 /**
- * A resposta que a IA escreve aos pedaços: [mandar] liga o modelo, que chama `pedaco` e por último `fim`. Volta com ela
- * inteira (ou lança o erro dele); a [primeiraFrase] sai antes, uma vez só, se o pedido ainda [vale].
+ * A resposta que a IA escreve aos [pedacos]. Volta com ela inteira (ou lança o erro dele); a [primeiraFrase] sai antes,
+ * uma vez só, se o pedido ainda [vale]. Sem prazo: largar a geração viva poria dois usos na mesma conversa (quem corta a
+ * espera é o serviço).
  */
-fun respostaAosPedacos(
-    vale: () -> Boolean,
-    aoComecar: (Veredito, String) -> Unit,
-    mandar: (pedaco: (String) -> Unit, fim: (Throwable?) -> Unit) -> Unit,
-): String {
+fun respostaAosPedacos(pedacos: Flow<String>, vale: () -> Boolean, aoComecar: (Veredito, String) -> Unit): String = runBlocking {
     val texto = StringBuilder()
-    val inteira = CompletableFuture<String>()
     var comecou = false
-    mandar({ pedaco ->
+    pedacos.collect { pedaco ->
         texto.append(pedaco)
         if (!comecou && vale()) primeiraFrase(texto.toString())?.let { (veredito, frase) ->
             comecou = true
             aoComecar(veredito, frase)
         }
-    }) { erro -> if (erro == null) inteira.complete(texto.toString()) else inteira.completeExceptionally(erro) }
-    return inteira.get() // sem prazo: largar a geração viva poria dois usos na mesma conversa (quem corta a espera é o serviço)
+    }
+    texto.toString()
 }
 
 private val PALAVRAS_LEVES = ("what which how why who when where are does did will would can could you your the and for with that this these " +

@@ -1,5 +1,6 @@
 package com.implacavel.alarme
 
+import kotlinx.coroutines.flow.flow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -206,10 +207,13 @@ class VozNovaTest {
         erro: Throwable? = null,
         vale: Boolean = true,
         ditas: MutableList<String>,
-    ) = respostaAosPedacos({ vale }, { _, frase -> ditas += frase }) { pedaco, fim ->
-        pedacos.forEach(pedaco)
-        fim(erro)
-    }
+    ) = respostaAosPedacos(
+        flow {
+            pedacos.forEach { emit(it) }
+            erro?.let { throw it }
+        },
+        { vale },
+    ) { _, frase -> ditas += frase }
 
     @Test
     fun respostaAosPedacosFalaA1aFraseUmaVezEFalhaSemFicarPresa() {
