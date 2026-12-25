@@ -570,11 +570,6 @@ fun instrucaoDoTreinador(noticias: List<String>, metas: String, hora: LocalTime,
     appendLine("He: \"Hmm, I don't know, whatever.\" You: \"[VAGUE] Lazy answer, sir, wake that brain up. What is the one thing you must finish today?\"")
     appendLine("He: \"The banana drives the car to the moon.\" You: \"[BAD] That was garbage, you dumbass. Straight answer now: what time do you leave home today?\"")
     appendLine()
-    oQueSabeDele(noticias, metas, sobreEle, memoria, palavras)
-}
-
-/** O fim das duas instruções (esta e a da voz nova): o que ela sabe dele e do dia. */
-internal fun StringBuilder.oQueSabeDele(noticias: List<String>, metas: String, sobreEle: String, memoria: String, palavras: List<String>) {
     if (palavras.isNotEmpty()) {
         appendLine("Words he often says, which the speech recognizer may mishear: ${palavras.joinToString(", ")}.")
         appendLine()

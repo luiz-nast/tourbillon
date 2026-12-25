@@ -15,24 +15,23 @@ class VozNovaTest {
     private val abre = "What will you cook for lunch today?"
 
     @Test
-    fun instrucaoNovaTerminaComOsMesmosBlocosDaDeAntes() {
-        val dia = LocalDate.of(2027, 3, 5)
-        val nova = instrucaoNova(listOf("Chuva no fim de semana"), "Ler mais", LocalTime.of(5, 10), "I cook.", "Bought a bike (Mar 4)", listOf("Fulano"), dia)
-        val antiga = instrucaoDoTreinador(listOf("Chuva no fim de semana"), "Ler mais", LocalTime.of(5, 10), "I cook.", "Bought a bike (Mar 4)", listOf("Fulano"), dia)
-        fun blocos(s: String) = s.substring(s.indexOf("Words he often says"))
-        assertEquals(blocos(antiga), blocos(nova))
+    fun instrucaoNovaNaoLevaNotasMetasNemManchetes() {
+        val nova = instrucaoNova(LocalTime.of(5, 10), "I cook.", listOf("Fulano"), LocalDate.of(2027, 3, 5))
         assertTrue(nova.startsWith("You are the morning coach"))
         assertTrue("It is 5:10 AM on Friday, March 5." in nova)
-        assertTrue("You: $FALA_NAO_ENTENDI\n\nWords he often says" in nova)
+        assertTrue("may mishear: Fulano." in nova && "About him, in his own words:\nI cook." in nova)
+        assertFalse("headlines" in nova || "goals" in nova || "notes" in nova)
     }
 
     @Test
-    fun aberturaPegaANotaDoDiaSenaoAPrimeira() {
+    fun aberturaPegaANotaDoDiaSenaoAPrimeiraSenaoODia() {
         val sexta = LocalDate.of(2027, 3, 5)
         val notas = "Wants to fix the bike (Mar 4)\nDentist on friday at ten (Mar 4)"
-        assertTrue("\"Dentist on friday at ten (Mar 4)\"" in aberturaNova(emptyList(), notas, sexta))
-        assertTrue("\"Wants to fix the bike (Mar 4)\"" in aberturaNova(emptyList(), notas, sexta.plusDays(1)))
-        assertEquals(pedidoDeAbertura(listOf("Chuva")), aberturaNova(listOf("Chuva"), "", sexta))
+        assertTrue("\"Dentist on friday at ten (Mar 4)\"" in aberturaNova("", notas, sexta))
+        assertTrue("\"Wants to fix the bike (Mar 4)\"" in aberturaNova("", notas, sexta.plusDays(1)))
+        assertTrue("about Friday mornings" in aberturaNova("Run more", "", sexta))
+        assertTrue("His goals: \"Run more\"" in aberturaNova("Run more", "", sexta))
+        assertFalse("goals" in aberturaNova("", "", sexta))
     }
 
     @Test
@@ -97,16 +96,21 @@ class VozNovaTest {
 
     @Test
     fun cadaTipoDeFalaLevaOSeuPedido() {
-        val r = Roteiro().apply { ouviu("Morning. $abre") }
+        val r = Roteiro(listOf("Buy a bigger stew pot", "Chuva no fim de semana")).apply { ouviu("Morning. $abre") }
         val vez = r.aoOuvir("A fish stew for my parents")
-        assertEquals("A fish stew for my parents\n(Reply with the three parts. Ask about what could go wrong with it, or about why it matters to him if that fits better.)", vez.pedido)
+        assertTrue(vez.pedido!!, vez.pedido!!.startsWith("A fish stew for my parents\n(Reply with the three parts. Ask the most natural next question"))
+        assertTrue("\"Buy a bigger stew pot\"" in vez.pedido!!)
+        assertFalse("Chuva" in vez.pedido!!)
         assertNull(vez.fala)
         assertFalse(vez.soPergunta)
         assertTrue("This is serious" in r.aoOuvir("Meu tio está no hospital").pedido!!)
-        for (fala in listOf("When I get home.", "Do the laundry.", "Quando eu chegar.")) assertFalse(fala, "He asked you something" in r.aoOuvir(fala).pedido!!)
-        for (fala in listOf("How do I fix it", "Salt, yes or no?")) assertTrue(fala, "He asked you something" in r.aoOuvir(fala).pedido!!)
-        assertTrue("He asked you something" in r.aoOuvir("Is it bad for bread").pedido!!)
-        assertEquals(Lance(abre), r.aoOuvir("Repeat, please."))
+        for (fala in listOf("When I get home.", "Do the laundry.", "Quando eu chegar.")) assertFalse(fala, "He asked" in r.aoOuvir(fala).pedido!!)
+        for (fala in listOf("How do I fix it", "Salt, yes or no?", "Is it bad for bread", "What should I cook?")) assertTrue(fala, "He asked you something" in r.aoOuvir(fala).pedido!!)
+        for (fala in listOf("Who invented the telephone?", "How much does a train to Rome cost?", "Who won the last cup")) {
+            assertTrue(fala, "reply only SEARCH:" in r.aoOuvir(fala).pedido!!)
+        }
+        assertEquals(Lance(abre), Roteiro().apply { ouviu(abre) }.aoOuvir("Repeat, please."))
+        r.aoOuvir("Is it bad for bread")
         val queixa = r.aoOuvir("What do you mean?")
         assertEquals("My mistake, sir. Let me ask it better.", queixa.fala)
         assertTrue(queixa.soPergunta)
@@ -114,11 +118,23 @@ class VozNovaTest {
     }
 
     @Test
+    fun querDormirOuPararNemChegaNaIa() {
+        for (fala in listOf("Can I sleep five more minutes?", "I want to sleep a bit more.", "I'm so tired, stop the alarm please.", "Five more minutes.", "Stop.",
+            "Deixa eu dormir só mais um pouco.", "Só mais cinco minutos.", "Desliga o despertador.")) {
+            val lance = Roteiro().apply { ouviu(abre) }.aoOuvir(fala)
+            assertTrue(fala, lance.fala!!.startsWith("Not my call, sir.") && lance.pedido == null && lance.fala in FALAS_DA_VOZ_NOVA)
+        }
+        for (fala in listOf("I slept well.", "I need to go to bed early tonight.", "I have to stop smoking.", "I need five more minutes to finish the report.", "Quero estudar mais um pouco.")) {
+            assertTrue(fala, Roteiro().aoOuvir(fala).pedido != null)
+        }
+    }
+
+    @Test
     fun tresVagasSeguidasBroncaBipeEAssuntoNovo() {
         val r = Roteiro().apply { ouviu(abre) }
         val primeira = r.aoOuvir("Nothing.")
         assertEquals("That tells me nothing, sir.", primeira.fala)
-        assertTrue(primeira.pedido!!.startsWith("[He answered \"Nothing.\". That is a generic answer, and he already heard: \"That tells me nothing, sir.\""))
+        assertTrue(primeira.pedido!!.startsWith("[He answered \"Nothing.\", a generic answer."))
         assertFalse(primeira.bipe)
         val segunda = r.aoOuvir("Whatever.")
         assertEquals("Lazy answer, you dumbass. Wake up.", segunda.fala)
@@ -167,31 +183,36 @@ class VozNovaTest {
             assertNull(fala, vez.fala)
             assertTrue(fala, "This is serious" in vez.pedido!!)
         }
-        r.conferir(Veredito.VAGO, "Call the ward. Who goes there?")
-        assertFalse(r.bipa(Veredito.VAGO))
+        assertEquals(Lance("Call the ward. Who goes there?"), r.conferir(Veredito.VAGO, "Call the ward. Who goes there?"))
         assertTrue("This is serious" in Roteiro().aoOuvir("Meu avô faleceu").pedido!!)
     }
 
     @Test
-    fun broncaDaIaNaoRefazEBipaNaSegunda() {
+    fun oJuizoDaIaViraBroncaSecaSemBipeESemXingar() {
         val r = Roteiro().apply { ouviu(abre) }
         r.aoOuvir("The sofa will swim home")
-        val primeira = r.conferir(Veredito.VAGO, "Wake up, lazy man.")
-        assertEquals(Lance("Wake up, lazy man. What could go wrong with that?"), primeira)
-        assertTrue(r.conferir(Veredito.VAGO, "Again? Which pot?").bipe)
-        assertTrue(r.conferir(Veredito.PESSIMO, "Garbage. What time is lunch?").bipe)
+        assertEquals(Lance("That tells me nothing, sir. What could go wrong with that?"), r.conferir(Veredito.VAGO, "Wake up, lazy man."))
+        assertEquals(Lance("Anyone could say that, sir. Which pot?"), r.conferir(Veredito.PESSIMO, "Garbage, dumbass. Which pot?"))
+        // Vaga só pro juízo dela não conta pro xingamento gravado
+        assertEquals("Too vague, sir.", r.aoOuvir("Nothing.").fala)
+        // Xingou num [OK]: a frase não sai; na pergunta dele, [VAGUE] não é bronca
+        assertEquals(Lance("Which fish?"), r.conferir(Veredito.BOM, "Fish, you idiot. Which fish?"))
+        r.aoOuvir("Is salt bad for bread?")
+        assertEquals(Lance("Salt slows the yeast. How much salt goes in?"), r.conferir(Veredito.VAGO, "Salt slows the yeast. How much salt goes in?"))
     }
 
     @Test
     fun primeiraFraseSoQuandoJaDaPraFalar() {
-        assertEquals(Veredito.BOM to "Fish cooks in minutes, sir.", primeiraFrase("[OK] Fish cooks in minutes, sir. Which"))
-        assertEquals(Veredito.VAGO to "Wake up, you lazy man.", primeiraFrase("[VAGUE] Wake up, you lazy man. What"))
+        assertEquals("Fish cooks in minutes, sir.", primeiraFrase("[OK] Fish cooks in minutes, sir. Which"))
         for (parcial in listOf(
+            "[VAGUE] Wake up, sir, and name it. What",
+            "[OK] Wake up, you lazy man. What",
             "[OK] Fish cooks in minutes, sir.", // ainda não se sabe se acabou
             "Fish cooks in minutes, sir. Which", // sem o juízo na frente
             "[OK] Which fish do you buy? And",
             "[OK] Good point, sir. What",
             "[OK] SEARCH: who is Dr. Silva",
+            "[SEARCH: flight to Rome] [OK] Prices change. What",
             "[OK] Let me check that.\nSEARCH: transistor",
             "[OK] Let me check that.\nSEA", // a busca ainda pela metade
             "[OK] Let me check that.\nSEARCH:",
@@ -199,6 +220,9 @@ class VozNovaTest {
             "I did not get that, sir. Say",
             "[OK] I did not get that. Say",
         )) assertNull(parcial, primeiraFrase(parcial))
+        assertEquals("flight to Rome cost", consultaDaBusca("[SEARCH: flight to Rome cost] [OK] Prices change."))
+        assertEquals("last cup winner", consultaDaBusca("[SEARCH] last cup winner"))
+        assertNull(consultaDaBusca("Search your bag first."))
     }
 
     /** A IA de mentira: escreve os [pedacos] e acaba com [erro]. */
@@ -213,7 +237,7 @@ class VozNovaTest {
             erro?.let { throw it }
         },
         { vale },
-    ) { _, frase -> ditas += frase }
+    ) { ditas += it }
 
     @Test
     fun respostaAosPedacosFalaA1aFraseUmaVezEFalhaSemFicarPresa() {
@@ -243,9 +267,6 @@ class VozNovaTest {
         assertNull(sem.fala)
         assertTrue(sem.soPergunta)
         assertEquals(Lance("What could go wrong with that?"), r.daResposta(null))
-        // O bipe foi antes da 1ª frase
-        assertTrue(r.bipa(Veredito.PESSIMO))
-        assertFalse(r.conferir(Veredito.PESSIMO, "$dita Which pot?", dita).bipe)
-        assertEquals("1 broncas, 1 refeitas, 1 reservas", r.resumo())
+        assertEquals("0 broncas, 1 refeitas, 1 reservas", r.resumo())
     }
 }

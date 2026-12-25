@@ -1158,9 +1158,11 @@ class AlarmeService : Service() {
     private fun criarMotor(manchetes: List<String>, metas: String): ModeloLocal? {
         if (!ModeloLocal.disponivel(this)) return null
         val memoria = Ajustes.memoriaDaIaValida() // só a última conversa, e só por um dia
-        roteiro = if (vozNova) Roteiro() else null
-        val instrucao = (if (vozNova) ::instrucaoNova else ::instrucaoDoTreinador)(manchetes, metas, LocalTime.now(), Ajustes.sobreMim.value, memoria, listaDePalavras(Ajustes.palavras.value), LocalDate.now())
-        val ia = ModeloLocal(this, instrucao, if (vozNova) aberturaNova(manchetes, memoria) else pedidoDeAbertura(manchetes, memoria))
+        roteiro = if (vozNova) Roteiro(memoria.lines() + metas.lines() + manchetes) else null
+        val palavras = listaDePalavras(Ajustes.palavras.value)
+        val instrucao = if (vozNova) instrucaoNova(LocalTime.now(), Ajustes.sobreMim.value, palavras)
+            else instrucaoDoTreinador(manchetes, metas, LocalTime.now(), Ajustes.sobreMim.value, memoria, palavras)
+        val ia = ModeloLocal(this, instrucao, if (vozNova) aberturaNova(metas, memoria) else pedidoDeAbertura(manchetes, memoria))
         // O mesmo motor segue depois de a música voltar (a rodada muda): basta a conversa estar esperando a IA
         ia.aoProcurar = { consulta ->
             val c = _conversa.value
@@ -1392,7 +1394,14 @@ class AlarmeService : Service() {
             soPergunta = lance.soPergunta
             if (soPergunta) Log.i(TAG, "Conversa: pede à IA só a pergunta")
             val rodada = rodadaConversa
-            val comecar = if (soPergunta) null else { veredito: Veredito, frase: String -> if (rodada == rodadaConversa) comecouAResponder(veredito, frase) }
+            // A 1ª frase toca já, com a IA ainda escrevendo o resto
+            val comecar = if (soPergunta) null else { frase: String ->
+                if (rodada == rodadaConversa) {
+                    dita = frase
+                    adiantada = true
+                    falarDaIa(frase)
+                }
+            }
             pedirAIa(if (soPergunta) TROCA_MAX_MS else RESPOSTA_IA_MAX_MS) { ia.responder(pedido, it, comecar) }
         }
         if (fala == null) return
@@ -1406,15 +1415,6 @@ class AlarmeService : Service() {
         }
         adiantada = pedido != null
         falarDaIa(fala)
-    }
-
-    /** Voz nova: a 1ª frase toca já, com a IA ainda escrevendo o resto. */
-    private fun comecouAResponder(veredito: Veredito, frase: String) {
-        val r = roteiro ?: return
-        dita = frase
-        if (r.bipa(veredito)) bipeAntesDe = frase
-        adiantada = true
-        falarDaIa(frase)
     }
 
     /** A 1ª parte acabou de tocar: vem a pergunta, ou a tela espera por ela. */

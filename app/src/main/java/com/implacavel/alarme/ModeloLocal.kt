@@ -347,7 +347,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
 
     fun abrir(aoResponder: (String?) -> Unit) = perguntar(abertura, aoResponder)
 
-    fun responder(fala: String, aoResponder: (String?) -> Unit, aoComecar: ((Veredito, String) -> Unit)? = null) = perguntar(fala, aoResponder, aoComecar)
+    fun responder(fala: String, aoResponder: (String?) -> Unit, aoComecar: ((String) -> Unit)? = null) = perguntar(fala, aoResponder, aoComecar)
 
     fun retomar(aoResponder: (String?) -> Unit) = perguntar(if (conversa == null && !recomecou) abertura else PEDIDO_DE_RETOMADA, aoResponder)
 
@@ -401,7 +401,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         }
     }
 
-    private fun perguntar(fala: String, aoResponder: (String?) -> Unit, aoComecar: ((Veredito, String) -> Unit)? = null) {
+    private fun perguntar(fala: String, aoResponder: (String?) -> Unit, aoComecar: ((String) -> Unit)? = null) {
         if (desligado) return
         cancelar() // um pedido por vez
         ultimaFala = fala
@@ -436,11 +436,11 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
     }
 
     /** O envio escrevendo aos pedaços, com a 1ª frase avisada na thread principal. Só na thread do modelo. */
-    private fun aosPedacos(conversa: Conversation, mensagem: String, numero: Int, aoComecar: (Veredito, String) -> Unit): String = try {
+    private fun aosPedacos(conversa: Conversation, mensagem: String, numero: Int, aoComecar: (String) -> Unit): String = try {
         val vale = { numero == pedidos && !desligado }
         // Sem o buffer sem limite, o fluxo da biblioteca joga fora o pedaço que não couber
         val pedacos = conversa.sendMessageAsync(mensagem).buffer(Channel.UNLIMITED).map(::textoDe)
-        respostaAosPedacos(pedacos, vale) { veredito, frase -> handler.post { if (vale()) aoComecar(veredito, frase) } }
+        respostaAosPedacos(pedacos, vale) { frase -> handler.post { if (vale()) aoComecar(frase) } }
     } catch (e: Throwable) {
         semFluxo = true
         throw e
