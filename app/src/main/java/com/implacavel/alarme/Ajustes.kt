@@ -117,6 +117,16 @@ object Ajustes {
         _tocarAntes.value = ligado
     }
 
+    private val _vozNova = MutableStateFlow(false)
+
+    /** "New voice" (Settings › Tests): a conversa nova da Talk ([Roteiro]), no teste e no alarme de verdade. De começo, desligada. */
+    val vozNova: StateFlow<Boolean> = _vozNova.asStateFlow()
+
+    fun escolherVozNova(ligada: Boolean) {
+        prefs.edit { putBoolean("vozNova", ligada) }
+        _vozNova.value = ligada
+    }
+
     private val _mapaDoTeste = MutableStateFlow<String?>(null)
 
     /** "Game map" (Settings › Tests): o id do mapa de todo teste com Game; `null` (de começo) é Random. Só dos testes: o alarme de verdade sorteia. */
@@ -207,6 +217,7 @@ object Ajustes {
         _volumeDaVoz.value = (prefs.getFloat("volumeDaVoz", VOLUME_DA_VOZ).takeUnless { it.isNaN() } ?: VOLUME_DA_VOZ).coerceIn(VOLUME_DA_VOZ_MIN, 1f)
         _tempos.value = Tempos.deJson(JSONObject(prefs.all)) // as chaves das prefs são as do JSON dos Tempos
         _tocarAntes.value = prefs.getBoolean("tocarAntes", false)
+        _vozNova.value = prefs.getBoolean("vozNova", false)
         runCatching { prefs.getString("mapaDoTeste", null)?.takeIf { it in Mapa.ids } }
             .onSuccess { _mapaDoTeste.value = it }.onFailure { Log.e(TAG, "Ajustes: mapa do teste ilegível", it) }
         prefs.getString("correnteDoTeste", null)?.let { json -> runCatching { correnteDeJson(JSONArray(json)) }.onSuccess { _correnteDoTeste.value = it } }

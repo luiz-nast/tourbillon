@@ -69,6 +69,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
     val tempos by Ajustes.tempos.collectAsStateWithLifecycle()
     val tocarAntes by Ajustes.tocarAntes.collectAsStateWithLifecycle()
     val mapaDoTeste by Ajustes.mapaDoTeste.collectAsStateWithLifecycle()
+    val vozNova by Ajustes.vozNova.collectAsStateWithLifecycle()
     var escolhendoMapa by rememberSaveable { mutableStateOf(false) }
 
     // Permissões do alarme: relidas toda vez que a tela volta (do diálogo do sistema ou das Configurações)
@@ -138,6 +139,9 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                     Linha(Modifier.toggleable(tocarAntes, role = Role.Switch, onValueChange = Ajustes::escolherTocarAntes), fim = { Interruptor(tocarAntes, null, Modifier.padding(start = Espaco.conteudo)) }) {
                         Text("Ring first", style = MaterialTheme.typography.bodyLarge)
                         Text(if (tocarAntes) "Rings in 10 s, then say STOP" else "The activity opens in about 5 s", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+                    }
+                    Linha(Modifier.toggleable(vozNova, role = Role.Switch, onValueChange = Ajustes::escolherVozNova), fim = { Interruptor(vozNova, null, Modifier.padding(start = Espaco.conteudo)) }) {
+                        Text("New voice", style = MaterialTheme.typography.bodyLarge)
                     }
                     LinhaQueAbre("Test a chain", "Run a chain with short times", onTeste, divisor = true)
                     val testes = listOf(Atividade.GAME) + (Atividade.entries - Atividade.GAME)

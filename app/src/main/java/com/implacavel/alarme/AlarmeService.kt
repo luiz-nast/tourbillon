@@ -148,6 +148,9 @@ class AlarmeService : Service() {
         /** Na conversa, se a voz travar gravando a fala da IA, ela vai só na tela depois disso e a vez passa pra pessoa. */
         private const val VOZ_DA_IA_MAX_MS = 10_000L
 
+        /** Voz nova: o prazo pra IA escrever só uma pergunta; passou, vai a de reserva, já gravada. */
+        private const val TROCA_MAX_MS = 3_000L
+
         /** Etapa Talk sem a IA preparada (no meio da corrente, ou "Back" no teste): carrega o modelo, lê a instrução e abre, mesmo com as anotações ainda em curso. */
         private const val VOLTA_MAX_MS = 60_000L
 
@@ -417,6 +420,11 @@ class AlarmeService : Service() {
     private var respostasVagas = 0 // respostas enroladas dele seguidas ([Veredito.VAGO]), até o bipe ([VAGAS_ATE_O_BIPE])
     private var bipeAntesDe: String? = null // a fala da IA que toca depois do bipe do juízo, quando tocar de verdade
     private var ultimaFalaEntendida = "" // a última fala de verdade da IA: a que ela repete depois do bipe do não entendi
+    private var vozNova = false // a chave "New voice", lida uma vez por alarme ([onCreate])
+    private var roteiro: Roteiro? = null // o da voz nova, um por motor (null = a conversa de antes)
+    private var soPergunta = false // o pedido em curso só quer a pergunta ([Lance.soPergunta])
+    private var adiantada = false // voz nova: a 1ª parte da fala está gravando ou tocando, e a vez ainda não passa
+    private var naFila: String? = null // a pergunta que chegou com a 1ª parte ainda tocando
     private val transcricao = mutableListOf<Turno>() // a conversa de hoje, pras anotações da IA no fim ([ModeloLocal.anotar])
 
     private fun corrente(): List<Etapa> = _tocando.value?.corrente.orEmpty()
@@ -519,6 +527,7 @@ class AlarmeService : Service() {
     override fun onCreate() {
         super.onCreate()
         sirene = Sirene(this)
+        vozNova = Ajustes.vozNova.value
         prepararVoz()
         processador = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AlarmeImplacavel:tocando")
@@ -566,7 +575,8 @@ class AlarmeService : Service() {
             emptyMap()
         }
         val quantasFrases = corrente.filter { it.atividade == Atividade.REPEAT }.sumOf { meta(it, teste).toInt() }.coerceAtMost(FRASES_GRAVADAS)
-        return FALAS_FIXAS + daConversa + frasesDoDia(LocalDate.now(), quantasFrases).associateBy { idDaFrase(it) }
+        val daVozNova = if (vozNova && daConversa.isNotEmpty()) FALAS_DA_VOZ_NOVA.associateBy { idDaFrase(it) } else emptyMap()
+        return FALAS_FIXAS + daConversa + daVozNova + frasesDoDia(LocalDate.now(), quantasFrases).associateBy { idDaFrase(it) }
     }
 
     /**
@@ -1143,8 +1153,9 @@ class AlarmeService : Service() {
     private fun criarMotor(manchetes: List<String>, metas: String): ModeloLocal? {
         if (!ModeloLocal.disponivel(this)) return null
         val memoria = Ajustes.memoriaDaIaValida() // só a última conversa, e só por um dia
-        val instrucao = instrucaoDoTreinador(manchetes, metas, LocalTime.now(), Ajustes.sobreMim.value, memoria, listaDePalavras(Ajustes.palavras.value))
-        val ia = ModeloLocal(this, instrucao, pedidoDeAbertura(manchetes, memoria))
+        roteiro = if (vozNova) Roteiro() else null
+        val instrucao = (if (vozNova) ::instrucaoNova else ::instrucaoDoTreinador)(manchetes, metas, LocalTime.now(), Ajustes.sobreMim.value, memoria, listaDePalavras(Ajustes.palavras.value), LocalDate.now())
+        val ia = ModeloLocal(this, instrucao, if (vozNova) aberturaNova(manchetes, memoria) else pedidoDeAbertura(manchetes, memoria))
         // O mesmo motor segue depois de a música voltar (a rodada muda): basta a conversa estar esperando a IA
         ia.aoProcurar = { consulta ->
             val c = _conversa.value
@@ -1214,6 +1225,7 @@ class AlarmeService : Service() {
     private fun abrirConversa(primeira: String?) {
         Log.i(TAG, "Conversa: ${if (primeira != null) "começa" else "volta"}, ${conversadoMs / 1000} s de ${metaDaConversa() / 1000}")
         falhas = 0
+        largarAdiantada()
         _conversa.value = Conversa(falaDaIa = "", suaVez = false, pensando = true, conversadoMs = conversadoMs, metaMs = metaDaConversa())
         if (Build.VERSION.SDK_INT < 33) return terminarConversa("o reconhecimento de voz da conversa pede o Android 13")
         val rodada = rodadaConversa
@@ -1233,7 +1245,7 @@ class AlarmeService : Service() {
             ultimaFalaEntendida = abertura
             naoEntendidos = 0
             respostasVagas = 0
-            return falarDaIa(abertura)
+            return if (roteiro == null) falarDaIa(abertura) else iaRespondeu(abertura) // a voz nova confere até a 1ª pergunta
         }
         val ia = motor ?: return terminarConversa("sem a IA")
         pedirAIa { ia.retomar(it) }
@@ -1262,7 +1274,7 @@ class AlarmeService : Service() {
     }
 
     /** Pede a próxima fala da IA ([pedido] chama o motor); enquanto ela não vem, a tela mostra "pensando" e o relógio para. */
-    private fun pedirAIa(pedido: PedidoDaIa) {
+    private fun pedirAIa(prazoMs: Long = RESPOSTA_IA_MAX_MS, pedido: PedidoDaIa) {
         if (falhas == 0) esperaDesde = SystemClock.elapsedRealtime() // fala nova: a espera conta daqui (pedir de novo não recomeça)
         ultimoPedido = pedido
         // Com a resposta segurada (ele fez um som), pedir de novo não tira a vez dele. A busca da fala anterior não vale mais
@@ -1277,7 +1289,7 @@ class AlarmeService : Service() {
                 motor?.cancelar()
                 iaRespondeu(null)
             }
-        }, RESPOSTA_IA_MAX_MS)
+        }, prazoMs)
         pedido { fala ->
             if (vale()) {
                 pedidosDaIa++
@@ -1298,12 +1310,19 @@ class AlarmeService : Service() {
      * os pedidos de novo), a conversa acaba antes e a manhã segue.
      */
     private fun iaRespondeu(fala: String?) {
+        val r = roteiro
+        if (r != null && soPergunta) {
+            soPergunta = false
+            falhas = 0
+            return jogar(r.daResposta(fala))
+        }
         if (fala != null) {
             falhas = 0
             val (veredito, corpo) = vereditoDaFala(fala)
             if (naoEntendeu(corpo)) return naoEntendido()
             naoEntendidos = 0
             ultimaFalaEntendida = corpo
+            if (r != null && corpo != FALA_NAO_NEGOCIA) return jogar(r.conferir(veredito, corpo))
             // O juízo da IA sobre a resposta dele ([bipeDoJuizo]): enrolou duas vezes seguidas, ou respondeu algo péssimo,
             // e a fala dela (já com o xingamento) vem depois de um bipe leve pra médio, quando ela for tocar de verdade
             val (bipa, vagas) = bipeDoJuizo(veredito, respostasVagas)
@@ -1318,7 +1337,7 @@ class AlarmeService : Service() {
             return terminarConversa("a IA não respondeu ($falhas vezes seguidas, ${esperou / 1000} s)")
         }
         Log.w(TAG, "Conversa: a IA não respondeu ($falhas de $FALHAS_DA_IA_ATE_DESISTIR), pede de novo")
-        ultimoPedido?.let { pedirAIa(it) }
+        ultimoPedido?.let { pedirAIa(pedido = it) }
     }
 
     /**
@@ -1335,12 +1354,46 @@ class AlarmeService : Service() {
         }
         Log.i(TAG, "Conversa: $naoEntendidos falas sem entender, bipe e a IA repete a última pergunta")
         naoEntendidos = 0
-        val repete = ultimaFalaEntendida.ifEmpty { FALA_NAO_ENTENDI }
+        val repete = roteiro?.pergunta?.ifEmpty { null } ?: ultimaFalaEntendida.ifEmpty { FALA_NAO_ENTENDI }
         val rodada = rodadaConversa
         val vez = vezDaIa // ele falou de novo durante o bipe ([descartarResposta]): a pergunta velha não toca no meio da vez dele
         val bipe = sirene.bipe(BIPE_DO_NAO_ENTENDI)
         if (Build.VERSION.SDK_INT >= 33) escuta?.surdoPor(bipe + ATRASO_DO_BIPE_MS)
         handler.postDelayed({ if (rodada == rodadaConversa && vez == vezDaIa && _conversa.value != null) falarDaIa(repete) }, bipe + ATRASO_DO_BIPE_MS)
+    }
+
+    /** Voz nova: faz o [lance] do [Roteiro]: fala já o que dá e pede à IA o que falta. */
+    private fun jogar(lance: Lance) {
+        val fala = lance.fala
+        if (lance.bipe) bipeAntesDe = fala
+        val pedido = lance.pedido
+        if (pedido == null) {
+            if (fala == null) return
+            if (adiantada) naFila = fala else falarDaIa(fala)
+            return
+        }
+        val ia = motor ?: return terminarConversa("sem a IA")
+        soPergunta = lance.soPergunta
+        if (soPergunta) Log.i(TAG, "Conversa: pede à IA só a pergunta")
+        pedirAIa(if (soPergunta) TROCA_MAX_MS else RESPOSTA_IA_MAX_MS) { ia.responder(pedido, it) }
+        if (fala != null) {
+            adiantada = true
+            falarDaIa(fala)
+        }
+    }
+
+    /** A 1ª parte acabou de tocar: vem a pergunta, ou a tela espera por ela. */
+    private fun depoisDaAdiantada() {
+        adiantada = false
+        val pergunta = naFila
+        naFila = null
+        if (pergunta != null) falarDaIa(pergunta) else _conversa.value = _conversa.value?.copy(pensando = true)
+    }
+
+    private fun largarAdiantada() {
+        soPergunta = false
+        adiantada = false
+        naFila = null
     }
 
     /**
@@ -1379,6 +1432,7 @@ class AlarmeService : Service() {
         if (texto == FALA_NAO_NEGOCIA) return pronta(voz?.fixa(FALA_DE_NAO_NEGOCIAR))
         if (texto == FALA_NAO_ENTENDI) return pronta(voz?.fixa(FALA_DE_NAO_ENTENDER))
         val v = voz ?: return pronta(null)
+        v.fixa(idDaFrase(texto))?.let { return pronta(it) } // as da voz nova já estão gravadas
         handler.postDelayed({
             if (!foi && rodada == rodadaConversa && esta == vezDaIa) {
                 Log.w(TAG, "Conversa: a voz não gravou a fala da IA em ${VOZ_DA_IA_MAX_MS / 1000} s, vai só na tela")
@@ -1397,6 +1451,7 @@ class AlarmeService : Service() {
         provisoria = null
         val bipar = texto == bipeAntesDe
         bipeAntesDe = null
+        roteiro?.ouviu(texto)
         if (texto != FALA_NAO_ENTENDI) transcricao += Turno(daIa = true, texto = texto)
         _conversa.value = _conversa.value?.copy(falaDaIa = texto, suaVez = false, pensando = false, procurando = "")
         iaFalando = arquivo != null
@@ -1404,7 +1459,7 @@ class AlarmeService : Service() {
             falarNaConversa(arquivo) {
                 if (rodada == rodadaConversa) {
                     iaFalando = false
-                    suaVezNaConversa()
+                    if (adiantada) depoisDaAdiantada() else suaVezNaConversa()
                 }
             }
         }
@@ -1498,6 +1553,7 @@ class AlarmeService : Service() {
         vezDaIa++ // a voz, se já estiver gravando, não toca
         falhas = 0 // uma nova tentativa que estava pra sair não conta contra a próxima resposta
         bipeAntesDe = null // o bipe do juízo era pra esta resposta, que não toca mais
+        largarAdiantada()
         if (p.chegou) motor?.descartar() else motor?.cancelar()
         _conversa.value = _conversa.value?.copy(suaVez = true, pensando = false)
     }
@@ -1536,7 +1592,11 @@ class AlarmeService : Service() {
             c.perguntandoSeContinua -> respondeuSeContinua(texto)
             conversadoMs < c.metaMs -> {
                 provisoria = Provisoria(texto)
-                responderNaIa(falaComAlternativas(texto, if (Build.VERSION.SDK_INT >= 33) escuta?.alternativas().orEmpty() else emptyList()))
+                val alternativas = if (Build.VERSION.SDK_INT >= 33) escuta?.alternativas().orEmpty() else emptyList()
+                val lance = roteiro?.aoOuvir(texto, falaComAlternativas(texto, alternativas, marcarCurta = false))
+                if (lance == null) return@Runnable responderNaIa(falaComAlternativas(texto, alternativas))
+                if (lance.pedido == null) provisoria = null // sem a IA no meio: toca já
+                jogar(lance)
             }
             extras == 0 -> perguntarSeContinua(texto)
             else -> terminarConversa("tempo de conversa completo, com o extra")
