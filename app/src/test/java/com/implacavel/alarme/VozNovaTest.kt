@@ -128,7 +128,9 @@ class VozNovaTest {
         // A próxima bronca é outra, e a IA fica sabendo da pergunta que ela não escreveu
         r.ouviu(terceira.fala!!)
         assertEquals("Anyone could say that, sir.", r.aoOuvir("Fine.").fala)
-        assertTrue(r.aoOuvir("I will wash the car").pedido!!.startsWith("[He did not hear your question. He heard this one instead: \"${partesDaFala(terceira.fala!!).second}\"]\nI will wash the car\n"))
+        val depois = r.aoOuvir("I will wash the car").pedido!!
+        assertTrue(depois, depois.startsWith("I will wash the car\n"))
+        assertTrue(depois, depois.endsWith("\n(He did not hear your question. He heard this one instead: \"${partesDaFala(terceira.fala!!).second}\")"))
         // Tudo que ela fala sem a IA está na lista das gravadas
         for (fala in listOf(primeira.fala, segunda.fala, terceira.fala)) assertTrue(fala, fala in FALAS_DA_VOZ_NOVA)
     }
@@ -150,7 +152,7 @@ class VozNovaTest {
         assertEquals(Lance("Who else does that depend on?"), r.daResposta("Is it good?"))
         // Depois de uma da IA, o aviso da gravada não vai mais
         assertEquals(Lance("Where is the market?"), r.daResposta("[OK] Where is the market?"))
-        assertTrue(r.aoOuvir("Near the port").pedido!!.startsWith("Near the port\n"))
+        assertFalse("did not hear" in r.aoOuvir("Near the port").pedido!!)
     }
 
     @Test
@@ -190,6 +192,8 @@ class VozNovaTest {
             "[OK] Good point, sir. What",
             "[OK] SEARCH: who is Dr. Silva",
             "[OK] Let me check that.\nSEARCH: transistor",
+            "[OK] Let me check that.\nSEA", // a busca ainda pela metade
+            "[OK] Let me check that.\nSEARCH:",
             "[OK] You should sleep a little more. What",
             "I did not get that, sir. Say",
             "[OK] I did not get that. Say",

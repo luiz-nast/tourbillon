@@ -161,7 +161,9 @@ fun primeiraFrase(parcial: String): Pair<Veredito, String>? {
     val (veredito, corpo) = vereditoDaFala(parcial)
     val frases = corpo.replace(ANTES_DA_PERGUNTA, ". ").trimStart('"', ' ').split(FIM_DA_FRASE, 2)
     val frase = limparFala(frases[0])
-    val presta = frases.size > 1 && !frase.endsWith("?") && quantasPalavras(frase) >= 4 && respostaSegura(frase) && !naoEntendeu(frase)
+    // Uma linha "SEARCH:" pela metade parece a 2ª frase: espera o resto mostrar que não é (sem resto, espera também)
+    val resto = frases.getOrElse(1) { "" }.dropWhile { !it.isLetter() }.take(6).lowercase()
+    val presta = !"search".startsWith(resto) && !frase.endsWith("?") && quantasPalavras(frase) >= 4 && respostaSegura(frase) && !naoEntendeu(frase)
     return (veredito to frase).takeIf { presta }
 }
 
@@ -287,9 +289,10 @@ class Roteiro {
                 "$comAlternativas\n(Reply with the three parts. Ask about ${ANGULOS[angulo % ANGULOS.size].first}, or about $outro if that fits better.)"
             }
         }
-        val aviso = if (doBanco.isEmpty()) "" else "[He did not hear your question. He heard this one instead: \"$doBanco\"]\n"
+        // Depois da fala dele: na frente, o motor tomaria tudo por pedido do app e esqueceria o que ele disse
+        val aviso = if (doBanco.isEmpty()) "" else "\n(He did not hear your question. He heard this one instead: \"$doBanco\")"
         doBanco = ""
-        return Lance(pedido = aviso + vez)
+        return Lance(pedido = vez + aviso)
     }
 
     /** O juízo pede bipe antes da fala? */
