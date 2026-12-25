@@ -1,6 +1,5 @@
-// A voz nova da Talk (chave "New voice"): o código decide o que dá pra decidir (a resposta vaga, todo xingamento, o
-// sono, o "repete", o "não entendi" e se a pergunta presta) e a IA escreve o resto. Funções puras, testadas em
-// VozNovaTest. A instrução velha (RegrasConversa.kt) sai quando esta for aprovada.
+// A voz nova da Talk (chave "New voice"): o código decide o que dá pra decidir (resposta vaga, xingamento, sono,
+// "repete", "não entendi", se a pergunta presta) e a IA escreve o resto. Funções puras, testadas em VozNovaTest.
 package com.implacavel.alarme
 
 import kotlinx.coroutines.flow.Flow
@@ -168,11 +167,8 @@ fun primeiraFrase(parcial: String): String? {
     return frase.takeIf { presta }
 }
 
-/**
- * A resposta que a IA escreve aos [pedacos]. Volta com ela inteira (ou lança o erro dele); a [primeiraFrase] sai antes,
- * uma vez só, se o pedido ainda [vale]. Sem prazo: largar a geração viva poria dois usos na mesma conversa (quem corta a
- * espera é o serviço).
- */
+/** A resposta que a IA escreve aos [pedacos], inteira (ou o erro dele); a [primeiraFrase] sai antes, se o pedido ainda [vale].
+ * Sem prazo: largar a geração viva poria dois usos na mesma conversa (quem corta a espera é o serviço). */
 fun respostaAosPedacos(pedacos: Flow<String>, vale: () -> Boolean, aoComecar: (String) -> Unit): String = runBlocking {
     val texto = StringBuilder()
     var comecou = false
@@ -221,10 +217,7 @@ fun defeitoDaPergunta(pergunta: String, feitas: List<String>): String? {
     }
 }
 
-/**
- * O próximo passo da voz nova: [fala] toca já (null = nada) e o [pedido] vai pra IA (null = nem precisa dela). Com
- * [soPergunta], da resposta só vale a pergunta ([Roteiro.daResposta]), que toca depois da [fala].
- */
+/** O próximo passo: [fala] toca já e o [pedido] vai pra IA (null = nada). Com [soPergunta], da resposta só vale a pergunta. */
 data class Lance(val fala: String? = null, val pedido: String? = null, val soPergunta: Boolean = false, val bipe: Boolean = false)
 
 /** O que a voz nova lembra de uma conversa (uma por motor): o que ele já ouviu, o ângulo da vez e as enroladas seguidas. [contexto]: notas, metas e manchetes, uma por linha. */
@@ -302,11 +295,8 @@ class Roteiro(private val contexto: List<String> = emptyList()) {
         return Lance(pedido = "$comAlternativas\n($vez)$notas$aviso")
     }
 
-    /**
-     * A resposta inteira da IA (o juízo [veredito] já separado do [corpo]): o que falar, e a troca da pergunta que não presta.
-     * A 1ª frase [dita], que tocou antes de a resposta acabar, não repete. [VAGUE] e [BAD] trocam a frase dela por uma
-     * bronca seca gravada: um juízo errado nunca custa um xingamento.
-     */
+    /** A resposta inteira da IA: o que falar (sem repetir a 1ª frase [dita]) e a troca da pergunta que não presta. [VAGUE]
+     * e [BAD] trocam a frase dela por uma bronca seca gravada: um juízo errado nunca custa um xingamento. */
     fun conferir(veredito: Veredito, corpo: String, dita: String = ""): Lance {
         val (tudo, q) = partesDaFala(corpo)
         val vago = veredito != Veredito.BOM && !perguntou && !serio()
