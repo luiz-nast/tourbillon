@@ -57,6 +57,11 @@ object Ajustes {
         get() = prefs.getLong("iaTentadaEm", 0L)
         set(valor) = prefs.edit(commit = true) { putLong("iaTentadaEm", valor) }
 
+    /** O [Transcritor] está carregado. Ficou true com o app fora do ar: ele morreu com o ouvido aberto. */
+    var ouvidoEmUso: Boolean
+        get() = prefs.getBoolean("ouvidoEmUso", false)
+        set(valor) = prefs.edit(commit = true) { putBoolean("ouvidoEmUso", valor) }
+
     /**
      * Onde a corrente do alarme em andamento estava ([Progresso]), gravado pelo serviço a cada poucos segundos. Só vale
      * pro alarme do mesmo [Progresso.desde]; gravação ilegível conta como nenhuma.

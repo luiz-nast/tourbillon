@@ -10,3 +10,6 @@
 # mensagens por reflexão (Gson). Renomeadas ou cortadas pelo R8, o modelo não carregaria.
 -keep class com.google.ai.edge.litertlm.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**
+
+# O ouvido local (sherpa-onnx): a parte nativa lê os campos das classes de configuração pelo nome (JNI)
+-keep class com.k2fsa.sherpa.onnx.** { *; }

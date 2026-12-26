@@ -129,6 +129,9 @@ class Escuta(
     private val handler = Handler(Looper.getMainLooper())
     private val detector = DetectorDeSom()
     private val fila = ArrayBlockingQueue<ShortArray>(FILA_QUADROS)
+    private val vez = ArrayDeque<ShortArray>() // o som da vez, pro [Transcritor]: só na memória, nunca em arquivo
+    private var soouNaVez = false // este e o [vezCortada] mudam junto com a [vez], no mesmo cadeado
+    private var vezCortada = false
     @Volatile private var ativa = false
     @Volatile private var surdoAte = 0L // SystemClock.elapsedRealtime; Long.MAX_VALUE enquanto o app fala
     @Volatile private var cano: OutputStream? = null // a ponta do cano da sessão de agora do reconhecedor
@@ -190,7 +193,30 @@ class Escuta(
     }
 
     /** A vez nova da pessoa: o que ela disse antes não conta mais. */
-    fun novaVez() = falas.novaVez(SystemClock.elapsedRealtime())
+    fun novaVez() {
+        falas.novaVez(SystemClock.elapsedRealtime())
+        synchronized(vez) {
+            vez.clear()
+            soouNaVez = false
+            vezCortada = false
+        }
+    }
+
+    /** O som da vez inteira (16 kHz, com o que foi pro reconhecedor), ou null se passou de [VEZ_MAX_QUADROS]. */
+    fun somDaVez(): ShortArray? = synchronized(vez) {
+        if (vezCortada) return null
+        ShortArray(vez.size * AMOSTRAS).also { som -> vez.forEachIndexed { i, quadro -> quadro.copyInto(som, i * AMOSTRAS) } }
+    }
+
+    private fun guardarNaVez(quadro: ShortArray) = synchronized(vez) {
+        vez.addLast(quadro)
+        if (detector.falando) soouNaVez = true
+        // Antes do primeiro som fica só 1 s: o silêncio de quem demora a responder não precisa ser transcrito
+        if (vez.size > if (soouNaVez) VEZ_MAX_QUADROS else VEZ_ANTES_DO_SOM) {
+            vez.removeFirst()
+            if (soouNaVez) vezCortada = true
+        }
+    }
 
     /**
      * O que o reconhecedor também achou que ouviu na vez de agora (as outras hipóteses, da mais provável pra menos),
@@ -260,6 +286,7 @@ class Escuta(
                     }
                 }
                 val paraOCano = if (surdoAgora) ShortArray(AMOSTRAS) else pedaco.copyOf()
+                guardarNaVez(paraOCano)
                 if (!fila.offer(paraOCano)) {
                     fila.poll() // o reconhecedor atrasou: o pedaço mais velho fica pra trás
                     perdidos++
@@ -429,6 +456,9 @@ class Escuta(
 
         /** Até 3 s de som esperando o reconhecedor ler, ou a próxima sessão abrir. */
         const val FILA_QUADROS = 150
+
+        const val VEZ_ANTES_DO_SOM = 1_000 / QUADRO_MS
+        const val VEZ_MAX_QUADROS = 60_000 / QUADRO_MS
 
         /** Depois de o app falar ou bipar, o eco e a reverberação ainda chegam no microfone por isso. */
         const val FOLGA_ECO_MS = 300L

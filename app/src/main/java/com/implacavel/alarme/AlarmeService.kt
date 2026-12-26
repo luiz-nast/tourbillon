@@ -394,6 +394,8 @@ class AlarmeService : Service() {
     private var ouvidoEm = 0L // a última fala ouvida na vez da pessoa
     private var escuta: Escuta? = null // o microfone e o reconhecedor da conversa, do começo ao fim dela; só nasce no Android 13+ ([abrirConversa]), e as chamadas a ela levam a checagem de versão pro lint
     private var textoDaVez = "" // o que a pessoa disse desde a última fala da IA (a [escuta] manda tudo junto)
+    private var textoLocal: String? = null // o que o [Transcritor] escreveu da vez, se ela não fez mais som depois
+    private var pedidoAoOuvido = 0 // muda a cada som: o texto de antes não vale
     private var fazendoSom = false // ela está fazendo som agora (o detector da [escuta]), e o som é dela ([somDaPessoa])
     private var nivelDaPessoa: Float? = null // o volume da voz dela (dB), dos sons que viraram palavra ([nivelDaVoz])
     private var provisoria: Provisoria? = null // a resposta da IA pro que ela disse, antes de a voz começar
@@ -448,6 +450,7 @@ class AlarmeService : Service() {
         motor?.desligar()
         motor = null
         ModeloLocal.liberar()
+        Transcritor.soltar()
     }
 
     /**
@@ -747,6 +750,7 @@ class AlarmeService : Service() {
         if (atividade() != Atividade.TALK || iaBloqueada || !ModeloLocal.disponivel(this)) return
         Ajustes.iaTentadaEm = em.desde
         ModeloLocal.preparar(this)
+        Transcritor.preparar(this) // antes de o Gemma ocupar a memória: a regra do [ouvidoCabe] guarda a parte dele
         if (motor != null) return
         val rodada = rodadaConversa
         Noticias.buscar { manchetes, metas ->
@@ -1240,11 +1244,17 @@ class AlarmeService : Service() {
         escuta?.parar()
         escuta = Escuta(
             this,
-            onSom = { comecou, db -> if (rodada == rodadaConversa) somNaConversa(comecou, db) },
+            onSom = { comecou, db ->
+                if (rodada == rodadaConversa) {
+                    somNaConversa(comecou, db)
+                    transcreverAVez(parou = !comecou)
+                }
+            },
             onTexto = { if (rodada == rodadaConversa) textoNaConversa(it) },
             onIndisponivel = { if (rodada == rodadaConversa) terminarConversa("sem reconhecimento de voz") },
             palavras = listaDePalavras(Ajustes.palavras.value),
         ).also { if (!it.comecar()) return }
+        Transcritor.preparar(this)
         ultimoTique = SystemClock.elapsedRealtime()
         handler.reagendar(tiqueDaConversa, TIQUE_CONVERSA_MS)
         if (primeira != null) {
@@ -1532,6 +1542,7 @@ class AlarmeService : Service() {
         textoDaVez = ""
         provisoria = null
         if (Build.VERSION.SDK_INT >= 33) escuta?.novaVez()
+        transcreverAVez(parou = false)
         handler.removeCallbacks(fimDaVez)
         _ultimaFala.value = agora
         _conversa.value = c.copy(suaVez = true, pensando = false, ouvido = "")
@@ -1558,6 +1569,15 @@ class AlarmeService : Service() {
             _conversa.value = _conversa.value?.copy(suaVez = true, pensando = false)
         }
         vozDaPessoa()
+    }
+
+    /** O texto local de antes não vale mais; com o som parado, o ouvido escreve a vez inteira durante a pausa. */
+    private fun transcreverAVez(parou: Boolean) {
+        textoLocal = null
+        val este = ++pedidoAoOuvido
+        if (!parou || Build.VERSION.SDK_INT < 33) return
+        val som = escuta?.somDaVez() ?: return
+        Transcritor.transcrever(som) { if (este == pedidoAoOuvido) textoLocal = it }
     }
 
     /**
@@ -1635,19 +1655,20 @@ class AlarmeService : Service() {
         }
         descartarResposta()
         _conversa.value = c.copy(suaVez = false, pensando = true)
-        Log.i(TAG, "Conversa: ele parou (${texto.length} letras, ${if (Build.VERSION.SDK_INT >= 33) escuta?.resumo() else null}),${conversadoMs / 1000} s de ${c.metaMs / 1000}")
-        transcricao += Turno(daIa = false, texto = texto)
+        val fala = textoDaConversa(texto, textoLocal)
+        Log.i(TAG, "Conversa: ele parou (${fala.length} letras, ouvido ${if (fala == texto) "Google" else "local"}, ${if (Build.VERSION.SDK_INT >= 33) escuta?.resumo() else null}),${conversadoMs / 1000} s de ${c.metaMs / 1000}")
+        transcricao += Turno(daIa = false, texto = fala)
         when {
-            c.perguntandoSeContinua -> respondeuSeContinua(texto)
+            c.perguntandoSeContinua -> respondeuSeContinua(fala)
             conversadoMs < c.metaMs -> {
                 provisoria = Provisoria(texto)
-                val alternativas = if (Build.VERSION.SDK_INT >= 33) escuta?.alternativas().orEmpty() else emptyList()
-                val lance = roteiro?.aoOuvir(texto, falaComAlternativas(texto, alternativas, marcarCurta = false))
-                if (lance == null) return@Runnable responderNaIa(falaComAlternativas(texto, alternativas))
+                val alternativas = listOf(texto) + if (Build.VERSION.SDK_INT >= 33) escuta?.alternativas().orEmpty() else emptyList()
+                val lance = roteiro?.aoOuvir(fala, falaComAlternativas(fala, alternativas, marcarCurta = false))
+                if (lance == null) return@Runnable responderNaIa(falaComAlternativas(fala, alternativas))
                 if (lance.pedido == null) provisoria?.daIa = false
                 jogar(lance)
             }
-            extras == 0 -> perguntarSeContinua(texto)
+            extras == 0 -> perguntarSeContinua(fala)
             else -> terminarConversa("tempo de conversa completo, com o extra")
         }
     }

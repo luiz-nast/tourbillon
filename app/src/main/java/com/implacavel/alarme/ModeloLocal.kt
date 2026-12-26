@@ -39,7 +39,7 @@ const val TAMANHO_DO_MODELO = 2_588_147_712L
 private const val SO_CPU_MS = 3_600_000L
 
 /** Memória livre pra carregar o modelo com folga (carregado, o app fica com ~520 MB: medido no S24 FE) sem o Android matar o app. */
-private const val MEMORIA_MINIMA = 1_500L * 1024 * 1024
+const val MEMORIA_MINIMA = 1_500L * 1024 * 1024
 
 /**
  * Quanto de conversa (instrução, falas e respostas, em tokens) cabe: a instrução (~1000, com as anotações e o que o

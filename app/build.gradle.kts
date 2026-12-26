@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -12,6 +13,10 @@ val locais = Properties().apply {
     if (arquivo.exists()) arquivo.inputStream().use { load(it) }
 }
 
+// O ouvido local (sherpa-onnx, Apache-2.0): o .aar do release deles no GitHub (settings.gradle.kts), conferido pelo
+// sha256. Quem já tem o arquivo aponta SHERPA_AAR=/caminho/do.aar no local.properties
+val sherpa = configurations.create("sherpa")
+
 android {
     namespace = "com.implacavel.alarme"
     compileSdk {
@@ -25,18 +30,19 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-        // Só processadores ARM (os de qualquer celular Android): o ML Kit traz ~9 MB por tipo,
-        // e x86 só serve pra emulador e Chromebook
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
         // Metas do dono pra conversa da manhã (opcional). Em local.properties: METAS_URL=https://...
         val metas = locais.getProperty("METAS_URL", "").trim().replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
         buildConfigField("String", "METAS_URL", "\"$metas\"") // texto Java: entre aspas e escapado
     }
 
     buildTypes {
+        // Só processadores ARM: x86 só serve pra emulador e Chromebook. No release, só 64 bits: o ouvido local
+        // (sherpa-onnx) traz 26 MB por tipo, e a IA da conversa já pede 64
+        debug {
+            ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
         release {
+            ndk.abiFilters += "arm64-v8a"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -75,6 +81,13 @@ dependencies {
     // A IA da conversa da manhã, no próprio celular (Gemma pelo LiteRT-LM, do Google). A 0.16.1 é a última feita
     // com o Kotlin 2.2, o deste projeto (a 0.17 em diante pede o 2.4)
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+    sherpa(locais.getProperty("SHERPA_AAR")?.let { files(it) } ?: "com.k2fsa:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
+    implementation(files(provider {
+        sherpa.singleFile.also { aar ->
+            val sha256 = MessageDigest.getInstance("SHA-256").digest(aar.readBytes()).joinToString("") { "%02x".format(it) }
+            check(sha256 == "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087") { "sherpa-onnx diferente do esperado: ${aar.path}" }
+        }
+    }))
     testImplementation("junit:junit:4.13.2")
     // org.json de verdade nos testes (o do android.jar dos testes só lança exceção)
     testImplementation("org.json:json:20260814")

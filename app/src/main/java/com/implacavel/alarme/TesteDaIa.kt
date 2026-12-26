@@ -7,6 +7,9 @@
 // (nada)                       o teste na GPU, como a manhã de verdade
 // --ez gpu false               o teste na CPU, que lê a instrução em ~20 s
 // --ei tokens 4096             o teste com outro tamanho de conversa (junta com o de cima)
+// --ez ouvido true             o teste com o [Transcritor] carregado junto do Gemma, como na Talk: escreve no log a
+//                              memória e o tempo por arquivo ouvido-*.wav (16 kHz) da pasta do app, nunca o texto;
+//                              também desfaz o "o app morreu com ele aberto"
 // --es modelo cpu|gpu          sem teste: o modelo compartilhado só na CPU (vence em 1 h ou com o processo), ou de volta à GPU
 // --es modo CAMINHADA|CAMERA|CONVERSA --ei segundos 120   sem teste: o Mistral vê essa etapa da manhã, sem alarme
 // Com um alarme tocando, não roda, e um alarme que começa no meio dele fica sem a IA ([ModeloLocal.emTeste]): o
@@ -29,6 +32,7 @@ import com.google.ai.edge.litertlm.ExperimentalApi
 import com.google.ai.edge.litertlm.ExperimentalFlags
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
@@ -86,6 +90,7 @@ class TesteDaIa : BroadcastReceiver() {
             return
         }
         ModeloLocal.emTeste = true
+        val ouvido = intent.getBooleanExtra("ouvido", false)
         val inicio = SystemClock.elapsedRealtime() // o prazo do Android conta daqui, com a espera do modelo compartilhado
         val fim = goAsync()
         thread(name = "teste-da-ia") {
@@ -95,18 +100,24 @@ class TesteDaIa : BroadcastReceiver() {
                     Log.w(TAG, "IA teste: um alarme começou, o teste não roda")
                     return@thread
                 }
-                testar(ctx.applicationContext, arquivo.path, intent.getIntExtra("tokens", CONTEXTO_TOKENS), intent.getBooleanExtra("gpu", true), inicio)
+                if (ouvido) {
+                    Ajustes.ouvidoEmUso = false
+                    Transcritor.preparar(ctx)
+                    medirOuvido(ctx) // espera a carga: o ouvido abre antes do Gemma, como na música do alarme
+                }
+                testar(ctx.applicationContext, arquivo.path, intent.getIntExtra("tokens", CONTEXTO_TOKENS), intent.getBooleanExtra("gpu", true), inicio, ouvido)
             } catch (e: Throwable) {
                 Log.w(TAG, "IA teste: falhou (${e.javaClass.simpleName}: ${e.message?.take(160)})")
             } finally {
                 ExperimentalFlags.enableBenchmark = false // vale pro processo inteiro: não pode ir junto pro modelo de um alarme depois
                 ModeloLocal.emTeste = false
+                if (ouvido) Transcritor.soltar()
                 fim.finish()
             }
         }
     }
 
-    private fun testar(ctx: Context, caminho: String, tokens: Int, gpu: Boolean, inicio: Long) {
+    private fun testar(ctx: Context, caminho: String, tokens: Int, gpu: Boolean, inicio: Long, ouvido: Boolean) {
         val maxMs = if (gpu) TESTE_MAX_MS else TESTE_MAX_NA_CPU_MS
         val antesDeCarregar = SystemClock.elapsedRealtime()
         Log.i(TAG, "IA teste: começando com $tokens tokens na ${if (gpu) "GPU" else "CPU"} (memória livre ${ModeloLocal.memoriaLivre(ctx) / (1024 * 1024)} MB, calor ${calor(ctx)})")
@@ -152,7 +163,8 @@ class TesteDaIa : BroadcastReceiver() {
                     )
                     Log.i(TAG, "IA teste: [${veredito.name}] \"${limpa.take(400)}\"")
                 }
-                Log.i(TAG, "IA teste: memória do app depois da conversa ${memoriaDoAppMb(ctx)} MB")
+                Log.i(TAG, "IA teste: memória do app depois da conversa ${memoriaDoAppMb(ctx)} MB, livre ${ModeloLocal.memoriaLivre(ctx) shr 20} MB")
+                if (ouvido) medirOuvido(ctx) // de novo, com os dois carregados
             }
             // As anotações do fim da conversa, como o alarme faz ([ModeloLocal.anotar])
             if (SystemClock.elapsedRealtime() - inicio < ANOTAR_ATE_MS) {
@@ -165,6 +177,17 @@ class TesteDaIa : BroadcastReceiver() {
             }
         }
         Log.i(TAG, "IA teste: fim em ${SystemClock.elapsedRealtime() - inicio} ms (calor ${calor(ctx)})")
+    }
+
+    /** Passa cada ouvido-*.wav pelo [Transcritor] (sem nenhum, 5 s de silêncio): os tempos saem no log dele. */
+    private fun medirOuvido(ctx: Context) {
+        val sons = ctx.getExternalFilesDir(null)?.listFiles { f -> f.name.startsWith("ouvido-") && f.name.endsWith(".wav") }
+            ?.mapNotNull { lerPcm16(it)?.first }.orEmpty().ifEmpty { listOf(ShortArray(5 * 16_000)) }
+        val fim = CountDownLatch(sons.size)
+        sons.forEach { som -> Transcritor.transcrever(som) { fim.countDown() } }
+        // O aviso vem na thread principal, livre: o aviso do cabo já voltou (goAsync)
+        fim.await(15, TimeUnit.SECONDS)
+        Log.i(TAG, "IA teste: ouvido com ${sons.size} som(ns), memória do app ${memoriaDoAppMb(ctx)} MB, livre ${ModeloLocal.memoriaLivre(ctx) shr 20} MB")
     }
 
     private fun memoriaDoAppMb(ctx: Context): Int =
