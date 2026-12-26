@@ -28,6 +28,11 @@ private val ARQUIVOS_DO_OUVIDO = mapOf(
 /** O que ele ocupa carregado (medido no S24 FE: 1179 MB de PSS, e a memória livre caiu 1014 MB). */
 private const val MEMORIA_DO_OUVIDO = 1_200L * 1024 * 1024
 
+/** Morte com o ouvido aberto pode não ter sido ele (bateria, atualização): passado isso, tenta de novo. */
+private const val BLOQUEIO_DO_OUVIDO_MS = 20 * 60 * 60 * 1000L
+
+fun ouvidoBloqueado(abertoEm: Long, agora: Long): Boolean = agora - abertoEm in 0 until BLOQUEIO_DO_OUVIDO_MS
+
 /** Só abre se, com ele, ainda sobrar o que o Gemma pede pra carregar: a Talk nunca vira Walk por causa dele. */
 fun ouvidoCabe(livre: Long): Boolean = livre - MEMORIA_DO_OUVIDO >= MEMORIA_MINIMA
 
@@ -60,19 +65,20 @@ object Transcritor {
 
     /**
      * Carrega, se os arquivos estão lá e a memória dá ([ouvidoCabe]). Fica marcado em uso até o [soltar]: se o app morrer
-     * com ele aberto, não abre mais (o teste pelo cabo desmarca).
+     * com ele aberto, fica fechado por [BLOQUEIO_DO_OUVIDO_MS] (o teste pelo cabo desmarca).
      */
     fun preparar(ctx: Context) {
         val app = ctx.applicationContext
         trabalho.execute {
             if (reconhecedor != null || !presente(app)) return@execute
             val livre = ModeloLocal.memoriaLivre(app)
-            if (Ajustes.ouvidoEmUso || !ouvidoCabe(livre)) {
-                val motivo = if (Ajustes.ouvidoEmUso) "o app morreu com ele aberto" else "memória livre ${livre shr 20} MB"
+            val bloqueado = ouvidoBloqueado(Ajustes.ouvidoAbertoEm, System.currentTimeMillis())
+            if (bloqueado || !ouvidoCabe(livre)) {
+                val motivo = if (bloqueado) "o app morreu com ele aberto" else "memória livre ${livre shr 20} MB"
                 Log.i(TAG, "Ouvido: não abre ($motivo)")
                 return@execute
             }
-            Ajustes.ouvidoEmUso = true
+            Ajustes.ouvidoAbertoEm = System.currentTimeMillis()
             runCatching {
                 val de = { nome: String -> File(pasta(app), nome).path }
                 val inicio = SystemClock.elapsedRealtime()
@@ -93,15 +99,16 @@ object Transcritor {
                 )
                 Log.i(TAG, "Ouvido: carregado em ${SystemClock.elapsedRealtime() - inicio} ms, memória livre ${ModeloLocal.memoriaLivre(app) shr 20} MB")
             }.onFailure {
-                Ajustes.ouvidoEmUso = false
+                Ajustes.ouvidoAbertoEm = 0
                 Log.w(TAG, "Ouvido: não carregou (${it.javaClass.simpleName}: ${it.message?.take(120)})")
             }
         }
     }
 
-    /** O texto das [amostras] (16 kHz), ou null sem o reconhecedor ou com falha. */
-    fun transcrever(amostras: ShortArray, pronto: (String?) -> Unit) {
+    /** O texto das [amostras] (16 kHz), ou null sem o reconhecedor ou com falha. Se já não [valeAinda], nem decodifica. */
+    fun transcrever(amostras: ShortArray, valeAinda: () -> Boolean = { true }, pronto: (String?) -> Unit) {
         trabalho.execute {
+            if (!valeAinda()) return@execute
             val r = reconhecedor
             val inicio = SystemClock.elapsedRealtime()
             val texto = r?.let {
@@ -126,7 +133,7 @@ object Transcritor {
             val r = reconhecedor ?: return@execute
             r.release()
             reconhecedor = null
-            Ajustes.ouvidoEmUso = false
+            Ajustes.ouvidoAbertoEm = 0
         }
     }
 }

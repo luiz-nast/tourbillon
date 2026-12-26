@@ -395,7 +395,7 @@ class AlarmeService : Service() {
     private var escuta: Escuta? = null // o microfone e o reconhecedor da conversa, do começo ao fim dela; só nasce no Android 13+ ([abrirConversa]), e as chamadas a ela levam a checagem de versão pro lint
     private var textoDaVez = "" // o que a pessoa disse desde a última fala da IA (a [escuta] manda tudo junto)
     private var textoLocal: String? = null // o que o [Transcritor] escreveu da vez, se ela não fez mais som depois
-    private var pedidoAoOuvido = 0 // muda a cada som: o texto de antes não vale
+    @Volatile private var pedidoAoOuvido = 0 // muda a cada som: o texto de antes não vale
     private var fazendoSom = false // ela está fazendo som agora (o detector da [escuta]), e o som é dela ([somDaPessoa])
     private var nivelDaPessoa: Float? = null // o volume da voz dela (dB), dos sons que viraram palavra ([nivelDaVoz])
     private var provisoria: Provisoria? = null // a resposta da IA pro que ela disse, antes de a voz começar
@@ -1478,7 +1478,7 @@ class AlarmeService : Service() {
             // Se ele fizer som na espera, a resposta fica segurada como antes
             handler.postDelayed({
                 if (rodada == rodadaConversa && esta == vezDaIa && provisoria === p && !p.segurada) tocarFalaDaIa(texto, arquivo)
-            }, esperaDaVoz(p.desde, SystemClock.elapsedRealtime()))
+            }, if (p.daIa) esperaDaVoz(p.desde, SystemClock.elapsedRealtime()) else 0) // a fala pronta já contou no roteiro: não vai fora
         }
         if (!adiantada) provisoria?.chegou = true // na 1ª parte, a IA ainda escreve
         if (texto == FALA_NAO_NEGOCIA) return pronta(voz?.fixa(FALA_DE_NAO_NEGOCIAR))
@@ -1577,7 +1577,7 @@ class AlarmeService : Service() {
         val este = ++pedidoAoOuvido
         if (!parou || Build.VERSION.SDK_INT < 33) return
         val som = escuta?.somDaVez() ?: return
-        Transcritor.transcrever(som) { if (este == pedidoAoOuvido) textoLocal = it }
+        Transcritor.transcrever(som, { este == pedidoAoOuvido }) { if (este == pedidoAoOuvido) textoLocal = it }
     }
 
     /**
@@ -1602,7 +1602,11 @@ class AlarmeService : Service() {
             descartarResposta()
         }
         vozDaPessoa()
-        if (!fazendoSom) agendarFimDaVez() // a palavra chegou depois do som: a pausa conta daqui
+        // A palavra chegou sem som no detector (ele segue falando baixo): o ouvido refaz a vez e a pausa conta daqui
+        if (!fazendoSom) {
+            transcreverAVez(parou = true)
+            agendarFimDaVez()
+        }
     }
 
     /** A pessoa está falando (ou fez algum som): o relógio anda e o silêncio recomeça. */

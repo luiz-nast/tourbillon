@@ -101,7 +101,7 @@ class TesteDaIa : BroadcastReceiver() {
                     return@thread
                 }
                 if (ouvido) {
-                    Ajustes.ouvidoEmUso = false
+                    Ajustes.ouvidoAbertoEm = 0
                     Transcritor.preparar(ctx)
                     medirOuvido(ctx) // espera a carga: o ouvido abre antes do Gemma, como na música do alarme
                 }

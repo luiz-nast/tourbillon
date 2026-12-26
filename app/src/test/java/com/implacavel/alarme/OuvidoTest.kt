@@ -27,6 +27,14 @@ class OuvidoTest {
     }
 
     @Test
+    fun aMorteComOOuvidoAbertoNaoOFechaPraSempre() {
+        val hora = 60 * 60 * 1000L
+        assertFalse(ouvidoBloqueado(0, 100 * hora)) // solto
+        assertTrue(ouvidoBloqueado(100 * hora, 101 * hora))
+        assertFalse(ouvidoBloqueado(100 * hora, 124 * hora))
+    }
+
+    @Test
     fun aVozBaixaSobeAteOPico() {
         assertArrayEquals(floatArrayOf(0.45f, -0.9f), normalizadas(shortArrayOf(100, -200)), 0.001f)
         assertArrayEquals(floatArrayOf(0f), normalizadas(shortArrayOf(0)), 0f)
