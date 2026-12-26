@@ -86,6 +86,29 @@ class FalasDaVez {
     }
 }
 
+/** Sessões do reconhecedor caídas em seguida, até desistir dele. */
+class Falhas(private val limite: Int) {
+    var seguidas = 0
+        private set
+    private var jaEscreveu = false
+
+    val demais get() = seguidas >= limite
+
+    fun escreveu() {
+        seguidas = 0
+        jaEscreveu = true
+    }
+
+    /** [semPalavra]: muito som e nada escrito. De um reconhecedor que já escreveu, pode ser barulho ou outra língua: não conta. */
+    fun caiu(semPalavra: Boolean = false) {
+        if (!semPalavra || !jaEscreveu) seguidas++
+    }
+
+    fun naoServe() {
+        seguidas = limite
+    }
+}
+
 /**
  * Escuta a conversa: [onSom] quando a pessoa começa (true, com o volume do começo do som, em dB) e para (false) de
  * fazer som; [nivelDoUltimoSom], o volume do começo do som de agora (ou do último); [onTexto] com tudo que ela
@@ -119,7 +142,7 @@ class Escuta(
     private var sessao = 0 // muda a cada sessão aberta ou fechada: aviso de uma sessão velha não vale
     private val reabrir = Runnable { abrirSessao() }
     private var parcialEm = 0L // quando chegou o último parcial
-    private var falhasSeguidas = 0
+    private val falhas = Falhas(LIMITE_FALHAS)
 
     /** Liga o microfone e o reconhecedor. Falso (e [onIndisponivel] logo depois) se não deu. */
     @SuppressLint("MissingPermission") // conferida logo abaixo
@@ -178,6 +201,9 @@ class Escuta(
     /** O volume do começo do som de agora, ou do último que acabou (dB): o mesmo que vai no [onSom], pra comparar igual com igual. */
     fun nivelDoUltimoSom(): Float = nivelDoSom
 
+    /** O detector ainda ouve um som (mesmo um que começou baixo e foi tomado por distante). */
+    val soando get() = detector.falando
+
     /** O ruído do quarto, o som mais alto, quantos sons e quantos pedaços perdidos desde a última vez (pro log, pra afinar o detector). */
     fun resumo(): String = "piso ${detector.piso.toInt()} dB, pico ${pico.toInt()} dB, $sons sons, $perdidos quadros perdidos".also {
         pico = -120f
@@ -230,7 +256,7 @@ class Escuta(
                     // Muito som e nenhuma palavra: o reconhecedor travou sem avisar (ou não está ouvindo o cano)
                     if (detector.falando && ++somSemTexto >= SOM_SEM_TEXTO_QUADROS) {
                         somSemTexto = 0
-                        handler.post { recomecar("${SOM_SEM_TEXTO_QUADROS * QUADRO_MS / 1000} s de som sem nenhuma palavra") }
+                        handler.post { recomecar("${SOM_SEM_TEXTO_QUADROS * QUADRO_MS / 1000} s de som sem nenhuma palavra", semPalavra = true) }
                     }
                 }
                 val paraOCano = if (surdoAgora) ShortArray(AMOSTRAS) else pedaco.copyOf()
@@ -314,13 +340,13 @@ class Escuta(
      * A sessão caiu: abre outra. Uma sessão que acaba sem ter escrito nada conta como falha; muitas seguidas (ou sem o
      * idioma), o reconhecimento não serve.
      */
-    private fun recomecar(motivo: String) {
+    private fun recomecar(motivo: String, semPalavra: Boolean = false) {
         if (!ativa) return
-        falhasSeguidas++
-        Log.i(TAG, "Escuta: sessão do reconhecedor acabou ($motivo), abrindo outra (falhas seguidas: $falhasSeguidas)")
-        if (falhasSeguidas >= LIMITE_FALHAS) return indisponivel()
+        falhas.caiu(semPalavra)
+        Log.i(TAG, "Escuta: sessão do reconhecedor acabou ($motivo), abrindo outra (falhas seguidas: ${falhas.seguidas})")
+        if (falhas.demais) return indisponivel()
         fecharSessao()
-        handler.reagendar(reabrir, if (falhasSeguidas <= 1) 100 else 1_000)
+        handler.reagendar(reabrir, if (falhas.seguidas <= 1) 100 else 1_000)
     }
 
     private fun indisponivel() {
@@ -330,7 +356,7 @@ class Escuta(
 
     /** Uma palavra do reconhecedor: ele está vivo. */
     private fun escreveu() {
-        falhasSeguidas = 0
+        falhas.escreveu()
         somSemTexto = 0
     }
 
@@ -380,7 +406,7 @@ class Escuta(
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
                 error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
             ) {
-                falhasSeguidas = LIMITE_FALHAS
+                falhas.naoServe()
             }
             recomecar("erro $error")
         }

@@ -33,7 +33,12 @@ const val FALANDO_CONVERSA_MS = 1_500L
  * um palpite: se a pessoa fizer qualquer som antes de a voz da IA começar, a resposta é jogada fora e a vez continua
  * dela ([DetectorDeSom]). Assim a IA responde rápido sem cortar quem parou um segundo pra pensar.
  */
-const val PAUSA_PRA_PENSAR_MS = 700L
+const val PAUSA_PRA_PENSAR_MS = 1_200L
+
+/** A voz não sai antes disso, contado do "ele parou": quem só pensava volta a falar antes, e não por cima dela (surda). */
+const val VOZ_DEPOIS_DE_PARAR_MS = 1_500L
+
+fun esperaDaVoz(parouEm: Long, agora: Long): Long = (parouEm + VOZ_DEPOIS_DE_PARAR_MS - agora).coerceAtLeast(0)
 
 /** Com a fala parada numa palavra que pede continuação ("and", "because", "um"…), a pausa até pensar é maior. */
 const val PAUSA_NO_MEIO_MS = 1_600L

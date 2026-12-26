@@ -1441,6 +1441,7 @@ class AlarmeService : Service() {
     private class Provisoria(val texto: String) {
         val desde = SystemClock.elapsedRealtime()
         var segurada = false
+        var daIa = true // false: fala já pronta do app, a memória da IA não muda se ela for fora
         var chegou = false // a IA já respondeu (a resposta está na memória dela)
         var gravada = false // a voz da resposta está pronta ([fala], [arquivo]; sem arquivo, só na tela)
         var fala = ""
@@ -1464,7 +1465,10 @@ class AlarmeService : Service() {
             p.gravada = true
             p.fala = texto
             p.arquivo = arquivo
-            if (!p.segurada) tocarFalaDaIa(texto, arquivo)
+            // Se ele fizer som na espera, a resposta fica segurada como antes
+            handler.postDelayed({
+                if (rodada == rodadaConversa && esta == vezDaIa && provisoria === p && !p.segurada) tocarFalaDaIa(texto, arquivo)
+            }, esperaDaVoz(p.desde, SystemClock.elapsedRealtime()))
         }
         if (!adiantada) provisoria?.chegou = true // na 1ª parte, a IA ainda escreve
         if (texto == FALA_NAO_NEGOCIA) return pronta(voz?.fixa(FALA_DE_NAO_NEGOCIAR))
@@ -1566,6 +1570,8 @@ class AlarmeService : Service() {
         textoDaVez = texto
         if (Build.VERSION.SDK_INT >= 33) escuta?.let { nivelDaPessoa = nivelDaVoz(nivelDaPessoa, it.nivelDoUltimoSom()) }
         _conversa.value = c.copy(ouvido = texto)
+        // Palavra escrita com o som ainda no ar: é ele falando, mesmo que o começo baixo tenha parecido de longe
+        if (Build.VERSION.SDK_INT >= 33 && escuta?.soando == true) fazendoSom = true
         // Mais palavras com a IA já pensando: ele continuou falando, e a resposta vai fora. Menos de 1 s depois do
         // pedido e sem som novo dele, é só o reconhecedor fechando a frase (às vezes com uma palavra a mais)
         val p = provisoria
@@ -1597,7 +1603,7 @@ class AlarmeService : Service() {
         falhas = 0 // uma nova tentativa que estava pra sair não conta contra a próxima resposta
         bipeAntesDe = null // o bipe do juízo era pra esta resposta, que não toca mais
         largarAdiantada()
-        if (p.chegou) motor?.descartar() else motor?.cancelar()
+        if (p.daIa) if (p.chegou) motor?.descartar() else motor?.cancelar()
         _conversa.value = _conversa.value?.copy(suaVez = true, pensando = false)
     }
 
@@ -1638,7 +1644,7 @@ class AlarmeService : Service() {
                 val alternativas = if (Build.VERSION.SDK_INT >= 33) escuta?.alternativas().orEmpty() else emptyList()
                 val lance = roteiro?.aoOuvir(texto, falaComAlternativas(texto, alternativas, marcarCurta = false))
                 if (lance == null) return@Runnable responderNaIa(falaComAlternativas(texto, alternativas))
-                if (lance.pedido == null) provisoria = null // sem a IA no meio: toca já
+                if (lance.pedido == null) provisoria?.daIa = false
                 jogar(lance)
             }
             extras == 0 -> perguntarSeContinua(texto)

@@ -1,6 +1,8 @@
 package com.implacavel.alarme
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** O que a Escuta entrega à IA (RegrasConversa.kt). */
@@ -29,5 +31,18 @@ class EscutaTest {
             "Not much\n(The speech recognizer also heard: \"Not mush\".)\n(He said only one or two words.)",
             falaComAlternativas("Not much", listOf("Not mush")),
         )
+    }
+
+    @Test
+    fun somSemPalavraSoDerrubaUmReconhecedorQueNuncaEscreveu() {
+        val mudo = Falhas(5)
+        repeat(5) { mudo.caiu(semPalavra = true) }
+        assertTrue(mudo.demais)
+        val vivo = Falhas(5)
+        vivo.escreveu()
+        repeat(9) { vivo.caiu(semPalavra = true) }
+        assertFalse(vivo.demais)
+        repeat(5) { vivo.caiu() } // erro de verdade continua contando
+        assertTrue(vivo.demais)
     }
 }

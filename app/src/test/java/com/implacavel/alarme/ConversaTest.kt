@@ -564,4 +564,26 @@ class ConversaTest {
         assertEquals("Ler 20 páginas", textoDasMetas("  Ler 20 páginas \n"))
         assertEquals(METAS_MAX_LETRAS, textoDasMetas("a".repeat(5_000)).length)
     }
+
+    @Test
+    fun umaPausaDeUmSegundoNaoPassaAVez() {
+        assertTrue(pausaPraPensar("I want to go to the gym today") > 1_000)
+    }
+
+    @Test
+    fun aVozEsperaUmSegundoEMeioDepoisDoEleParou() {
+        assertEquals(VOZ_DEPOIS_DE_PARAR_MS, esperaDaVoz(parouEm = 10_000, agora = 10_000))
+        assertEquals(500L, esperaDaVoz(parouEm = 10_000, agora = 11_000))
+        assertEquals(0L, esperaDaVoz(parouEm = 10_000, agora = 14_000))
+    }
+
+    @Test
+    fun comecoBaixoPareceDeLongeMasODetectorSegueOuvindo() {
+        val detector = DetectorDeSom()
+        val comeco = List(3) { detector.quadro(-48f) }.last() // ele começa baixo...
+        detector.quadro(-25f) // ...e sobe
+        assertEquals(true, comeco)
+        assertFalse(somDaPessoa(-48f, nivelDaPessoa = -30f))
+        assertTrue(detector.falando) // é o que a palavra escrita confirma (Escuta.soando)
+    }
 }
