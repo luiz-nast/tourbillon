@@ -45,4 +45,17 @@ class EscutaTest {
         repeat(5) { vivo.caiu() } // erro de verdade continua contando
         assertTrue(vivo.demais)
     }
+
+    @Test
+    fun reconhecedorQueMorreCaladoNoMeioNaoPrendeATalk() {
+        val falhas = Falhas(5)
+        falhas.escreveu()
+        repeat(MUDAS_MAX - 1) { falhas.caiu(semPalavra = true) }
+        assertFalse(falhas.demais)
+        falhas.escreveu() // uma palavra recomeça a conta
+        repeat(MUDAS_MAX - 1) { falhas.caiu(semPalavra = true) }
+        assertFalse(falhas.demais)
+        falhas.caiu(semPalavra = true)
+        assertTrue(falhas.demais)
+    }
 }

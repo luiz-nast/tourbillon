@@ -86,22 +86,27 @@ class FalasDaVez {
     }
 }
 
+/** 2 min de som (20 vezes 6 s) sem uma palavra: o reconhecedor morreu calado, e sem desistir dele a Talk nunca acabaria. */
+const val MUDAS_MAX = 20
+
 /** Sessões do reconhecedor caídas em seguida, até desistir dele. */
 class Falhas(private val limite: Int) {
     var seguidas = 0
         private set
     private var jaEscreveu = false
+    private var mudas = 0
 
-    val demais get() = seguidas >= limite
+    val demais get() = seguidas >= limite || mudas >= MUDAS_MAX
 
     fun escreveu() {
         seguidas = 0
+        mudas = 0
         jaEscreveu = true
     }
 
-    /** [semPalavra]: muito som e nada escrito. De um reconhecedor que já escreveu, pode ser barulho ou outra língua: não conta. */
+    /** [semPalavra]: muito som e nada escrito. De um reconhecedor que já escreveu, pode ser barulho ou outra língua: só [MUDAS_MAX] seguidas contam. */
     fun caiu(semPalavra: Boolean = false) {
-        if (!semPalavra || !jaEscreveu) seguidas++
+        if (semPalavra && jaEscreveu) mudas++ else seguidas++
     }
 
     fun naoServe() {
