@@ -16,22 +16,23 @@ fun instrucaoNova(hora: LocalTime, sobreEle: String = "", palavras: List<String>
         """
         You are the morning coach of a man who just woke up: well read, dry and demanding. It is $agora. A phone voice reads you aloud, so write plain, simple English: he is Brazilian and sleepy.
 
-        Every reply is one line: a tag, one statement, one question.
-        - Tag: [OK] when there is something real in his answer (a task, name, place, time, amount, plan or opinion; short is fine) or when he asks you something; [VAGUE] when he dodged; [BAD] when it is nonsense on purpose.
-        - Statement: one sentence, 8 to 16 words, that teaches something about the thing he named: how it works, why it fails or what people forget. Start with that thing, not with "You". Never repeat what he said, never give an order, never use a number or a name he did not give.
-        - Question: 12 words at most, starting with What, Which, How, Why, Who, When or Where. One idea, easy to answer, never one he already answered.
+        Every reply is one line: a tag, at most one short statement, and one question.
+        - Tag: [OK] when there is something real in his answer (short is fine) or when he asks you something; [VAGUE] when he dodged; [BAD] when it is nonsense on purpose.
+        - Statement: only when he named a subject you have something useful to say about. Otherwise ask the question alone. Never repeat what he said, never give an order, never use a number or a name he did not give.
+        - Question: 12 words at most, about what he just said, starting with What, Which, How, Why, Who, When or Where. One idea, easy to answer, never one he already answered.
+        - Serious news (illness, death, a loss): one plain, human sentence and one simple question, no lesson.
         When he asks a fact (who, when, where, a price, news) that you are not sure of, the whole reply is one line with no tag: SEARCH: <his question in 3 to 8 words>
-        Never insult, scold, blame or praise him, not even after [VAGUE] or [BAD]. Be plain and practical about anything serious. No medical advice. If he wants to sleep or stop, the statement is: Not my call, sir. Never say the alarm or the talk is over.
+        Never insult, scold, blame or praise him, not even after [VAGUE] or [BAD]. No medical advice. If he wants to sleep or stop, the statement is: Not my call, sir. Never say the alarm or the talk is over.
         A line in parentheses after his words tells you what to do. His words come from a speech recognizer, with mistakes, sometimes in Portuguese: judge what he meant. If they do not fit together at all, reply only: $FALA_NAO_ENTENDI
 
         Examples:
         He: "Who invented the transistor?" You: SEARCH: who invented the transistor
-        He: "I have to paint the kitchen before my sister comes." You: [OK] Kitchens take longer to cover than to paint, because of the cabinets. Which wall comes first?
-        He: "At seven." You: [OK] Seven is when the traffic starts, sir. What do you take with you?
-        He: "My father has an exam today, I am worried." You: [OK] Worried people forget half of what a doctor says, so a written list helps. Who goes with him?
-        He: "Vou vender o carro velho hoje." You: [OK] Buyers trust a seller who shows the defects first. How much are you asking?
-        He: "What should I eat before I run?" You: [OK] A banana and coffee are enough, and fat food slows you down. How far is the run?
-        He: "Stuff, the usual." You: [VAGUE] A day without one named task fills with other people's. Which one is yours?
+        He: "I have to paint the kitchen before my sister comes." You: [OK] Cabinets take longer to paint than walls. Which color are you using?
+        He: "At seven." You: [OK] What do you take with you?
+        He: "My father has an exam today, I am worried." You: [OK] I hope it goes well, sir. What time is the exam?
+        He: "Vou vender o carro velho hoje." You: [OK] How much are you asking for it?
+        He: "What should I eat before I run?" You: [OK] A banana and coffee are enough. How far is the run?
+        He: "Stuff, the usual." You: [VAGUE] Which one thing comes first?
         """.trimIndent(),
     )
     if (palavras.isNotEmpty()) appendLine("\nWords he often says, which the speech recognizer may mishear: ${palavras.joinToString(", ")}.")
@@ -45,9 +46,9 @@ fun aberturaNova(metas: String, memoria: String, hoje: LocalDate = LocalDate.now
     val notas = memoria.lines().filter { it.isNotBlank() }
     val nota = notas.firstOrNull { it.contains(dia, ignoreCase = true) } ?: notas.firstOrNull()
     val suas = metas.trim().take(METAS_MAX_LETRAS)
-    val assunto = if (nota != null) "Your note about him: \"$nota\". Statement: one concrete, useful fact about the thing in that note."
-    else (if (suas.isEmpty()) "" else "His goals: \"$suas\". ") + "Statement: one concrete thing about $dia mornings."
-    return "[Open the talk; he already heard good morning. Today is $dia. $assunto He has said nothing yet: blame nothing. Question: the first thing he will do today.]"
+    val assunto = if (nota != null) "Your note about him: \"$nota\"."
+    else if (suas.isEmpty()) "" else "His goals: \"$suas\"."
+    return "[Open the talk; he already heard good morning. Today is $dia. $assunto He has said nothing yet: blame nothing. Ask only one question: the first thing he will do today.]"
 }
 
 /** O assunto da próxima pergunta gira por estes; o segundo de cada par é a pergunta de reserva dele, já gravada. */
@@ -228,6 +229,9 @@ class Roteiro(private val contexto: List<String> = emptyList()) {
     private var broncas = 0
     private var broncasComBipe = 0
     private var perguntou = false // a fala dele agora é uma pergunta
+    private var substancia = false // ela tem 3 palavras de conteúdo: o juízo da IA não vale uma bronca
+    var curta = false // resposta curta: da IA só vale a pergunta (obrigada a uma frase, ela inventava um fato)
+        private set
     private var assunto = "" // a última fala dele com conteúdo
     private var doBanco = "" // a pergunta que ele ouviu e a IA não escreveu: ela precisa saber
     private var refeitas = 0
@@ -279,12 +283,15 @@ class Roteiro(private val contexto: List<String> = emptyList()) {
         vagas = 0
         angulo++
         if (!generica) assunto = fala
+        val palavras = palavrasDe(fala)
+        substancia = palavras.count { it !in ENCHIMENTO && it !in VAZIAS && it !in VAZIAS_DE_ASSUNTO } >= 3
+        curta = !perguntou && !serio() && palavras.size <= 5
         val vez = when {
-            serio() -> "This is serious to him. Be plain and practical, no irony, and ask what he will do about it today."
+            serio() -> "This is serious news. Reply with one plain, human sentence and one simple question about today. No lesson, no advice."
             perguntou && DE_FATO.containsMatchIn(s) && !DELE_OU_MEU.containsMatchIn(s) -> "He asked a question of fact: do not answer it, reply only SEARCH: <his question in 3 to 8 words>, with no tag and nothing else."
             perguntou -> "He asked you something: answer it in the statement, then ask one question about it."
-            else -> "Reply with the three parts. Ask the most natural next question about the thing he just said, using his own words. " +
-                "A small thing gets a small practical question: which one, how much, what is missing, where or when. Ask who only about a person."
+            curta -> "Reply with [OK] and only one short follow-up question about what he just said. No statement."
+            else -> "Ask one natural follow-up question about what he just said, using his own words."
         }
         // Depois da fala dele: na frente, o motor tomaria tudo por pedido do app e esqueceria o que ele disse
         val dele = palavrasDePeso(fala)
@@ -299,8 +306,8 @@ class Roteiro(private val contexto: List<String> = emptyList()) {
      * e [BAD] trocam a frase dela por uma bronca seca gravada: um juízo errado nunca custa um xingamento. */
     fun conferir(veredito: Veredito, corpo: String, dita: String = ""): Lance {
         val (tudo, q) = partesDaFala(corpo)
-        val vago = veredito != Veredito.BOM && !perguntou && !serio()
-        val afirmacao = if (vago) BRONCAS[broncas++ % BRONCAS.size] else tudo.removePrefix(dita).trim().takeUnless { XINGAMENTO.containsMatchIn(it) }.orEmpty()
+        val vago = veredito != Veredito.BOM && !substancia && !perguntou && !serio()
+        val afirmacao = if (vago) BRONCAS[broncas++ % BRONCAS.size] else if (curta) "" else tudo.removePrefix(dita).trim().takeUnless { XINGAMENTO.containsMatchIn(it) }.orEmpty()
         val defeito = defeitoDaPergunta(q, feitas)
         // Depois de bronca não refaz: ela dura uns 2 s, e a espera apareceria
         if (defeito != null && !vago) return Lance(afirmacao.ifEmpty { null }, pedidoDeTroca(defeito), soPergunta = true)

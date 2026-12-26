@@ -1395,7 +1395,7 @@ class AlarmeService : Service() {
             if (soPergunta) Log.i(TAG, "Conversa: pede à IA só a pergunta")
             val rodada = rodadaConversa
             // A 1ª frase toca já, com a IA ainda escrevendo o resto
-            val comecar = if (soPergunta) null else { frase: String ->
+            val comecar = if (soPergunta || roteiro?.curta == true) null else { frase: String ->
                 if (rodada == rodadaConversa) {
                     dita = frase
                     adiantada = true

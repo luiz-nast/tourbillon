@@ -29,7 +29,7 @@ class VozNovaTest {
         val notas = "Wants to fix the bike (Mar 4)\nDentist on friday at ten (Mar 4)"
         assertTrue("\"Dentist on friday at ten (Mar 4)\"" in aberturaNova("", notas, sexta))
         assertTrue("\"Wants to fix the bike (Mar 4)\"" in aberturaNova("", notas, sexta.plusDays(1)))
-        assertTrue("about Friday mornings" in aberturaNova("Run more", "", sexta))
+        assertTrue("Today is Friday." in aberturaNova("Run more", "", sexta))
         assertTrue("His goals: \"Run more\"" in aberturaNova("Run more", "", sexta))
         assertFalse("goals" in aberturaNova("", "", sexta))
     }
@@ -98,7 +98,7 @@ class VozNovaTest {
     fun cadaTipoDeFalaLevaOSeuPedido() {
         val r = Roteiro(listOf("Buy a bigger stew pot", "Chuva no fim de semana")).apply { ouviu("Morning. $abre") }
         val vez = r.aoOuvir("A fish stew for my parents")
-        assertTrue(vez.pedido!!, vez.pedido!!.startsWith("A fish stew for my parents\n(Reply with the three parts. Ask the most natural next question"))
+        assertTrue(vez.pedido!!, vez.pedido!!.startsWith("A fish stew for my parents\n(Ask one natural follow-up question"))
         assertTrue("\"Buy a bigger stew pot\"" in vez.pedido!!)
         assertFalse("Chuva" in vez.pedido!!)
         assertNull(vez.fala)
@@ -190,13 +190,20 @@ class VozNovaTest {
     @Test
     fun oJuizoDaIaViraBroncaSecaSemBipeESemXingar() {
         val r = Roteiro().apply { ouviu(abre) }
-        r.aoOuvir("The sofa will swim home")
+        r.aoOuvir("When it is finished")
         assertEquals(Lance("That tells me nothing, sir. What could go wrong with that?"), r.conferir(Veredito.VAGO, "Wake up, lazy man."))
         assertEquals(Lance("Anyone could say that, sir. Which pot?"), r.conferir(Veredito.PESSIMO, "Garbage, dumbass. Which pot?"))
         // Vaga só pro juízo dela não conta pro xingamento gravado
         assertEquals("Too vague, sir.", r.aoOuvir("Nothing.").fala)
         // Xingou num [OK]: a frase não sai; na pergunta dele, [VAGUE] não é bronca
         assertEquals(Lance("Which fish?"), r.conferir(Veredito.BOM, "Fish, you idiot. Which fish?"))
+        // Resposta com conteúdo: o juízo dela não vira bronca, seja em que língua for
+        r.aoOuvir("The neighbor dog barked all night and I barely slept")
+        assertEquals(Lance("Who owns it?"), r.conferir(Veredito.VAGO, "Who owns it?"))
+        // Curta: a frase dela não sai, só a pergunta
+        r.aoOuvir("The red one")
+        assertTrue(r.curta)
+        assertEquals(Lance("Where does it stop?"), r.conferir(Veredito.BOM, "Red buses are often late. Where does it stop?"))
         r.aoOuvir("Is salt bad for bread?")
         assertEquals(Lance("Salt slows the yeast. How much salt goes in?"), r.conferir(Veredito.VAGO, "Salt slows the yeast. How much salt goes in?"))
     }
