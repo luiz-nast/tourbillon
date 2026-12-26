@@ -107,8 +107,10 @@ class ServicoDeIa : Service() {
     }
 
     override fun onDestroy() {
-        // O Chiron desligou: o modelo sai daqui a pouco, se ninguém mais o usar (o soltar confere o alarme)
-        soltarDaquiAPouco()
+        // O Chiron já segura a ligação 3 min depois da última pergunta: esperar mais 3 dobrava o tempo do modelo parado na
+        // memória. O soltar confere o alarme, e uma resposta em curso termina antes (a fila é uma só)
+        principal.removeCallbacks(soltar)
+        soltar.run()
         super.onDestroy()
     }
 }
