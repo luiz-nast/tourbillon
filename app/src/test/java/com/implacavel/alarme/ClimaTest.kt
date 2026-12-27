@@ -1,43 +1,56 @@
 package com.implacavel.alarme
 
 import org.json.JSONException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Quando a chuva é forte o bastante pra oferecer a câmera (Clima.kt), com dados simulados (o dono, 11-07). */
+/** Quando a chuva molha o bastante pra oferecer a troca, e o que entra no lugar (Clima.kt, Corrente.kt). */
 class ClimaTest {
     @Test fun secoOuFracaSegueNaRua() {
-        assertFalse(chuvaForte(0.0, 0))
-        assertFalse(chuvaForte(0.1, 3)) // nublado, garoa de nada
-        assertFalse(chuvaForte(0.4, null)) // 0,4 mm
-        assertFalse(chuvaForte(null, 61)) // chuva fraca (WMO)
-        assertFalse(chuvaForte(null, 51)) // garoa
+        assertFalse(chuvaQueMolha(0.0, 0))
+        assertFalse(chuvaQueMolha(0.1, 3)) // nublado, garoa de nada
+        assertFalse(chuvaQueMolha(0.6, null)) // abaixo de 2,5 mm/h
+        assertFalse(chuvaQueMolha(null, 61)) // chuva fraca (WMO)
+        assertFalse(chuvaQueMolha(null, 51)) // garoa
+        assertFalse(chuvaQueMolha(null, 80)) // pancada fraca
     }
 
-    @Test fun chuvaForteOfereceACamera() {
-        assertTrue(chuvaForte(3.0, null)) // 3 mm encharca
-        assertTrue(chuvaForte(null, 65)) // chuva forte (WMO)
-        assertTrue(chuvaForte(null, 95)) // tempestade
-        assertTrue(chuvaForte(10.0, 61)) // mm forte ganha do código fraco
-        assertTrue(chuvaForte(3.0, 65))
+    @Test fun chuvaQueMolhaOfereceATroca() {
+        assertTrue(chuvaQueMolha(0.7, null))
+        assertTrue(chuvaQueMolha(null, 63)) // moderada
+        assertTrue(chuvaQueMolha(null, 81)) // pancada
+        assertTrue(chuvaQueMolha(null, 65)) // chuva forte (WMO)
+        assertTrue(chuvaQueMolha(null, 95)) // tempestade
+        assertTrue(chuvaQueMolha(10.0, 61)) // o mm ganha do código fraco
+        assertTrue(chuvaQueMolha(3.0, 65))
+    }
+
+    @Test fun asTrocasEOGameQueCaiNaChuva() {
+        assertEquals(listOf(Etapa(Atividade.GAME, 300), Etapa(Atividade.CAMERA, 30)), trocasDaChuva(camera = true))
+        assertEquals(listOf(Etapa(Atividade.GAME, 300)), trocasDaChuva(camera = false))
+        assertEquals(Etapa(Atividade.CAMERA, 30), noLugarDoJogo(emptyList(), 0, chuva = true, camera = true, mortes = 100))
+        assertEquals(Etapa(Atividade.WALK, 3), noLugarDoJogo(emptyList(), 0, chuva = true, camera = false, mortes = 100))
+        assertEquals(Etapa(Atividade.WALK, 8), noLugarDoJogo(emptyList(), 0, chuva = false, camera = true, mortes = 300))
+        assertTrue(Progresso.deJson(org.json.JSONObject(Progresso(1, pelaChuva = true).paraJson().toString())).pelaChuva)
     }
 
     @Test fun semDadoSegueNaRua() {
-        assertFalse(chuvaForte(null, null))
+        assertFalse(chuvaQueMolha(null, null))
     }
 
     @Test fun respostaQuebradaLancaPraQuemChamaRegistrar() {
-        assertThrows(JSONException::class.java) { chuvaForteNoOpenMeteo("não é json") }
-        assertThrows(JSONException::class.java) { chuvaForteNoOpenMeteo("""{"outra":1}""") }
-        assertThrows(JSONException::class.java) { chuvaForteNoOpenMeteo("""{"current":{}}""") } // não apaga a chuva já vista
+        assertThrows(JSONException::class.java) { chuvaNoOpenMeteo("não é json") }
+        assertThrows(JSONException::class.java) { chuvaNoOpenMeteo("""{"outra":1}""") }
+        assertThrows(JSONException::class.java) { chuvaNoOpenMeteo("""{"current":{}}""") } // não apaga a chuva já vista
     }
 
     @Test fun leOResponderDoOpenMeteo() {
-        assertFalse(chuvaForteNoOpenMeteo("""{"current":{"precipitation":0.0,"weather_code":2}}"""))
-        assertFalse(chuvaForteNoOpenMeteo("""{"current":{"precipitation":0.5,"weather_code":61}}"""))
-        assertTrue(chuvaForteNoOpenMeteo("""{"current":{"precipitation":4.2,"weather_code":65}}"""))
+        assertFalse(chuvaNoOpenMeteo("""{"current":{"precipitation":0.0,"weather_code":2}}"""))
+        assertFalse(chuvaNoOpenMeteo("""{"current":{"precipitation":0.5,"weather_code":61}}"""))
+        assertTrue(chuvaNoOpenMeteo("""{"current":{"precipitation":4.2,"weather_code":65}}"""))
     }
 
     @Test fun oEnderecoUsaPontoDecimalEDuasCasas() {

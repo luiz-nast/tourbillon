@@ -17,18 +17,26 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -47,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.location.LocationCompat
@@ -302,8 +312,8 @@ fun ColumnScope.EtapaCaminhada(
     prazoAte: Long,
     ondasMudas: Boolean = false,
     onOndas: ((ligadas: Boolean) -> Unit)? = null,
-    chuvaForte: Boolean = false,
-    onTrocarCamera: (() -> Unit)? = null,
+    chovendo: Boolean = false,
+    onTrocar: (Atividade) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val activity = LocalActivity.current
@@ -315,12 +325,14 @@ fun ColumnScope.EtapaCaminhada(
         else -> retorno(recente(sentidos.leitura, agora))
     }
     val naPrazo = agora < prazoAte
+    val trocas = if (chovendo) trocasDaChuva(Poder.CAMERA.liberado(ctx)) else emptyList()
     if (naPrazo) {
-        Spacer(Modifier.height(Espaco.grupo * 2)) // a maquete põe o bloco a 176 dp do topo
+        Spacer(Modifier.height(if (chovendo) Espaco.bloco else Espaco.grupo * 2)) // a maquete põe o bloco a 176 dp do topo; com a escolha da chuva, ele sobe
         Text("Leave in", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
         Text(tempoAndado(prazoAte - agora + 999), style = MaterialTheme.typography.displayLarge, color = Cores.tinta)
         Spacer(Modifier.height(Espaco.conteudo))
         Text("Put on your shoes", style = MaterialTheme.typography.titleLarge, color = Cores.tinta)
+        if (chovendo) EscolhaDaChuva(trocas, onTrocar)
         Spacer(Modifier.height(Espaco.conteudo))
         Text(if (ondasMudas) "Sound of waves is muted" else "Sound of waves is playing", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
         // As ondas do mar tocam no prazo: quem não quer, emudece (e fica assim nas próximas manhãs)
@@ -332,6 +344,7 @@ fun ColumnScope.EtapaCaminhada(
             status, style = MaterialTheme.typography.bodyLarge.let { if (vaiBem) it else it.copy(fontWeight = FontWeight.Medium) },
             color = if (vaiBem) Cores.tinta2 else Cores.tinta,
         )
+        if (chovendo) EscolhaDaChuva(trocas, onTrocar)
         Spacer(Modifier.height(Espaco.medio))
         Rota(sentidos.rota)
         Spacer(Modifier.height(Espaco.medio))
@@ -339,12 +352,6 @@ fun ColumnScope.EtapaCaminhada(
             Medida(String.format(Locale.US, "%,d", sentidos.passos), "steps", Modifier.weight(1f))
             Medida(String.format(Locale.US, "%.1f", sentidos.distanciaM / 1_000), "kilometers", Modifier.weight(1f))
         }
-    }
-    // Chuva forte lá fora: oferece ficar em casa e fazer a tarefa da câmera. Só com a câmera já liberada, pra a troca nunca prender (sem permissão, segue a rua)
-    if (chuvaForte && onTrocarCamera != null && Poder.CAMERA.liberado(ctx)) {
-        Spacer(Modifier.height(Espaco.bloco))
-        Text("Heavy rain outside. Prefer to stay in? Do the camera task instead.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
-        BotaoDeTexto("Switch to camera", onTrocarCamera, Modifier.offset(x = -Espaco.conteudo))
     }
     if (!sentidos.permitida) {
         Spacer(Modifier.height(Espaco.bloco))
@@ -354,10 +361,38 @@ fun ColumnScope.EtapaCaminhada(
         BotaoCheio("Turn on location", { desbloquear(activity) { abrirLocalizacao(ctx) } })
     }
     // As ondas têm a altura da maquete, 260 dp; com a casca de herói cheio o peso as prende ao pé (numa casca de altura natural, o peso é 0)
-    if (naPrazo) {
+    if (naPrazo && !chovendo) { // na chuva as ondas desenhadas dão lugar à escolha
         Spacer(Modifier.weight(1f))
         Ondas(Modifier.fillMaxWidth().height(260.dp))
     }
+}
+
+/** A chuva lá fora: as trocas lado a lado, com o mesmo peso. Sair pra caminhar segue valendo. */
+@Composable
+private fun EscolhaDaChuva(trocas: List<Etapa>, onTrocar: (Atividade) -> Unit) {
+    Spacer(Modifier.height(Espaco.bloco))
+    Text("It's raining. Swap the walk?", style = MaterialTheme.typography.titleMedium, color = Cores.tinta)
+    Spacer(Modifier.height(Espaco.conteudo))
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Espaco.conteudo)) {
+        trocas.forEach { troca ->
+            val jogo = troca.atividade == Atividade.GAME
+            OutlinedCard(
+                onClick = { onTrocar(troca.atividade) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                colors = CardDefaults.outlinedCardColors(containerColor = Cores.superficie, contentColor = Cores.tinta),
+                border = BorderStroke(1.dp, Cores.contorno),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(Espaco.medio), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(painterResource(if (jogo) R.drawable.ic_mira else R.drawable.ic_olho), contentDescription = null, Modifier.size(32.dp))
+                    Text("${troca.valor}", style = MaterialTheme.typography.displayMedium)
+                    Text(if (jogo) "kills" else "min", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
+                    Text(troca.atividade.rotulo, style = MaterialTheme.typography.titleMedium)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(Espaco.conteudo))
+    Text("Or walk anyway.", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
 }
 
 /**

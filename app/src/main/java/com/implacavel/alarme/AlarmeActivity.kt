@@ -138,7 +138,7 @@ private fun TelaAlarme(alarme: Alarme) {
     val caminhada by AlarmeService.caminhada.collectAsStateWithLifecycle()
     val partida by AlarmeService.partida.collectAsStateWithLifecycle()
     val ondasMudas by AlarmeService.ondasMudas.collectAsStateWithLifecycle()
-    val chuvaForte by AlarmeService.chuvaForte.collectAsStateWithLifecycle()
+    val chovendo by AlarmeService.chovendo.collectAsStateWithLifecycle()
     // A etapa da corrente que roda; a meta da câmera vem dela (a foto do alarme: mexer nos ajustes não encurta nada)
     val etapa by AlarmeService.etapa.collectAsStateWithLifecycle()
     val liberado by AlarmeService.liberado.collectAsStateWithLifecycle()
@@ -209,8 +209,8 @@ private fun TelaAlarme(alarme: Alarme) {
                             prazoAte = c.prazoAte,
                             ondasMudas = ondasMudas,
                             onOndas = { AlarmeService.ondas(ctx, ligadas = it) },
-                            chuvaForte = chuvaForte,
-                            onTrocarCamera = { AlarmeService.trocarParaCamera(ctx) },
+                            chovendo = chovendo,
+                            onTrocar = { AlarmeService.trocarNaChuva(ctx, it) },
                         )
                     }
                 }

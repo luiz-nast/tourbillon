@@ -93,13 +93,14 @@ class AlarmeService : Service() {
         private const val ACAO_ONDAS = "ondas"
         private const val ACAO_ETAPA = "etapa"
         private const val ACAO_CANCELAR_TESTE = "cancelar_teste"
-        private const val ACAO_TROCAR_CAMERA = "trocar_camera"
+        private const val ACAO_TROCAR_NA_CHUVA = "trocar_na_chuva"
         private const val ACAO_JOGAR = "jogar"
         private const val ACAO_JOGO_FALHOU = "jogo_falhou"
         private const val EXTRA_VOLUME = "volume"
         private const val EXTRA_ABERTA = "aberta"
         private const val EXTRA_LIGADAS = "ligadas"
         private const val EXTRA_ETAPA = "etapa"
+        private const val EXTRA_ATIVIDADE = "atividade"
         private const val EXTRA_MORTES = "mortes"
         private const val EXTRA_MAPA = "mapa"
         private const val EXTRA_ANDANDO = "andando"
@@ -264,10 +265,10 @@ class AlarmeService : Service() {
         /** As ondas do prazo pra sair estão mudas (o botão na tela da caminhada). Toda manhã começa ligada: o dono desliga se quiser. */
         val ondasMudas: StateFlow<Boolean> = _ondasMudas.asStateFlow()
 
-        private val _chuvaForte = MutableStateFlow(false)
+        private val _chovendo = MutableStateFlow(false)
 
-        /** A chuva agora é forte no lugar da pessoa (o [Clima], no STOP): a tela da caminhada oferece trocar pela câmera. Começa falsa (sem dado = segue na rua). */
-        val chuvaForte: StateFlow<Boolean> = _chuvaForte.asStateFlow()
+        /** A chuva de agora molha no lugar da pessoa (o [Clima], na Walk): a tela da caminhada oferece a troca. Começa falsa (sem dado = segue na rua). */
+        val chovendo: StateFlow<Boolean> = _chovendo.asStateFlow()
 
         private val _camera = MutableStateFlow<CameraDaMissao?>(null)
 
@@ -335,8 +336,8 @@ class AlarmeService : Service() {
         /** Os botões "Back" e "Next" de um alarme de teste: a corrente pula pra etapa [indice] (a que passa da última acaba o teste). Num alarme de verdade, nada. */
         fun irPraEtapa(ctx: Context, indice: Int) { ctx.startService(comando(ctx, ACAO_ETAPA).putExtra(EXTRA_ETAPA, indice)) }
 
-        /** O botão "switch to camera" da tela da caminhada (só na chuva forte): a etapa Walk vira uma Camera com os minutos que faltam. */
-        fun trocarParaCamera(ctx: Context) { ctx.startService(comando(ctx, ACAO_TROCAR_CAMERA)) }
+        /** A escolha da chuva na tela da caminhada: a etapa Walk vira [atividade] (uma de [trocasDaChuva]). */
+        fun trocarNaChuva(ctx: Context, atividade: Atividade) { ctx.startService(comando(ctx, ACAO_TROCAR_NA_CHUVA).putExtra(EXTRA_ATIVIDADE, atividade.name)) }
 
         /** O botão "Cancel test" (depois da confirmação): o alarme de teste acaba agora, sem comemoração. Num alarme de verdade, nada. */
         fun cancelarTeste(ctx: Context) { ctx.startService(comando(ctx, ACAO_CANCELAR_TESTE)) }
@@ -346,7 +347,7 @@ class AlarmeService : Service() {
             ctx.startService(comando(ctx, ACAO_JOGAR).putExtra(EXTRA_ETAPA, etapa).putExtra(EXTRA_MORTES, mortes).putExtra(EXTRA_ANDANDO, andando))
         }
 
-        /** A tela do jogo da [etapa] quebrou (o mapa não abriu, o motor lançou): outro mapa e, na segunda vez, a etapa vira Walk. */
+        /** A tela do jogo da [etapa] quebrou (o mapa não abriu, o motor lançou): outro mapa e, na segunda vez, a etapa vira Walk, ou Camera na chuva. */
         fun jogoFalhou(ctx: Context, etapa: Int, mapa: String) { ctx.startService(comando(ctx, ACAO_JOGO_FALHOU).putExtra(EXTRA_ETAPA, etapa).putExtra(EXTRA_MAPA, mapa)) }
 
         private fun comando(ctx: Context, acao: String) = Intent(ctx, AlarmeService::class.java).setAction(acao)
@@ -407,6 +408,7 @@ class AlarmeService : Service() {
     private var metrosAndados = 0.0
     private var mortes = 0 // mortes do jogo na etapa Game
     private var mapa: String? = null // o mapa da etapa Game (null = ainda não escolhido)
+    private var pelaChuva = false // a etapa de agora foi escolhida na chuva ([trocarNaChuva])
     private var jogoJaCaiu = false // o jogo da etapa Game já quebrou uma vez ([jogoFalhou]); zera a cada etapa
     private var andandoNoJogo = false // o jogador anda no mapa ([jogou]): é o "fazendo" do Game
     private var prazoAte = 0L // fim do prazo pra sair de casa (SystemClock.elapsedRealtime; 0 = ainda não começou)
@@ -493,6 +495,7 @@ class AlarmeService : Service() {
             prazoRestanteMs = if (prazoAte == 0L) null else (prazoAte - SystemClock.elapsedRealtime()).coerceAtLeast(0),
             mortes = mortes,
             mapa = mapa,
+            pelaChuva = pelaChuva,
         )
         if (p != progressoGravado) {
             Ajustes.progresso = p
@@ -515,6 +518,7 @@ class AlarmeService : Service() {
         andado = p.andadoMs
         mortes = p.mortes
         mapa = p.mapa
+        pelaChuva = p.pelaChuva
         prazoAte = p.prazoRestanteMs?.let { SystemClock.elapsedRealtime() + it } ?: 0L
         progressoGravado = p
     }
@@ -630,7 +634,7 @@ class AlarmeService : Service() {
             acao == ACAO_VOLUME -> if (telaAberta) sirene.volume(intent.getFloatExtra(EXTRA_VOLUME, 1f))
             acao == ACAO_DAR_TEMPO -> foraAte = SystemClock.elapsedRealtime() + TEMPO_FORA_MS
             acao == ACAO_ONDAS -> ondas(intent.getBooleanExtra(EXTRA_LIGADAS, true))
-            acao == ACAO_TROCAR_CAMERA -> trocarParaCamera()
+            acao == ACAO_TROCAR_NA_CHUVA -> trocarNaChuva(intent.getStringExtra(EXTRA_ATIVIDADE))
             acao == ACAO_JOGO_FALHOU -> jogoFalhou(intent.getIntExtra(EXTRA_ETAPA, -1), intent.getStringExtra(EXTRA_MAPA))
             acao == ACAO_JOGAR -> jogou(intent.getIntExtra(EXTRA_ETAPA, -1), intent.getIntExtra(EXTRA_MORTES, 0), intent.getBooleanExtra(EXTRA_ANDANDO, false))
             // Os botões de etapa e de cancelar só existem na tela de um alarme de teste; um comando atrasado não mexe num alarme de verdade
@@ -672,7 +676,7 @@ class AlarmeService : Service() {
         _tocando.value = null
         _etapa.value = null
         _liberado.value = false
-        _chuvaForte.value = false
+        _chovendo.value = false
         _avisoDaEscada.value = null
         if (processador.isHeld) processador.release()
         // Um instante pras últimas linhas chegarem no arquivo
@@ -894,7 +898,7 @@ class AlarmeService : Service() {
     }
 
     /**
-     * A etapa de agora vira [nova] (a Talk sem a IA, ou a Walk que a chuva trocou): a corrente do alarme em andamento muda,
+     * A etapa de agora vira [nova] (a Talk sem a IA, ou a Walk que a chuva trocou, o Game que caiu): a corrente do alarme em andamento muda,
      * também na foto gravada, e o progresso da etapa zera.
      */
     private fun substituirEtapa(nova: Etapa) {
@@ -1757,8 +1761,11 @@ class AlarmeService : Service() {
      */
     private fun comecarCaminhada() {
         val etapa = _etapa.value?.etapa ?: return
-        // A chuva de agora, 100% assíncrona (thread própria + callback no main): nunca trava o toque. Só o botão de trocar pela câmera depende dela; sem dado, segue a rua. Uma busca que falha (null) não apaga a chuva já vista.
-        Clima.chuva(this) { forte -> if (forte != null) _chuvaForte.value = forte }
+        // A chuva de agora, 100% assíncrona (thread própria + callback no main): nunca trava o toque. Só a troca depende dela; sem dado, segue a rua.
+        // Zera antes: a resposta de antes (outra Walk, ou antes de a música voltar) é dado velho
+        Clima.cancelar()
+        _chovendo.value = false
+        Clima.chuva(this) { molha -> _chovendo.value = molha == true }
         val meta = meta(etapa, deTeste())
         val agora = SystemClock.elapsedRealtime()
         if (prazoAte == 0L) prazoAte = agora + prazoDeSair(etapa, deTeste())
@@ -1863,20 +1870,18 @@ class AlarmeService : Service() {
     }
 
     /**
-     * O botão "switch to camera" da chuva forte: derruba a caminhada na rua inteira e a etapa Walk vira uma Camera, com os
-     * minutos que faltam andar. Só de ida (não há voltar pra caminhada), e só com a câmera já liberada: sem permissão, a
-     * troca poderia prender, então nem oferece. Fora da caminhada (já trocou, ou nem está nela): nada. Idempotente contra comando repetido.
+     * A escolha da chuva: derruba a caminhada na rua inteira e a etapa Walk vira a escolhida (Game ou Camera). Só de ida (não há voltar pra
+     * caminhada). Fora da caminhada (já trocou, ou nem está nela): nada. Idempotente contra comando repetido.
      */
-    private fun trocarParaCamera() {
-        val atual = _etapa.value
-        if (!_silenciado.value || _saudando.value || cumprido || _caminhada.value == null || atual == null) return
-        if (!Poder.CAMERA.liberado(this)) return // sem câmera não há como cumprir: fica na caminhada (o botão nem aparece)
-        val faltaMs = (meta(atual.etapa, deTeste()) - andado).coerceAtLeast(0L)
-        val minutosQueFaltam = ((faltaMs + 59_999) / 60_000).toInt().coerceAtLeast(1)
-        Log.i(TAG, "Chuva: troca a caminhada na rua por $minutosQueFaltam min de câmera")
-        // Derruba a caminhada por inteiro: sem isso o ContadorDaCaminhada concluiria por baixo da câmera, e a escada e as ondas seguiriam
+    private fun trocarNaChuva(atividade: String?) {
+        if (!_silenciado.value || _saudando.value || cumprido || _caminhada.value == null) return
+        val nova = trocasDaChuva(Poder.CAMERA.liberado(this)).firstOrNull { it.atividade.name == atividade } ?: return
+        Log.i(TAG, "Chuva: troca a caminhada na rua por ${nova.atividade} ${nova.valor}")
+        // Derruba a caminhada por inteiro: sem isso o ContadorDaCaminhada concluiria por baixo, e a escada e as ondas seguiriam
         pausarEtapa()
-        substituirEtapa(Etapa(Atividade.CAMERA, minutosQueFaltam))
+        substituirEtapa(nova)
+        pelaChuva = true
+        salvarProgresso()
         comecarEtapa()
     }
 
@@ -1898,13 +1903,13 @@ class AlarmeService : Service() {
 
     /**
      * A tela do jogo quebrou: o alarme segue. A primeira vez, a etapa muda de mapa (o sorteio, que não repete o que caiu), com as mortes que já tinha;
-     * a segunda, vira uma Walk de tempo parecido (como a Talk sem IA). Nunca conta como cumprida.
+     * a segunda, vira o que [noLugarDoJogo] diz. Nunca conta como cumprida.
      */
     private fun jogoFalhou(etapa: Int, caiu: String?) {
         val partida = _partida.value?.takeIf { it.etapa == etapa && it.mapa == caiu } ?: return // o aviso atrasado (de outra etapa ou do mapa que já caiu) não conta
         val outro = if (jogoJaCaiu) null else MapaSorteado.sortear(this)
         jogoJaCaiu = true
-        Log.e(TAG, "Jogo: caiu no mapa ${partida.mapa}; ${outro?.let { "vai para $it" } ?: "a etapa vira Walk"}")
+        Log.e(TAG, "Jogo: caiu no mapa ${partida.mapa}; ${outro?.let { "vai para $it" } ?: "a etapa vira outra"}")
         if (outro != null) {
             mapa = outro
             salvarProgresso()
@@ -1913,7 +1918,7 @@ class AlarmeService : Service() {
         }
         val atual = _etapa.value ?: return
         pausarEtapa()
-        substituirEtapa(walkNoLugar(corrente(), posicao, (((meta(atual.etapa, deTeste()) - mortes).coerceAtLeast(1) * MS_POR_MORTE + 59_999) / 60_000).toInt()))
+        substituirEtapa(noLugarDoJogo(corrente(), posicao, pelaChuva || _chovendo.value, Poder.CAMERA.liberado(this), meta(atual.etapa, deTeste()) - mortes))
         comecarEtapa()
     }
 
@@ -2042,6 +2047,7 @@ class AlarmeService : Service() {
         mortes = 0
         mapa = null
         jogoJaCaiu = false
+        pelaChuva = false
         prazoAte = 0
         transcricao.clear()
         naoEntendidos = 0
@@ -2058,7 +2064,7 @@ class AlarmeService : Service() {
         zerarProgresso()
         publicarEtapa()
         _ondasMudas.value = false
-        _chuvaForte.value = false
+        _chovendo.value = false
     }
 
     /** Corrente cumprida (ou DESLIGAR, num alarme liberado por defeito): o único fim do alarme. A limpeza acontece em [onDestroy]. */

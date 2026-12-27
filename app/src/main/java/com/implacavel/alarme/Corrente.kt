@@ -20,6 +20,10 @@ fun prazoDeSair(etapa: Etapa, teste: Boolean): Long = if (teste) PRAZO_SAIR_TEST
 /** Olhos abertos acima disto contam como olhando na câmera única: a média do fácil (0.40) e do exigente (0.55) de antes. */
 const val LIMIAR_OLHO_ABERTO_CAMERA = 0.475f
 
+/** A troca da caminhada na chuva: o que cada opção pede. */
+const val MORTES_NA_CHUVA = 300
+const val CAMERA_NA_CHUVA_MIN = 30
+
 /** Estimativa da duração: uma frase dita leva isto. */
 const val MS_POR_FRASE = 15_000L
 
@@ -111,6 +115,15 @@ fun meta(etapa: Etapa, teste: Boolean): Long = when (etapa.atividade) {
     Atividade.WALK -> if (teste) CAMINHADA_TESTE_MS else minutos(etapa.valor)
     Atividade.GAME -> etapa.valor.toLong() // no teste também: o dono joga de verdade, o "Cancel test" encerra
 }
+
+/** As etapas que podem tomar o lugar da Walk na chuva; a Camera só com a permissão dela ([camera]), pra troca nunca prender. */
+fun trocasDaChuva(camera: Boolean): List<Etapa> =
+    listOfNotNull(Etapa(Atividade.GAME, MORTES_NA_CHUVA), Etapa(Atividade.CAMERA, CAMERA_NA_CHUVA_MIN).takeIf { camera })
+
+/** O que entra no lugar do Game que quebrou: na chuva a Camera (se liberada); senão uma Walk de tempo parecido com as [mortes] que faltavam. */
+fun noLugarDoJogo(corrente: List<Etapa>, indice: Int, chuva: Boolean, camera: Boolean, mortes: Long): Etapa =
+    trocasDaChuva(camera).firstOrNull { chuva && it.atividade == Atividade.CAMERA }
+        ?: walkNoLugar(corrente, indice, ((mortes.coerceAtLeast(1) * MS_POR_MORTE + 59_999) / 60_000).toInt())
 
 /** Duração estimada da corrente inteira, em ms (a caminhada leva também o preparo, um só pras Walks seguidas: ele já saiu de casa). */
 fun duracaoEstimadaMs(etapas: List<Etapa>): Long = etapas.withIndex().sumOf { (i, etapa) ->

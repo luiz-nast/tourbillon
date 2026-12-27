@@ -219,6 +219,7 @@ data class Progresso(
     val prazoRestanteMs: Long? = null,
     val mortes: Int = 0,
     val mapa: String? = null,
+    val pelaChuva: Boolean = false, // a etapa de agora é a que ele escolheu no lugar da Walk, na chuva
 ) {
     fun paraJson(): JSONObject = JSONObject()
         .put("desde", desde)
@@ -229,6 +230,7 @@ data class Progresso(
         .put("extras", extras)
         .put("andadoMs", andadoMs)
         .put("mortes", mortes)
+        .put("pelaChuva", pelaChuva)
         .apply {
             prazoRestanteMs?.let { put("prazoRestanteMs", it) }
             mapa?.let { put("mapa", it) }
@@ -246,6 +248,7 @@ data class Progresso(
             prazoRestanteMs = if (o.has("prazoRestanteMs")) o.getLong("prazoRestanteMs") else null,
             mortes = o.optInt("mortes"),
             mapa = o.optString("mapa").ifEmpty { null },
+            pelaChuva = o.optBoolean("pelaChuva"),
         )
     }
 }
