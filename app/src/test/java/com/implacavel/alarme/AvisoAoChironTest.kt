@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** O limite de 1 aviso por minuto da missão viva (AvisoAoChiron.kt). */
+/** O limite de um aviso a cada 30 s da missão viva (AvisoAoChiron.kt). */
 class AvisoAoChironTest {
     private val t0 = 1_000_000L
 
@@ -15,8 +15,8 @@ class AvisoAoChironTest {
     fun logoDepoisDeLigarOPrimeiroAvisoSai() = assertTrue(AvisoAoChiron.deveAvisar(0L, AvisoAoChiron.ultimo))
 
     @Test
-    fun cinquentaENoveSegundosDepoisNaoSai() = assertFalse(AvisoAoChiron.deveAvisar(t0 + 59_000, t0))
+    fun vinteENoveSegundosDepoisNaoSai() = assertFalse(AvisoAoChiron.deveAvisar(t0 + 29_000, t0))
 
     @Test
-    fun sessentaSegundosDepoisSai() = assertTrue(AvisoAoChiron.deveAvisar(t0 + 60_000, t0))
+    fun trintaSegundosDepoisSai() = assertTrue(AvisoAoChiron.deveAvisar(t0 + 30_000, t0))
 }

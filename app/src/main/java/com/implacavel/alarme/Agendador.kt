@@ -106,11 +106,11 @@ object Agendador {
         agendarEm(ctx, agora + ms + RESERVA_MS, retomada(ctx, reserva = true))
     }
 
-    /** Missão cumprida: não há mais o que retomar. */
-    fun cancelarRetomada(ctx: Context) {
+    /** O alarme acabou: não há mais o que retomar. [feita] só com a missão cumprida. */
+    fun cancelarRetomada(ctx: Context, feita: Boolean = false) {
         alarmManager(ctx).cancel(retomada(ctx, reserva = false))
         alarmManager(ctx).cancel(retomada(ctx, reserva = true))
-        AvisoAoChiron.missaoAcabou(ctx)
+        AvisoAoChiron.missaoAcabou(ctx, feita)
     }
 
     /**

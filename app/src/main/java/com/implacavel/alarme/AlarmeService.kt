@@ -461,8 +461,10 @@ class AlarmeService : Service() {
     private val renovar = object : Runnable {
         override fun run() {
             Agendador.agendarRetomada(this@AlarmeService)
-            // Chamado a cada 5 s; o limite de 1 aviso por minuto fica no AvisoAoChiron
-            if (!deTeste()) AvisoAoChiron.missaoViva(this@AlarmeService, System.currentTimeMillis())
+            // Chamado a cada 5 s; o limite de um aviso a cada 30 s fica no AvisoAoChiron
+            if (!deTeste()) Ajustes.emAndamento?.let {
+                AvisoAoChiron.missaoViva(this@AlarmeService, System.currentTimeMillis(), it.desde, fora = atividade() == Atividade.WALK)
+            }
             processador.acquire(RENOVAR_MS * 12)
             salvarProgresso()
             atualizarNotificacao()
@@ -2083,7 +2085,7 @@ class AlarmeService : Service() {
         Ajustes.volumeParaDevolver = volumeAoFim
         Ajustes.emAndamento = null
         Ajustes.progresso = null
-        Agendador.cancelarRetomada(this)
+        Agendador.cancelarRetomada(this, feita = comemorar && !deTeste())
         if (!comemorar) return encerrar()
         // Missão cumprida: bipe leve, a fala de parabéns e o estouro, aí fecha
         _comemorando.value = true
