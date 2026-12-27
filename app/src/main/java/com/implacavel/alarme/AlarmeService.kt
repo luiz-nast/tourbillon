@@ -463,7 +463,7 @@ class AlarmeService : Service() {
             Agendador.agendarRetomada(this@AlarmeService)
             // Chamado a cada 5 s; o limite de um aviso a cada 30 s fica no AvisoAoChiron
             if (!deTeste()) Ajustes.emAndamento?.let {
-                AvisoAoChiron.missaoViva(this@AlarmeService, System.currentTimeMillis(), it.desde, fora = atividade() == Atividade.WALK)
+                AvisoAoChiron.missaoViva(this@AlarmeService, System.currentTimeMillis(), it.desde, fora = atividadeAgora() == Atividade.WALK)
             }
             processador.acquire(RENOVAR_MS * 12)
             salvarProgresso()
