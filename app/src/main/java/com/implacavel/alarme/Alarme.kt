@@ -137,11 +137,12 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
     fun restanteMs(progresso: Progresso?): Long {
         val p = progresso?.takeIf { it.desde == desde } ?: return duracaoEstimadaMs(alarme.corrente)
         val resto = alarme.corrente.drop(p.etapa)
-        val feito = when (resto.firstOrNull()?.atividade) {
+        val atual = resto.firstOrNull()
+        val feito = when (atual?.atividade) {
             Atividade.CAMERA -> p.olhadoMs
             Atividade.REPEAT -> p.frasesFeitas * MS_POR_FRASE
             Atividade.TALK -> p.conversadoMs
-            Atividade.WALK -> p.andadoMs + PRAZO_SAIR_MS - (p.prazoRestanteMs ?: PRAZO_SAIR_MS) // o prazo que já passou também conta
+            Atividade.WALK -> p.andadoMs + minutos(atual.preparo).let { it - (p.prazoRestanteMs ?: it) } // o prazo que já passou também conta
             Atividade.GAME -> p.mortes * MS_POR_MORTE
             null -> 0L
         }

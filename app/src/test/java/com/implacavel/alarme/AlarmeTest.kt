@@ -272,7 +272,7 @@ class AlarmeTest {
         assertEquals(150 * MS_POR_MORTE, atual(Atividade.GAME, 250).restanteMs(Progresso(desde = 7, mortes = 100)))
         // Walk: o prazo de sair inteiro, no meio e vencido
         val walk = atual(Atividade.WALK, 8)
-        assertEquals(minutos(8) + PRAZO_SAIR_MS, walk.restanteMs(Progresso(desde = 7)))
+        assertEquals(minutos(8) + minutos(PREPARO_PADRAO), walk.restanteMs(Progresso(desde = 7)))
         assertEquals(minutos(8 + 2), walk.restanteMs(Progresso(desde = 7, prazoRestanteMs = minutos(2))))
         val noFim = Progresso(desde = 7, andadoMs = minutos(7), prazoRestanteMs = 0)
         assertEquals(minutos(1), walk.restanteMs(noFim))

@@ -43,7 +43,7 @@ const val FALA_CONTINUAR = "Good talk, sir. Want to keep talking a little more?"
 
 /**
  * Fim da conversa (ou, sem a IA, logo depois do bom dia): a caminhada em seguida, chova ou faça sol, com o prazo pra
- * sair ([prazoMs], [PRAZO_SAIR_MS]; no teste, meio minuto; zero = já andando).
+ * sair ([prazoMs], o preparo da Walk; no teste, meio minuto; zero = já andando).
  */
 fun falaDeSair(prazoMs: Long): String {
     val prazo = when {

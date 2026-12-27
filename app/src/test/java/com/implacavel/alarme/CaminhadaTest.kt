@@ -499,13 +499,14 @@ class CaminhadaTest {
     }
 
     @Test
-    fun caminhadaPedeOsMinutosDaEtapaEOPrazoEFixo() {
-        val etapa = Etapa(Atividade.WALK, 30)
+    fun caminhadaPedeOsMinutosDaEtapaEOPreparoDela() {
+        val etapa = Etapa(Atividade.WALK, 30, preparo = 12)
         assertEquals(30 * 60_000L, meta(etapa, teste = false))
-        assertEquals(5 * 60_000L, prazoDeSair(teste = false))
+        assertEquals(12 * 60_000L, prazoDeSair(etapa, teste = false))
+        assertEquals(5 * 60_000L, prazoDeSair(Etapa(Atividade.WALK, 30), teste = false))
         // O teste não segue o valor da etapa
         assertEquals(CAMINHADA_TESTE_MS, meta(etapa, teste = true))
-        assertEquals(30_000L, prazoDeSair(teste = true))
+        assertEquals(30_000L, prazoDeSair(etapa, teste = true))
     }
 
     @Test

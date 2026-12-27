@@ -8,11 +8,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-/** O prazo pra sair de casa com as ondas, na caminhada (era ajuste, agora é fixo). */
-const val PRAZO_SAIR_MS = 5 * 60_000L
+/** O preparo de uma Walk nova, em minutos: o prazo pra se calçar e sair de casa, com as ondas. */
+const val PREPARO_PADRAO = 5
 
-/** O prazo pra sair da caminhada: o fixo, ou o curto do teste. */
-fun prazoDeSair(teste: Boolean): Long = if (teste) PRAZO_SAIR_TESTE_MS else PRAZO_SAIR_MS
+/** O preparo vai até 1 h: nele o alarme não cobra nada. */
+val FAIXA_DO_PREPARO = 1..60
+
+/** O prazo pra sair da [etapa] Walk: o preparo dela, ou o curto do teste. */
+fun prazoDeSair(etapa: Etapa, teste: Boolean): Long = if (teste) PRAZO_SAIR_TESTE_MS else minutos(etapa.preparo)
 
 /** Olhos abertos acima disto contam como olhando na câmera única: a média do fácil (0.40) e do exigente (0.55) de antes. */
 const val LIMIAR_OLHO_ABERTO_CAMERA = 0.475f
@@ -41,18 +44,22 @@ enum class Atividade(val padrao: Int, val rotulo: String, val unidade: String) {
 /** A faixa do valor de qualquer etapa: sem teto baixo, 1000 frases vale. */
 val FAIXA_DA_ETAPA = 1..9999
 
-/** Uma etapa da corrente: a [atividade] e o [valor] dela, sempre dentro de [FAIXA_DA_ETAPA]. */
-data class Etapa(val atividade: Atividade, val valor: Int) {
-    fun paraJson(): JSONObject = JSONObject().put("a", atividade.name).put("v", valor)
+/** Uma etapa da corrente: a [atividade] e o [valor] dela, sempre dentro de [FAIXA_DA_ETAPA]. O [preparo] (min, [FAIXA_DO_PREPARO]) só vale na Walk. */
+data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PREPARO_PADRAO) {
+    fun paraJson(): JSONObject = JSONObject().put("a", atividade.name).put("v", valor).apply { if (atividade == Atividade.WALK) put("p", preparo) }
 
     companion object {
         /** De um JSON gravado; nome desconhecido dá null (a etapa é ignorada) e valor fora da faixa é ajustado. */
         fun deJson(o: JSONObject): Etapa? {
             val atividade = Atividade.entries.firstOrNull { it.name == o.optString("a") } ?: return null
-            return Etapa(atividade, o.optInt("v", atividade.padrao).coerceIn(FAIXA_DA_ETAPA))
+            return Etapa(atividade, o.optInt("v", atividade.padrao).coerceIn(FAIXA_DA_ETAPA), o.optInt("p", PREPARO_PADRAO).coerceIn(FAIXA_DO_PREPARO))
         }
     }
 }
+
+/** A Walk de [valor] min que toma o lugar da etapa [indice] (a Talk sem a IA, o Game que caiu): o preparo é o da Walk seguinte, que não terá outro. */
+fun walkNoLugar(corrente: List<Etapa>, indice: Int, valor: Int) =
+    Etapa(Atividade.WALK, valor, corrente.getOrNull(indice + 1)?.takeIf { it.atividade == Atividade.WALK }?.preparo ?: PREPARO_PADRAO)
 
 fun List<Etapa>.paraJson(): JSONArray = JSONArray(map { it.paraJson() })
 
@@ -105,11 +112,11 @@ fun meta(etapa: Etapa, teste: Boolean): Long = when (etapa.atividade) {
     Atividade.GAME -> etapa.valor.toLong() // no teste também: o dono joga de verdade, o "Cancel test" encerra
 }
 
-/** Duração estimada da corrente inteira, em ms (a caminhada leva também o [PRAZO_SAIR_MS], um só pras Walks seguidas: ele já saiu de casa). */
+/** Duração estimada da corrente inteira, em ms (a caminhada leva também o preparo, um só pras Walks seguidas: ele já saiu de casa). */
 fun duracaoEstimadaMs(etapas: List<Etapa>): Long = etapas.withIndex().sumOf { (i, etapa) ->
     when (etapa.atividade) {
         Atividade.CAMERA, Atividade.TALK -> minutos(etapa.valor)
-        Atividade.WALK -> minutos(etapa.valor) + if (etapas.getOrNull(i - 1)?.atividade == Atividade.WALK) 0L else PRAZO_SAIR_MS
+        Atividade.WALK -> minutos(etapa.valor) + if (etapas.getOrNull(i - 1)?.atividade == Atividade.WALK) 0L else minutos(etapa.preparo)
         Atividade.REPEAT -> etapa.valor * MS_POR_FRASE
         Atividade.GAME -> etapa.valor * MS_POR_MORTE
     }

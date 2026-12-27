@@ -93,15 +93,15 @@ class CorrenteTest {
     @Test
     fun duracaoEstimada() {
         assertEquals(60_000L + 15_000 * 2 + MS_POR_MORTE * 3, duracaoEstimadaMs(listOf(Etapa(Atividade.CAMERA, 1), Etapa(Atividade.REPEAT, 2), Etapa(Atividade.GAME, 3))))
-        assertEquals(2 * 60_000L + PRAZO_SAIR_MS, duracaoEstimadaMs(listOf(Etapa(Atividade.WALK, 2))))
+        assertEquals(2 * 60_000L + minutos(PREPARO_PADRAO), duracaoEstimadaMs(listOf(Etapa(Atividade.WALK, 2))))
     }
 
     @Test
     fun duasWalksSeguidasTemUmPrazoSo() {
         val walk = Etapa(Atividade.WALK, 8)
-        assertEquals(minutos(16) + PRAZO_SAIR_MS, duracaoEstimadaMs(listOf(walk, walk)))
+        assertEquals(minutos(16) + minutos(PREPARO_PADRAO), duracaoEstimadaMs(listOf(walk, walk)))
         // Com outra etapa no meio, o prazo começa de novo
-        assertEquals(minutos(17) + 2 * PRAZO_SAIR_MS, duracaoEstimadaMs(listOf(walk, Etapa(Atividade.CAMERA, 1), walk)))
+        assertEquals(minutos(17) + 2 * minutos(PREPARO_PADRAO), duracaoEstimadaMs(listOf(walk, Etapa(Atividade.CAMERA, 1), walk)))
     }
 
     @Test
@@ -120,5 +120,21 @@ class CorrenteTest {
         assertEquals(todas.take(2), frasesDaEtapa(c, 0, teste = false, dia = dia))
         assertEquals(todas.drop(2), frasesDaEtapa(c, 2, teste = false, dia = dia))
         assertEquals(2, frasesDaEtapa(c, 0, teste = true, dia = dia).size) // no teste, o valor da etapa não conta
+    }
+
+    @Test
+    fun `o preparo da Walk vai e volta do JSON, e o alarme antigo fica com 5`() {
+        val etapa = Etapa(Atividade.WALK, 8, preparo = 12)
+        assertEquals(etapa, Etapa.deJson(etapa.paraJson()))
+        assertEquals(5, Etapa.deJson(JSONObject("""{"a":"WALK","v":8}"""))?.preparo)
+        assertEquals(60, Etapa.deJson(JSONObject("""{"a":"WALK","v":8,"p":900}"""))?.preparo)
+        assertEquals(minutos(20), duracaoEstimadaMs(listOf(etapa)))
+    }
+
+    @Test
+    fun `a Walk no lugar da Talk leva o preparo da Walk seguinte`() {
+        val talk = Etapa(Atividade.TALK, 8)
+        assertEquals(20, walkNoLugar(listOf(talk, Etapa(Atividade.WALK, 10, preparo = 20)), 0, 8).preparo)
+        assertEquals(5, walkNoLugar(listOf(talk), 0, 8).preparo)
     }
 }

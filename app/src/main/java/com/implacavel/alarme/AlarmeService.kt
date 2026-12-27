@@ -576,11 +576,11 @@ class AlarmeService : Service() {
         val daConversa = if (corrente.any { it.atividade == Atividade.TALK || it.atividade == Atividade.WALK }) {
             mapOf(
                 FALA_DE_CONTINUAR to FALA_CONTINUAR,
-                FALA_DE_SAIR to falaDeSair(prazoDeSair(teste)),
                 FALA_DE_NAO_NEGOCIAR to FALA_NAO_NEGOCIA,
                 FALA_DE_PROCURAR to FALA_PROCURAR,
                 FALA_DE_NAO_ENTENDER to FALA_NAO_ENTENDI,
-            )
+            ) + corrente.map { prazoDeSair(it, teste) } // de todas: a Talk sem a IA e o Game que cai viram Walk
+                .associate { FALA_DE_SAIR + it to falaDeSair(it) }
         } else {
             emptyMap()
         }
@@ -1112,7 +1112,7 @@ class AlarmeService : Service() {
 
     // ---------------------------------------------------------------------------------------------------------
     // As etapas Talk e Walk: a conversa com a IA (o valor da Talk em minutos de conversa pura) e a caminhada (o prazo pra
-    // sair, [PRAZO_SAIR_MS], e o valor da Walk em minutos andando), chova ou faça sol. Tudo pelos relógios daqui: a IA só
+    // sair, o preparo dela, e o valor da Walk em minutos andando), chova ou faça sol. Tudo pelos relógios daqui: a IA só
     // produz o texto das falas e nunca encurta, pausa ou acaba nada.
 
     /**
@@ -1224,7 +1224,7 @@ class AlarmeService : Service() {
         soltarIa()
         _conversa.value = null
         val prazo = prazoAte // o da Walk de antes, se a Talk veio atrás de uma ([proximaEtapa]); senão 0
-        substituirEtapa(Etapa(Atividade.WALK, atual.etapa.valor))
+        substituirEtapa(walkNoLugar(corrente(), posicao, atual.etapa.valor))
         prazoAte = prazo
         comecarEtapa()
     }
@@ -1723,10 +1723,6 @@ class AlarmeService : Service() {
         }
     }
 
-    /** O prazo pra sair que vem agora: o que já estava marcado (a música voltou, ou os botões do teste mexeram), ou o inteiro. */
-    private fun prazoSairDaquiAte(): Long =
-        if (prazoAte == 0L) prazoDeSair(deTeste()) else (prazoAte - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-
     /**
      * A etapa Walk começa: a voz fala a de sair ([falaDeSair]) e a caminhada começa ([comecarCaminhada]). Voltando depois da
      * música com o prazo já marcado, começa direto. Um bom dia que ainda estava gravando (voz lenta, e o prazo dele já
@@ -1735,12 +1731,13 @@ class AlarmeService : Service() {
      */
     private fun irPraCaminhada() {
         if (prazoAte != 0L) return comecarCaminhada()
+        val prazo = prazoDeSair(_etapa.value?.etapa ?: return, deTeste())
         val rodada = ++rodadaConversa // nada que estava pendente (IA, voz, fala da pessoa) vale mais
         voz?.cancelar()
         // O bom dia acabou (ou a conversa): a tela mostra a fala no cartão da conversa e pode fechar nesse meio tempo (emSegundoPlano)
         fimDaSaudacao()
         if (_conversa.value == null) {
-            _conversa.value = Conversa(falaDaIa = falaDeSair(prazoSairDaquiAte()), suaVez = false, pensando = false, conversadoMs = 0, metaMs = 0)
+            _conversa.value = Conversa(falaDaIa = falaDeSair(prazo), suaVez = false, pensando = false, conversadoMs = 0, metaMs = 0)
         }
         var foi = false
         val seguir = {
@@ -1751,7 +1748,7 @@ class AlarmeService : Service() {
             }
         }
         handler.postDelayed({ seguir() }, SAUDACAO_MAX_MS)
-        sirene.falar(voz?.fixa(FALA_DE_SAIR)) { seguir() }
+        sirene.falar(voz?.fixa(FALA_DE_SAIR + prazo)) { seguir() }
     }
 
     /**
@@ -1764,7 +1761,7 @@ class AlarmeService : Service() {
         Clima.chuva(this) { forte -> if (forte != null) _chuvaForte.value = forte }
         val meta = meta(etapa, deTeste())
         val agora = SystemClock.elapsedRealtime()
-        if (prazoAte == 0L) prazoAte = agora + prazoDeSair(deTeste())
+        if (prazoAte == 0L) prazoAte = agora + prazoDeSair(etapa, deTeste())
         Log.i(TAG, "Caminhada: ${andado / 1000} s andados de ${meta / 1000}, ${maxOf(0L, prazoAte - agora) / 1000} s de prazo pra sair")
         _caminhada.value = Caminhada(andadoMs = andado, metaMs = meta, prazoAte = prazoAte)
         // No prazo pra se vestir e sair, o som de ondas (se o dono não emudeceu); ele mesmo deixa o alto-falante ligado
@@ -1916,7 +1913,7 @@ class AlarmeService : Service() {
         }
         val atual = _etapa.value ?: return
         pausarEtapa()
-        substituirEtapa(Etapa(Atividade.WALK, (((meta(atual.etapa, deTeste()) - mortes).coerceAtLeast(1) * MS_POR_MORTE + 59_999) / 60_000).toInt()))
+        substituirEtapa(walkNoLugar(corrente(), posicao, (((meta(atual.etapa, deTeste()) - mortes).coerceAtLeast(1) * MS_POR_MORTE + 59_999) / 60_000).toInt()))
         comecarEtapa()
     }
 

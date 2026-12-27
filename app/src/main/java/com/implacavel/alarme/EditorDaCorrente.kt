@@ -26,6 +26,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,9 +46,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -94,6 +100,8 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
     corrente.forEachIndexed { i, etapa ->
         val ultima = i == corrente.lastIndex
         val noArraste = arrastando == i
+        // A Walk pede dois tempos; logo depois de outra ele já saiu de casa, e o teste tem o prazo curto dele
+        val comPreparo = !teste && etapa.atividade == Atividade.WALK && corrente.getOrNull(i - 1)?.atividade != Atividade.WALK
         Column(
             Modifier
                 .onSizeChanged { alturas[i] = it.height }
@@ -139,15 +147,23 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
             ) {
                 Text(etapa.atividade.rotulo, style = tipo(MaterialTheme.typography.bodyLarge))
                 // aberta, o subtítulo segue completo ("10 phrases"): só a unidade ficaria como rótulo órfão acima do campo
-                Text(descricao(etapa, teste), style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
+                Text(if (comPreparo) "${etapa.preparo} min to get ready, ${etapa.valor} to walk" else descricao(etapa, teste), style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
             }
             if (aberta == i) {
                 val editavel = !teste || etapa.atividade == Atividade.GAME
+                fun mudar(nova: Etapa) = onMudar(corrente.toMutableList().also { l -> l[i] = nova })
                 Linha(divisor = !ultima) {
+                    // Na ordem em que acontecem, cada um com o nome ao lado; os botões descem pra linha de baixo
+                    if (comPreparo) {
+                        FlowRow(Modifier.offset(y = -FOLGA_DA_LINHA), horizontalArrangement = Arrangement.spacedBy(Espaco.bloco), verticalArrangement = Arrangement.spacedBy(Espaco.conteudo)) {
+                            CampoComNome("to get ready", etapa.preparo, FAIXA_DO_PREPARO) { mudar(etapa.copy(preparo = it)) }
+                            CampoComNome("to walk", etapa.valor) { mudar(etapa.copy(valor = it)) }
+                        }
+                    }
                     // Campo colado ao cabeçalho (0 acima, 24 abaixo); se não couber na largura (fonte grande), os botões descem pra linha de baixo
-                    FlowRow(Modifier.offset(x = if (editavel) 0.dp else -FOLGA_DO_BOTAO, y = -FOLGA_DA_LINHA), verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
-                        if (editavel) {
-                            CampoDoValor(etapa.valor) { onMudar(corrente.toMutableList().also { l -> l[i] = etapa.copy(valor = it) }) }
+                    FlowRow(Modifier.offset(x = if (editavel && !comPreparo) 0.dp else -FOLGA_DO_BOTAO, y = -FOLGA_DA_LINHA), verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+                        if (editavel && !comPreparo) {
+                            CampoDoValor(etapa.valor) { mudar(etapa.copy(valor = it)) }
                             Spacer(Modifier.size(FOLGA_DO_BOTAO))
                         }
                         BotaoDaLinha("Move up", Cores.tinta2, habilitado = i > 0) { mover(i, i - 1); aberta = i - 1 }
@@ -179,20 +195,33 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
     }
 }
 
-/** O campo do valor da linha aberta: 56 x 48, cabe 1000; a corrente só recebe números da [FAIXA_DA_ETAPA]. */
+/** O [CampoDoValor] com o [nome] à direita; o leitor de tela lê os dois juntos. */
 @Composable
-private fun CampoDoValor(valor: Int, onValor: (Int) -> Unit) {
-    // O que está digitado: vazio ou em construção até virar um número da faixa; sem foco, volta ao valor de verdade
-    var texto by remember(valor) { mutableStateOf(valor.toString()) }
+private fun CampoComNome(nome: String, valor: Int, faixa: IntRange = FAIXA_DA_ETAPA, onValor: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Espaco.pequeno)) {
+        CampoDoValor(valor, faixa, Modifier.semantics { contentDescription = "Minutes $nome, $valor" }, onValor)
+        Text(nome, Modifier.clearAndSetSemantics {}, style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
+    }
+}
+
+/** O campo do valor da linha aberta: 56 x 48, cabe 1000; a corrente só recebe números da [faixa]. */
+@Composable
+private fun CampoDoValor(valor: Int, faixa: IntRange = FAIXA_DA_ETAPA, modifier: Modifier = Modifier, onValor: (Int) -> Unit) {
+    // O que está digitado, vazio ou em construção; null sem foco, e aparece o valor de verdade
+    var digitado by remember { mutableStateOf<TextFieldValue?>(null) }
+    var focado by remember { mutableStateOf(false) }
+    // Tocar seleciona tudo, pra digitar por cima: num efeito, porque o próprio toque põe o cursor logo depois do foco
+    LaunchedEffect(focado) { digitado = if (focado) valor.toString().let { TextFieldValue(it, TextRange(0, it.length)) } else null }
     val tirarFoco = LocalFocusManager.current
     val forma = MaterialTheme.shapes.small
     BasicTextField(
-        value = texto,
+        value = digitado ?: TextFieldValue(valor.toString()),
         onValueChange = { novo ->
-            texto = novo.filter(Char::isDigit).take(4)
-            texto.toIntOrNull()?.let { onValor(it.coerceIn(FAIXA_DA_ETAPA)) }
+            val numeros = novo.text.filter(Char::isDigit).take(4)
+            digitado = novo.copy(text = numeros)
+            numeros.toIntOrNull()?.let { onValor(it.coerceIn(faixa)) }
         },
-        modifier = Modifier.onFocusChanged { if (!it.isFocused) texto = valor.toString() }.size(56.dp, 48.dp).clip(forma).background(Cores.superficie).border(1.dp, Cores.contorno, forma),
+        modifier = modifier.onFocusChanged { focado = it.isFocused }.size(56.dp, 48.dp).clip(forma).background(Cores.superficie).border(1.dp, Cores.contorno, forma),
         textStyle = tipo(MaterialTheme.typography.bodyLarge).copy(color = Cores.tinta, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
         cursorBrush = SolidColor(Cores.tinta),
         singleLine = true,
