@@ -55,6 +55,7 @@ fun ColumnScope.EtapaFoto(etapa: EtapaAtual, aviso: AvisoDaEscada?) {
     val miniatura = remember(etapa) { Objetos.foto(etapa.etapa.objeto) }
     var congelado by remember { mutableStateOf<Bitmap?>(null) }
     var falha by remember { mutableStateOf<String?>(null) }
+    RedeAberta()
     fun avisar(resultado: ResultadoDaFoto) = AlarmeService.foto(ctx, etapa.indice, resultado)
 
     // Câmera com defeito, ou o objeto sumiu: o serviço troca a etapa por frases
@@ -67,7 +68,10 @@ fun ColumnScope.EtapaFoto(etapa: EtapaAtual, aviso: AvisoDaEscada?) {
         falha = null
         escopo.launch {
             val conferida = withContext(Dispatchers.Default) {
-                runCatching { recorte(quadro).let { objeto.parecido(Rede.vetor(ctx, it)) to escuro(Rede.pixels(it)) } }.onFailure { Log.w(TAG, "foto", it) }.getOrNull()
+                // A rede é nativa: se o processo morrer aqui, a marca fica e o alarme volta nas frases (AlarmeService.comecarFoto)
+                Ajustes.conferindoFoto = Ajustes.emAndamento?.desde
+                runCatching { recorte(quadro).let { parecido(objeto.fotos, Rede.vetores(ctx, it)) to escuro(Rede.pixels(it)) } }
+                    .onFailure { Log.w(TAG, "foto", it) }.also { Ajustes.conferindoFoto = null }.getOrNull()
             }
             if (conferida == null) { camera.defeito = true; return@launch }
             val (nota, noEscuro) = conferida
@@ -77,7 +81,7 @@ fun ColumnScope.EtapaFoto(etapa: EtapaAtual, aviso: AvisoDaEscada?) {
                 avisar(ResultadoDaFoto.RECONHECEU)
             } else {
                 vibra.performHapticFeedback(HapticFeedbackType.Reject)
-                falha = if (noEscuro) "Too dark. Turn on the flashlight." else "No match. Try another angle."
+                falha = if (noEscuro) "Too dark. Turn on the flashlight." else "No match. Fill the frame with it."
                 avisar(ResultadoDaFoto.RECUSOU)
             }
             congelado = null

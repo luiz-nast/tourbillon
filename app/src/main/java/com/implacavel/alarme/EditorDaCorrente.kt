@@ -169,7 +169,7 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, onOb
                             Miniatura(remember(etapa.objeto, objeto?.mudadoEm) { Objetos.foto(etapa.objeto) }, 48.dp)
                             Column {
                                 Text(objeto?.nome ?: "Choose an object", style = tipo(MaterialTheme.typography.bodyLarge))
-                                objeto?.let { Text("${it.vetores.size} photos", style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2) }
+                                objeto?.let { Text("${it.fotos.size} photos", style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2) }
                             }
                         }
                     }

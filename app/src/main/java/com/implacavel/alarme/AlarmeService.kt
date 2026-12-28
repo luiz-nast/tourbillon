@@ -908,10 +908,10 @@ class AlarmeService : Service() {
         }
     }
 
-    /** Sem o objeto, sem a permissão ou depois de uma queda neste alarme (a rede é nativa), nem começa. */
+    /** Sem o objeto, sem a permissão, ou depois de uma queda neste alarme ou no meio de uma conferência (a rede é nativa), nem começa. */
     private fun comecarFoto(etapa: Etapa) {
         val em = Ajustes.emAndamento
-        if (Objetos.achar(etapa.objeto) == null || !Poder.CAMERA.liberado(this) || em != null && quedasDesde(em.desde) > 0) return desistirDaFoto()
+        if (Objetos.achar(etapa.objeto) == null || !Poder.CAMERA.liberado(this) || em != null && (quedasDesde(em.desde) > 0 || Ajustes.conferindoFoto == em.desde)) return desistirDaFoto()
         handler.reagendar(tiqueDaFoto, 1_000)
     }
 

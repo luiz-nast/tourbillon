@@ -48,7 +48,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A fração do menor lado do visor que a moldura (e a rede) pega. */
@@ -57,11 +59,10 @@ private const val MOLDURA = 0.75f
 /** Sem imagem por tanto tempo com a tela à frente: a câmera está com defeito. */
 private const val ESPERA_DA_CAMERA_MS = 12_000L // a primeira abertura, a frio, já passou de 6 s no emulador
 
-/** O quadrado do meio de [foto] (o que está na moldura), no tamanho que a rede vê. */
+/** O quadrado do meio de [foto]: só o que está na moldura. */
 fun recorte(foto: Bitmap): Bitmap {
     val lado = (minOf(foto.width, foto.height) * MOLDURA).toInt()
-    val corte = Bitmap.createBitmap(foto, (foto.width - lado) / 2, (foto.height - lado) / 2, lado, lado)
-    return Bitmap.createScaledBitmap(corte, LADO_DA_REDE, LADO_DA_REDE, true)
+    return Bitmap.createBitmap(foto, (foto.width - lado) / 2, (foto.height - lado) / 2, lado, lado)
 }
 
 class Camera(ctx: Context) {
@@ -81,10 +82,10 @@ class Camera(ctx: Context) {
 
 /** A câmera ligada enquanto quem chama está na tela. */
 @Composable
-internal fun cameraLigada(): Camera {
+internal fun cameraLigada(tentativa: Int = 0): Camera {
     val ctx = LocalContext.current
     val dono = LocalLifecycleOwner.current
-    val camera = remember { Camera(ctx) }
+    val camera = remember(tentativa) { Camera(ctx) }
     val tela = LocalActivity.current
     DisposableEffect(tela) { // em pé: deitado, o visor vira uma tira
         tela?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -103,6 +104,14 @@ internal fun cameraLigada(): Camera {
         }
     }
     return camera
+}
+
+/** Carrega a rede ao abrir a tela da foto (fora da thread dela) e devolve a memória ao sair. */
+@Composable
+internal fun RedeAberta() {
+    val ctx = LocalContext.current
+    LaunchedEffect(Unit) { withContext(Dispatchers.Default) { runCatching { Rede.abrir(ctx) }.onFailure { Log.w(TAG, "rede", it) } } }
+    DisposableEffect(Unit) { onDispose { Rede.soltar() } }
 }
 
 /** A foto pequena de um objeto, ou o quadro vazio. */

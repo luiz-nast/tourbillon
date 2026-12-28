@@ -33,7 +33,7 @@ object Objetos {
     }
 
     /** O objeto [id], se existe, não foi apagado e tem foto. */
-    fun achar(id: String): Objeto? = _todos.value.firstOrNull { it.id == id && !it.apagado && it.vetores.isNotEmpty() }
+    fun achar(id: String): Objeto? = _todos.value.firstOrNull { it.id == id && !it.apagado && it.fotos.isNotEmpty() }
 
     private fun recorte(id: String, n: Int) = File(pasta, "objeto-$id-$n.jpg")
 
@@ -45,7 +45,7 @@ object Objetos {
     fun guardar(o: Objeto, fotos: List<Bitmap>? = null) {
         if (fotos != null) {
             apagarFotos(o.id)
-            fotos.forEachIndexed { n, f -> recorte(o.id, n).outputStream().use { f.compress(Bitmap.CompressFormat.JPEG, 90, it) } }
+            fotos.forEachIndexed { n, f -> recorte(o.id, n).outputStream().use { Bitmap.createScaledBitmap(f, LADO_DA_REDE, LADO_DA_REDE, true).compress(Bitmap.CompressFormat.JPEG, 90, it) /* a miniatura */ } }
         }
         gravar(_todos.value.filter { it.id != o.id } + o)
     }
@@ -54,7 +54,7 @@ object Objetos {
     @Synchronized
     fun esvaziar(id: String) {
         apagarFotos(id)
-        gravar(_todos.value.map { if (it.id == id && it.apagado) it.copy(vetores = emptyList()) else it })
+        gravar(_todos.value.map { if (it.id == id && it.apagado) it.copy(fotos = emptyList()) else it })
     }
 
     /** Junta o que mudou no Chiron. Sem ele (ou sem a permissão), nada muda. Lê de outro app: fora da thread da tela. */
