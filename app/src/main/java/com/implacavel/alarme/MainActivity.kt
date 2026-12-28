@@ -55,6 +55,7 @@ private sealed interface Tela {
     data object Ajustes : Tela
     data object Ia : Tela
     data object Teste : Tela
+    class Objetos(val escolhido: String?, val aoEscolher: (String) -> Unit) : Tela
 }
 
 @Composable
@@ -80,6 +81,8 @@ private fun Navegacao() {
     val tocando by AlarmeService.tocando.collectAsStateWithLifecycle()
     LaunchedEffect(tocando) { if (tocando?.pulaToque == true) ctx.startActivity(Intent(ctx, AlarmeActivity::class.java)) }
 
+    val abrirObjetos: AbrirObjetos = { atual, aoEscolher -> pilha += Tela.Objetos(atual, aoEscolher) }
+
     val somPadrao by Sons.padrao.collectAsStateWithLifecycle()
     lidoAoVoltar { Sons.reler() } // um som pode ter chegado pelo cabo
 
@@ -103,6 +106,7 @@ private fun Navegacao() {
                         },
                         onCancelar = { voltar() },
                         onSons = { atual, aoEscolher -> pilha += Tela.SonsDoAlarme(atual, aoEscolher) },
+                        onObjetos = abrirObjetos,
                     )
                     is Tela.SonsDoAlarme -> TelaDeSons(tela.escolhido, { tela.escolhido = it; tela.aoEscolher(it) }, paraUmAlarme = true, onVoltar = { voltar() })
                     Tela.SonsPadrao -> TelaDeSons(somPadrao, Sons::escolherPadrao, paraUmAlarme = false, onVoltar = { voltar() })
@@ -113,7 +117,8 @@ private fun Navegacao() {
                         onVoltar = { voltar() },
                     )
                     Tela.Ia -> TelaDaIa(onVoltar = { voltar() })
-                    Tela.Teste -> TelaDoTeste(onVoltar = { voltar() })
+                    Tela.Teste -> TelaDoTeste(abrirObjetos, onVoltar = { voltar() })
+                    is Tela.Objetos -> TelaDosObjetos(tela.escolhido, { tela.aoEscolher(it); fechar() }, onVoltar = { voltar() })
                 }
             }
         }

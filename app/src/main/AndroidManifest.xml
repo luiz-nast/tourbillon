@@ -217,5 +217,12 @@
             android:authorities="com.implacavel.alarme.alarmes"
             android:exported="true"
             android:permission="io.github.luiz_nast.ponte.permission.AGENDA" />
+
+        <!-- Os objetos da etapa Photo pro Chiron (FonteDosObjetos): só leitura, com a permissão da ponte -->
+        <provider
+            android:name=".FonteDosObjetos"
+            android:authorities="com.implacavel.alarme.objetos"
+            android:exported="true"
+            android:permission="io.github.luiz_nast.ponte.permission.AGENDA" />
     </application>
 </manifest>

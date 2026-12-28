@@ -77,6 +77,7 @@ fun TelaDoEditor(
     onExcluir: () -> Unit,
     onCancelar: () -> Unit,
     onSons: (atual: String?, aoEscolher: (String?) -> Unit) -> Unit,
+    onObjetos: AbrirObjetos,
 ) = ComLinhaInteira {
     val base = remember { inicial }
     var hora by remember { mutableIntStateOf(base.hora) }
@@ -126,7 +127,7 @@ fun TelaDoEditor(
                     },
                 )
             }
-            EditorDaCorrente(corrente, { corrente = it }, antes = FOLGA_DO_CABECALHO)
+            EditorDaCorrente(corrente, { corrente = it }, onObjetos, antes = FOLGA_DO_CABECALHO)
             if (!novo) {
                 // como o .tbtn da maquete: sem recuo, a lixeira 3 dp à esquerda (ajuste óptico) e 8 dp até o texto
                 TextButton(
@@ -254,7 +255,7 @@ private fun TextoDosDias(dias: Set<Int>, hora: Int, minuto: Int) =
 
 /** O rodapé fixo: divisor de 1 dp e o único botão cheio da tela. */
 @Composable
-private fun RodapeFixo(texto: String, onClick: () -> Unit) {
+internal fun RodapeFixo(texto: String, onClick: () -> Unit) {
     Column(Modifier.navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Cores.linha))
         BotaoCheio(texto, onClick, Modifier.padding(horizontal = Espaco.margem, vertical = Espaco.conteudo))
@@ -263,7 +264,7 @@ private fun RodapeFixo(texto: String, onClick: () -> Unit) {
 
 /** O teste da corrente: monta uma corrente qualquer (o mesmo editor dos alarmes, gravada em [Ajustes]) e toca em 10 s (ou abre na hora, sem o "Ring first" dos Ajustes), com cada etapa bem mais curta. Nada é salvo num alarme. */
 @Composable
-fun TelaDoTeste(onVoltar: () -> Unit) = ComLinhaInteira {
+fun TelaDoTeste(onObjetos: AbrirObjetos, onVoltar: () -> Unit) = ComLinhaInteira {
     val ctx = LocalContext.current
     val corrente by Ajustes.correnteDoTeste.collectAsStateWithLifecycle()
     // A IA do celular está pronta: o modelo copiado pro celular e memória livre
@@ -274,7 +275,7 @@ fun TelaDoTeste(onVoltar: () -> Unit) = ComLinhaInteira {
         BarraDoApp("Test a chain", rolavel = rolagem, onVoltar = onVoltar)
         Column(Modifier.weight(1f).verticalScroll(rolagem).padding(bottom = Espaco.bloco)) {
             Nota("Nothing is saved.", estilo = MaterialTheme.typography.bodyLarge)
-            EditorDaCorrente(corrente, Ajustes::escolherCorrenteDoTeste, antes = Espaco.conteudo, teste = true)
+            EditorDaCorrente(corrente, Ajustes::escolherCorrenteDoTeste, onObjetos, antes = Espaco.conteudo, teste = true)
             if (!iaPronta) {
                 Nota("Without the phone AI, Talk becomes Walk.", Espaco.bloco, MaterialTheme.typography.bodySmall, Cores.tinta3)
             }

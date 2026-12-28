@@ -16,7 +16,7 @@ val URI_ALARMES: Uri by lazy { Uri.parse("content://com.implacavel.alarme.alarme
 
 /** A corrente em texto, em inglês, como o Chiron a mostra ("Talk 8 min, Walk 8 min"); vazia vira "No activities". */
 internal fun List<Etapa>.resumo(): String =
-    joinToString { "${it.atividade.rotulo} ${it.valor} ${it.atividade.unidade}" }.ifEmpty { "No activities" }
+    joinToString { it.emTexto() }.ifEmpty { "No activities" }
 
 /** Uma linha de `/alarmes`, na ordem de [COLUNAS_ALARMES]: `dias` "1,2,3" (vazio = toca uma vez) e `proximo` em epoch ms (nulo se desligado). */
 internal fun linhaDoAlarme(a: Alarme, agora: ZonedDateTime): Array<Any?> = arrayOf(

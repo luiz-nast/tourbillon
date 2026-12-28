@@ -56,6 +56,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    androidResources { noCompress += "tflite" } // o modelo da foto é mapeado direto do APK (Rede.kt)
+
     buildFeatures {
         compose = true
         buildConfig = true // BuildConfig.METAS_URL, lido de local.properties
@@ -81,6 +83,8 @@ dependencies {
     // A IA da conversa da manhã, no próprio celular (Gemma pelo LiteRT-LM, do Google). A 0.16.1 é a última feita
     // com o Kotlin 2.2, o deste projeto (a 0.17 em diante pede o 2.4)
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.16.1")
+    // A rede da etapa Photo (Rede.kt): o mesmo modelo e a mesma versão do Chiron
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
     sherpa(locais.getProperty("SHERPA_AAR")?.let { files(it) } ?: "com.k2fsa:sherpa-onnx-static-link-onnxruntime:2.0.4@aar")
     implementation(files(provider {
         sherpa.singleFile.also { aar ->

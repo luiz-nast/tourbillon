@@ -319,7 +319,7 @@ private fun HoraERotulo(hora: String, rotulo: String, corHora: Color, corRotulo:
 
 /** A corrente na linha, como na maquete: o Repeat sem a unidade ("Repeat 10"), que a linha de 312 dp não comporta. */
 private fun List<Etapa>.resumoDaLinha() =
-    joinToString { "${it.atividade.rotulo} ${it.valor}" + if (it.atividade == Atividade.REPEAT) "" else " ${it.atividade.unidade}" }.ifEmpty { "No activities" }
+    joinToString { if (it.atividade == Atividade.REPEAT) "Repeat ${it.valor}" else it.emTexto() }.ifEmpty { "No activities" }
 
 /** A linha de um alarme: hora e rótulo, a corrente em vírgulas e o interruptor; desligado, tudo em tinta3. */
 @Composable
