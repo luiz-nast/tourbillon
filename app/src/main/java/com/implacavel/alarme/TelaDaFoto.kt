@@ -68,15 +68,13 @@ fun ColumnScope.EtapaFoto(etapa: EtapaAtual, aviso: AvisoDaEscada?) {
         falha = null
         escopo.launch {
             val conferida = withContext(Dispatchers.Default) {
-                // A rede é nativa: se o processo morrer aqui, a marca fica e o alarme volta nas frases (AlarmeService.comecarFoto)
-                Ajustes.conferindoFoto = Ajustes.emAndamento?.desde
                 runCatching { recorte(quadro).let { parecido(objeto.fotos, Rede.vetores(ctx, it)) to escuro(Rede.pixels(it)) } }
-                    .onFailure { Log.w(TAG, "foto", it) }.also { Ajustes.conferindoFoto = null }.getOrNull()
+                    .onFailure { Log.w(TAG, "foto", it) }.getOrNull()
             }
             if (conferida == null) { camera.defeito = true; return@launch }
             val (nota, noEscuro) = conferida
             Log.i(TAG, "foto: $nota")
-            if (nota >= LIMIAR) {
+            if (reconhece(nota)) {
                 vibra.performHapticFeedback(HapticFeedbackType.Confirm)
                 avisar(ResultadoDaFoto.RECONHECEU)
             } else {

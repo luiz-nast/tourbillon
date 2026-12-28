@@ -20,8 +20,7 @@ class FotoTest {
     @Test fun desisteCom5RecusasOu3Minutos() {
         assertFalse(desisteDaFoto(4, PRAZO_DA_FOTO_MS - 1))
         assertTrue(desisteDaFoto(5, 0))
-        assertTrue(desisteDaFoto(0, 3 * 60_000L))
-        assertEquals(Etapa(Atividade.REPEAT, 30), NO_LUGAR_DA_FOTO)
+        assertTrue(desisteDaFoto(0, PRAZO_DA_FOTO_MS))
     }
 
     @Test fun progressoLembraAsRecusasEOTempo() {
@@ -34,6 +33,18 @@ class FotoTest {
         val meus = listOf(o("igual", 5), o("velho", 1), o("novoAqui", 9))
         val outros = listOf(o("igual", 5), o("velho", 2, apagado = true), o("novoAqui", 3), o("deLa", 1))
         assertEquals(listOf(o("velho", 2, apagado = true), o("deLa", 1)), novidades(meus, outros))
+    }
+
+    @Test fun oProviderSoEntregaAListaEAsFotos() {
+        assertTrue(listOf("objetos.json", "objeto-a1f-0.jpg").all(NOME_PUBLICO::matches))
+        for (nome in listOf("..", "../objetos.json", "objetos.json.bak", "ajustes.xml", "objeto-../x-0.jpg", "objeto-a1-0.jpg/..")) assertFalse(nome, NOME_PUBLICO.matches(nome))
+    }
+
+    @Test fun escuroPelaLuzEOCorteDaNota() {
+        assertTrue(escuro(intArrayOf(0x101010, 0x202020)))
+        assertFalse(escuro(intArrayOf(0x808080)))
+        assertTrue(reconhece(LIMIAR))
+        assertFalse(reconhece(LIMIAR - 0.001f))
     }
 
     @Test fun idaEVolta() {

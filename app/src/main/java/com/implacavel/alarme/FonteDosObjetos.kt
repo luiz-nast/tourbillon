@@ -12,7 +12,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /** Só estes nomes saem da pasta: nada de caminho vindo de fora. */
-private val NOME_PUBLICO = Regex("objetos\\.json|objeto-[0-9a-f]+-[0-9]+\\.jpg")
+internal val NOME_PUBLICO = Regex("objetos\\.json|objeto-[0-9a-f]+-[0-9]+\\.jpg")
 
 class FonteDosObjetos : ContentProvider() {
     override fun onCreate(): Boolean = true

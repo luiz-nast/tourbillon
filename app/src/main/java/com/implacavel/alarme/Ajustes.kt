@@ -66,11 +66,6 @@ object Ajustes {
      * Onde a corrente do alarme em andamento estava ([Progresso]), gravado pelo serviço a cada poucos segundos. Só vale
      * pro alarme do mesmo [Progresso.desde]; gravação ilegível conta como nenhuma.
      */
-    /** O alarme (o `desde` dele) com uma foto sendo conferida; ficou gravado: o app morreu no meio. */
-    var conferindoFoto: Long?
-        get() = prefs.getLong("conferindoFoto", 0L).takeIf { it != 0L }
-        set(valor) = prefs.edit(commit = true) { if (valor == null) remove("conferindoFoto") else putLong("conferindoFoto", valor) }
-
     var progresso: Progresso?
         get() = runCatching { prefs.getString("progresso", null)?.let { Progresso.deJson(JSONObject(it)) } }
             .onFailure { Log.e(TAG, "Ajustes: progresso ilegível", it) }.getOrNull()

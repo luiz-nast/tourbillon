@@ -109,8 +109,8 @@ fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier
 
 /** O botão de texto de 48 dp (Cancel, Got it, Discard): [cor] da palavra. O "Delete alarm" é do editor. */
 @Composable
-fun BotaoDeTexto(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, cor: Color = Cores.tinta, habilitado: Boolean = true) {
-    TextButton(onClick = onClick, enabled = habilitado, modifier = modifier.height(48.dp), colors = ButtonDefaults.textButtonColors(contentColor = cor, disabledContentColor = cor.copy(alpha = 0.38f))) {
+fun BotaoDeTexto(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, cor: Color = Cores.tinta) {
+    TextButton(onClick = onClick, modifier = modifier.height(48.dp), colors = ButtonDefaults.textButtonColors(contentColor = cor)) {
         Text(texto)
     }
 }

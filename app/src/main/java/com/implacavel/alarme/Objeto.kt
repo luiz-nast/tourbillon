@@ -19,7 +19,6 @@ const val LUGARES = 3
 const val MAXIMO_DE_LUGARES = 5
 const val FOTOS_POR_LUGAR = 2
 const val FOTOS_NUM_LUGAR_SO = 4
-const val MAXIMO_DE_FOTOS = MAXIMO_DE_LUGARES * FOTOS_POR_LUGAR
 
 /** Uma foto ensinada: o [lugar] em que foi tirada e um vetor por vista. */
 class Foto(val lugar: Int, val vetores: List<FloatArray>)
@@ -31,10 +30,13 @@ data class Objeto(val id: String, val nome: String, val mudadoEm: Long, val apag
 fun parecido(fotos: List<Foto>, vistas: List<FloatArray>): Float =
     fotos.maxOfOrNull { f -> f.vetores.maxOf { v -> vistas.maxOf { n -> v.indices.fold(0f) { soma, i -> soma + v[i] * n[i] } } } } ?: 0f
 
+/** A nota da foto basta para ser o objeto? */
+fun reconhece(nota: Float) = nota >= LIMIAR
+
 /** A validação do ensino: as fotos que as dos OUTROS lugares não reconhecem (num lugar só, as outras fotos). */
 fun naoReconhecidas(fotos: List<Foto>): List<Int> {
     val umLugar = fotos.all { it.lugar == fotos[0].lugar }
-    return fotos.indices.filter { i -> parecido(fotos.filterIndexed { j, f -> if (umLugar) j != i else f.lugar != fotos[i].lugar }, fotos[i].vetores) < LIMIAR }
+    return fotos.indices.filter { i -> parecido(fotos.filterIndexed { j, f -> if (umLugar) j != i else f.lugar != fotos[i].lugar }, fotos[i].vetores).let { !reconhece(it) } }
 }
 
 fun objetosParaJson(objetos: List<Objeto>): String = JSONArray(

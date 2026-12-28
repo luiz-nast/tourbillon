@@ -93,7 +93,8 @@ fun TelaDosObjetos(escolhido: String?, onEscolher: (String) -> Unit, onVoltar: (
     val pendente by rememberUpdatedState(apagado)
     val avisos = remember { SnackbarHostState() }
     val rolagem = rememberScrollState()
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Objetos.puxar(ctx) } }
+    // Com um alarme tocando não: trocar as fotos pelo Chiron seria a saída fácil
+    LaunchedEffect(Unit) { if (AlarmeService.tocando.value == null) withContext(Dispatchers.IO) { Objetos.puxar(ctx) } }
     DisposableEffect(Unit) { onDispose { pendente?.let { Objetos.esvaziar(it.id) } } } // saiu antes dos 5 s: vale já
 
     fun apagar(o: Objeto) {
