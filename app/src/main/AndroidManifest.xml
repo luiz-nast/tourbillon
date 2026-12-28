@@ -224,5 +224,12 @@
             android:authorities="com.implacavel.alarme.objetos"
             android:exported="true"
             android:permission="io.github.luiz_nast.ponte.permission.AGENDA" />
+
+        <!-- O ONNX Runtime traz um coletor de uso da Microsoft que liga (e carrega 36 MB) a cada abertura do app, até no toque do alarme: fora -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            android:exported="false"
+            tools:node="remove" />
     </application>
 </manifest>
