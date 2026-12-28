@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 // Estes números compensam o padding vertical de 8 dp da Linha (a maquete não tem) e o de 6 dp dos botões de texto; não são tokens do ui.md.
 private val FOLGA_DA_LINHA = 12.dp // cabeçalho "Chain" cede isto à 1ª linha; o campo da linha aberta sobe isto, colado ao cabeçalho
@@ -65,12 +66,15 @@ private val FOLGA_DO_BOTAO = 6.dp // padding horizontal dos botões da linha abe
 private val FOLGA_DO_REMOVE = 11.dp // vão antes do Remove: 12 não cabe nos 312 dp e quebraria o botão
 private val FOLGA_DO_ADD = 3.dp // "Add a step" desce isto abaixo da última linha
 
+/** Abre a lista dos objetos, com o [atual] marcado, e chama `aoEscolher` com o id escolhido. */
+typealias AbrirObjetos = (atual: String?, aoEscolher: (String) -> Unit) -> Unit
+
 /**
  * A [corrente] com tudo pra mexer nela; [onMudar] recebe a nova. [antes] é o vão acima do cabeçalho. No [teste] a etapa mostra o
  * que o teste toca de verdade ([meta]): tempos curtos fixos, sem campo do valor; só o Game, que vale o que o dono pôs, tem o campo.
  */
 @Composable
-fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, antes: Dp, teste: Boolean = false) {
+fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, onObjetos: AbrirObjetos, antes: Dp, teste: Boolean = false) {
     var aberta by remember { mutableStateOf<Int?>(null) }
     // Se a corrente muda no meio do arraste, o gesto morre sem onDragCancel: a chave solta a linha
     var arrastando by remember(corrente) { mutableStateOf<Int?>(null) }
@@ -97,7 +101,9 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
             modifier = Modifier.padding(start = Espaco.margem, top = Espaco.bloco, end = Espaco.margem, bottom = Espaco.medio - FOLGA_DO_ADD),
         )
     }
+    val objetos by Objetos.todos.collectAsStateWithLifecycle()
     corrente.forEachIndexed { i, etapa ->
+        val objeto = objetos.firstOrNull { it.id == etapa.objeto && !it.apagado }
         val ultima = i == corrente.lastIndex
         val noArraste = arrastando == i
         // A Walk pede dois tempos; logo depois de outra ele já saiu de casa, e o teste tem o prazo curto dele
@@ -147,11 +153,27 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
             ) {
                 Text(etapa.atividade.rotulo, style = tipo(MaterialTheme.typography.bodyLarge))
                 // aberta, o subtítulo segue completo ("10 phrases"): só a unidade ficaria como rótulo órfão acima do campo
-                Text(if (comPreparo) "${etapa.preparo} min to get ready, ${etapa.valor} to walk" else descricao(etapa, teste), style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
+                Text(
+                    when {
+                        etapa.atividade == Atividade.PHOTO -> objeto?.nome ?: "Object deleted: 30 phrases instead"
+                        comPreparo -> "${etapa.preparo} min to get ready, ${etapa.valor} to walk"
+                        else -> descricao(etapa, teste)
+                    }, style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
             }
             if (aberta == i) {
-                val editavel = !teste || etapa.atividade == Atividade.GAME
+                val editavel = etapa.atividade != Atividade.PHOTO && (!teste || etapa.atividade == Atividade.GAME)
                 fun mudar(nova: Etapa) = onMudar(corrente.toMutableList().also { l -> l[i] = nova })
+                if (etapa.atividade == Atividade.PHOTO) {
+                    Linha(onClick = { onObjetos(etapa.objeto) { mudar(etapa.copy(objeto = it)) } }, divisor = false, fim = { Seta() }) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Espaco.medio), verticalAlignment = Alignment.CenterVertically) {
+                            Miniatura(remember(etapa.objeto, objeto?.mudadoEm) { Objetos.foto(etapa.objeto) }, 48.dp)
+                            Column {
+                                Text(objeto?.nome ?: "Choose an object", style = tipo(MaterialTheme.typography.bodyLarge))
+                                objeto?.let { Text("${it.fotos.size} photos", style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2) }
+                            }
+                        }
+                    }
+                }
                 Linha(divisor = !ultima) {
                     // Na ordem em que acontecem, cada um com o nome ao lado; os botões descem pra linha de baixo
                     if (comPreparo) {
@@ -187,7 +209,13 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, ante
             // Medium (labelLarge), como o Save: o Chip da fundação herda o corpo Regular
             ProvideTextStyle(MaterialTheme.typography.labelLarge) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Espaco.conteudo)) {
-                    grupo.forEach { a -> Chip(a.rotulo, onClick = { onMudar(corrente + Etapa(a, a.padrao)) }, modifier = Modifier.weight(1f)) }
+                    grupo.forEach { a ->
+                        Chip(a.rotulo, modifier = Modifier.weight(1f), onClick = {
+                            // A Photo só entra na corrente com o objeto escolhido
+                            if (a == Atividade.PHOTO) onObjetos(null) { onMudar(corrente + Etapa(a, a.padrao, objeto = it)) }
+                            else onMudar(corrente + Etapa(a, a.padrao))
+                        })
+                    }
                     repeat(3 - grupo.size) { Spacer(Modifier.weight(1f)) }
                 }
             }

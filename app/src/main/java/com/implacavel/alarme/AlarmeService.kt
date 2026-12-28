@@ -30,6 +30,12 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 
+/** O que a tela da etapa Photo conta ao serviço. */
+enum class ResultadoDaFoto { RECONHECEU, RECUSOU, DEFEITO }
+
+/** O "Got it" fica tanto tempo na tela. */
+private const val TEMPO_DO_RECONHECIDO_MS = 2_000L
+
 /** A etapa da corrente que roda agora: a [etapa] e o [indice] dela na corrente do alarme (as telas leem isto). */
 data class EtapaAtual(val indice: Int, val etapa: Etapa)
 
@@ -95,6 +101,8 @@ class AlarmeService : Service() {
         private const val ACAO_CANCELAR_TESTE = "cancelar_teste"
         private const val ACAO_TROCAR_NA_CHUVA = "trocar_na_chuva"
         private const val ACAO_JOGAR = "jogar"
+        private const val ACAO_FOTO = "foto"
+        private const val EXTRA_RESULTADO = "resultado"
         private const val ACAO_JOGO_FALHOU = "jogo_falhou"
         private const val EXTRA_VOLUME = "volume"
         private const val EXTRA_ABERTA = "aberta"
@@ -292,6 +300,16 @@ class AlarmeService : Service() {
         /** A atividade da etapa que a tela do alarme mostra agora ([modoDaManha]); null na música, no bom dia e na comemoração. */
         fun atividadeAgora(): Atividade? = if (!silenciado.value || saudando.value || comemorando.value) null else etapa.value?.etapa?.atividade
 
+        private val _fotoAceita = MutableStateFlow(false)
+
+        /** A foto da etapa Photo foi reconhecida: a tela mostra o "Got it" até a próxima etapa. */
+        val fotoAceita: StateFlow<Boolean> = _fotoAceita.asStateFlow()
+
+        /** A tela da etapa Photo de índice [etapa] conta o que deu a foto, ou o defeito. */
+        fun foto(ctx: Context, etapa: Int, resultado: ResultadoDaFoto) {
+            ctx.startService(comando(ctx, ACAO_FOTO).putExtra(EXTRA_ETAPA, etapa).putExtra(EXTRA_RESULTADO, resultado.name))
+        }
+
         /** Toca o alarme em andamento (ou atualiza o que já toca). */
         fun tocar(ctx: Context) {
             // O wakelock do AlarmManager acaba com o onReceive: este segura o processador até o onStartCommand
@@ -407,6 +425,8 @@ class AlarmeService : Service() {
     private var passosAndados = 0 // os passos e os metros do andado: sobrevivem aos sentidos, que a música voltando desliga
     private var metrosAndados = 0.0
     private var mortes = 0 // mortes do jogo na etapa Game
+    private var recusas = 0 // fotos recusadas na etapa Photo
+    private var fotoMs = 0L // tempo na etapa Photo
     private var mapa: String? = null // o mapa da etapa Game (null = ainda não escolhido)
     private var pelaChuva = false // a etapa de agora foi escolhida na chuva ([trocarNaChuva])
     private var jogoJaCaiu = false // o jogo da etapa Game já quebrou uma vez ([jogoFalhou]); zera a cada etapa
@@ -496,6 +516,8 @@ class AlarmeService : Service() {
             mortes = mortes,
             mapa = mapa,
             pelaChuva = pelaChuva,
+            recusas = recusas,
+            fotoMs = fotoMs,
         )
         if (p != progressoGravado) {
             Ajustes.progresso = p
@@ -519,6 +541,8 @@ class AlarmeService : Service() {
         mortes = p.mortes
         mapa = p.mapa
         pelaChuva = p.pelaChuva
+        recusas = p.recusas
+        fotoMs = p.fotoMs
         prazoAte = p.prazoRestanteMs?.let { SystemClock.elapsedRealtime() + it } ?: 0L
         progressoGravado = p
     }
@@ -636,6 +660,7 @@ class AlarmeService : Service() {
             acao == ACAO_ONDAS -> ondas(intent.getBooleanExtra(EXTRA_LIGADAS, true))
             acao == ACAO_TROCAR_NA_CHUVA -> trocarNaChuva(intent.getStringExtra(EXTRA_ATIVIDADE))
             acao == ACAO_JOGO_FALHOU -> jogoFalhou(intent.getIntExtra(EXTRA_ETAPA, -1), intent.getStringExtra(EXTRA_MAPA))
+            acao == ACAO_FOTO -> fotoTirada(intent.getIntExtra(EXTRA_ETAPA, -1), ResultadoDaFoto.valueOf(intent.getStringExtra(EXTRA_RESULTADO)!!))
             acao == ACAO_JOGAR -> jogou(intent.getIntExtra(EXTRA_ETAPA, -1), intent.getIntExtra(EXTRA_MORTES, 0), intent.getBooleanExtra(EXTRA_ANDANDO, false))
             // Os botões de etapa e de cancelar só existem na tela de um alarme de teste; um comando atrasado não mexe num alarme de verdade
             acao == ACAO_ETAPA -> if (alarme.deTeste) irPraEtapa(intent.getIntExtra(EXTRA_ETAPA, -1))
@@ -667,6 +692,7 @@ class AlarmeService : Service() {
         _silenciado.value = false
         _saudando.value = false
         _comemorando.value = false
+        _fotoAceita.value = false
         _duracaoMs.value = 0
         _verificacao.value = null
         _olhado.value = 0
@@ -874,11 +900,52 @@ class AlarmeService : Service() {
         iniciarEscada()
         when (atual.etapa.atividade) {
             Atividade.CAMERA -> comecarCamera()
+            Atividade.PHOTO -> comecarFoto(atual.etapa)
             Atividade.REPEAT -> iniciarVerificacao()
             Atividade.TALK -> iniciarTalk()
             Atividade.WALK -> irPraCaminhada()
             Atividade.GAME -> comecarJogo()
         }
+    }
+
+    /** Sem o objeto, sem a permissão, ou se o app já caiu ou foi morto sem memória neste alarme (a rede é nativa e pesada), nem começa. */
+    private fun comecarFoto(etapa: Etapa) {
+        val em = Ajustes.emAndamento
+        if (Objetos.achar(etapa.objeto) == null || !Poder.CAMERA.liberado(this) || em != null && saiuSozinhoDesde(em.desde)) return desistirDaFoto()
+        handler.reagendar(tiqueDaFoto, 1_000)
+    }
+
+    private val tiqueDaFoto = object : Runnable {
+        override fun run() {
+            fotoMs += 1_000
+            if (desisteDaFoto(recusas, fotoMs)) desistirDaFoto() else handler.postDelayed(this, 1_000)
+        }
+    }
+
+    private val depoisDaFoto = Runnable { proximaEtapa() }
+
+    private fun fotoTirada(etapa: Int, resultado: ResultadoDaFoto) {
+        // um aviso atrasado (outra etapa, a música de volta) não vale
+        if (atividade() != Atividade.PHOTO || etapa != posicao || !_silenciado.value || _saudando.value || _fotoAceita.value) return
+        fez = true
+        when (resultado) {
+            ResultadoDaFoto.RECONHECEU -> {
+                Log.i(TAG, "Photo: reconhecida")
+                handler.removeCallbacks(tiqueDaFoto)
+                _fotoAceita.value = true
+                handler.postDelayed(depoisDaFoto, TEMPO_DO_RECONHECIDO_MS)
+            }
+            ResultadoDaFoto.RECUSOU -> if (desisteDaFoto(++recusas, fotoMs)) desistirDaFoto() else salvarProgresso()
+            ResultadoDaFoto.DEFEITO -> desistirDaFoto()
+        }
+    }
+
+    /** A Photo não vai sair: viram frases, e o alarme nunca fica preso nela. */
+    private fun desistirDaFoto() {
+        Log.w(TAG, "Photo: $recusas recusas, ${fotoMs / 1000} s; vira ${NO_LUGAR_DA_FOTO.valor} frases")
+        handler.removeCallbacks(tiqueDaFoto)
+        substituirEtapa(NO_LUGAR_DA_FOTO)
+        comecarEtapa()
     }
 
     /** A etapa de agora está cumprida: ela para e a próxima começa do zero. */
@@ -2002,6 +2069,9 @@ class AlarmeService : Service() {
         voz?.cancelar()
         pararOuvinteDaFrase()
         desligarCamera()
+        handler.removeCallbacks(tiqueDaFoto)
+        handler.removeCallbacks(depoisDaFoto)
+        _fotoAceita.value = false
         handler.removeCallbacks(fimDasOndas)
         sirene.ondas(false)
         desligarSentidos(comGps = desligarGps)
@@ -2045,6 +2115,8 @@ class AlarmeService : Service() {
         passosAndados = 0
         metrosAndados = 0.0
         mortes = 0
+        recusas = 0
+        fotoMs = 0
         mapa = null
         jogoJaCaiu = false
         pelaChuva = false

@@ -144,7 +144,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                         Text("New voice", style = MaterialTheme.typography.bodyLarge)
                     }
                     LinhaQueAbre("Test a chain", "Run a chain with short times", onTeste, divisor = true)
-                    val testes = listOf(Atividade.GAME) + (Atividade.entries - Atividade.GAME)
+                    val testes = listOf(Atividade.GAME) + (Atividade.entries - Atividade.GAME - Atividade.PHOTO) // a Photo precisa de um objeto: só na corrente
                     testes.forEach { atividade ->
                         Linha(
                             onClick = { testar(atividade) },

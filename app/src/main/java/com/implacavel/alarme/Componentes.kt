@@ -97,12 +97,13 @@ fun Nota(texto: String, topo: Dp = Espaco.conteudo, estilo: TextStyle = Material
 
 /** O botão cheio (Save, Run test, Done): 48 dp de altura (56 no Done), a largura do que o contém; o único cheio da tela. */
 @Composable
-fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, altura: Dp = 48.dp) {
+fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, altura: Dp = 48.dp, habilitado: Boolean = true) {
     Button(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().height(altura),
+        enabled = habilitado,
+        modifier = modifier.fillMaxWidth().heightIn(min = altura),
         shape = MaterialTheme.shapes.small,
-        colors = ButtonDefaults.buttonColors(containerColor = Cores.destaque, contentColor = Cores.sobreDestaque),
+        colors = ButtonDefaults.buttonColors(containerColor = Cores.destaque, contentColor = Cores.sobreDestaque, disabledContainerColor = Cores.linha, disabledContentColor = Cores.tinta3),
     ) { Text(texto) }
 }
 

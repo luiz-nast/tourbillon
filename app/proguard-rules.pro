@@ -13,3 +13,6 @@
 
 # O ouvido local (sherpa-onnx): a parte nativa lê os campos das classes de configuração pelo nome (JNI)
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+
+# O ONNX Runtime (Rede.kt): o lado nativo acha as classes pelo nome
+-keep class ai.onnxruntime.** { *; }

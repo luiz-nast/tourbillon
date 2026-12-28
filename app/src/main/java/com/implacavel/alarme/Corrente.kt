@@ -39,6 +39,7 @@ val CORRENTE_DO_TESTE_PADRAO = listOf(Atividade.CAMERA, Atividade.REPEAT, Ativid
 /** O que cada etapa pede: [padrao] e [rotulo] (a interface é em inglês). O valor é minutos, frases ou mortes ([unidade]). */
 enum class Atividade(val padrao: Int, val rotulo: String, val unidade: String) {
     CAMERA(20, "Camera", "min"),
+    PHOTO(1, "Photo", "photo"),
     REPEAT(10, "Repeat", "phrases"),
     TALK(8, "Talk", "min"),
     WALK(8, "Walk", "min"),
@@ -48,18 +49,36 @@ enum class Atividade(val padrao: Int, val rotulo: String, val unidade: String) {
 /** A faixa do valor de qualquer etapa: sem teto baixo, 1000 frases vale. */
 val FAIXA_DA_ETAPA = 1..9999
 
-/** Uma etapa da corrente: a [atividade] e o [valor] dela, sempre dentro de [FAIXA_DA_ETAPA]. O [preparo] (min, [FAIXA_DO_PREPARO]) só vale na Walk. */
-data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PREPARO_PADRAO) {
-    fun paraJson(): JSONObject = JSONObject().put("a", atividade.name).put("v", valor).apply { if (atividade == Atividade.WALK) put("p", preparo) }
+/** Uma etapa da corrente: a [atividade] e o [valor] dela, sempre dentro de [FAIXA_DA_ETAPA]. O [preparo] (min, [FAIXA_DO_PREPARO]) só vale na Walk; o [objeto] (o id dele), na Photo. */
+data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PREPARO_PADRAO, val objeto: String = "") {
+    fun paraJson(): JSONObject = JSONObject().put("a", atividade.name).put("v", valor).apply {
+        if (atividade == Atividade.WALK) put("p", preparo)
+        if (atividade == Atividade.PHOTO) put("o", objeto)
+    }
+
+    /** "Camera 20 min", como nas listas; a Photo não tem número. */
+    fun emTexto() = if (atividade == Atividade.PHOTO) atividade.rotulo else "${atividade.rotulo} $valor ${atividade.unidade}"
 
     companion object {
         /** De um JSON gravado; nome desconhecido dá null (a etapa é ignorada) e valor fora da faixa é ajustado. */
         fun deJson(o: JSONObject): Etapa? {
             val atividade = Atividade.entries.firstOrNull { it.name == o.optString("a") } ?: return null
-            return Etapa(atividade, o.optInt("v", atividade.padrao).coerceIn(FAIXA_DA_ETAPA), o.optInt("p", PREPARO_PADRAO).coerceIn(FAIXA_DO_PREPARO))
+            return Etapa(atividade, o.optInt("v", atividade.padrao).coerceIn(FAIXA_DA_ETAPA), o.optInt("p", PREPARO_PADRAO).coerceIn(FAIXA_DO_PREPARO), o.optString("o"))
         }
     }
 }
+
+/** A Photo desiste com tantas recusas ou tanto tempo na etapa: o alarme nunca fica preso num objeto. */
+const val RECUSAS_DA_FOTO = 5
+const val PRAZO_DA_FOTO_MS = 3 * 60_000L
+
+/** O que toma o lugar da Photo que desistiu, quebrou ou perdeu o objeto. */
+val NO_LUGAR_DA_FOTO = Etapa(Atividade.REPEAT, 30)
+
+fun desisteDaFoto(recusas: Int, naEtapaMs: Long) = recusas >= RECUSAS_DA_FOTO || naEtapaMs >= PRAZO_DA_FOTO_MS
+
+/** Estimativa da duração: achar o objeto e acertar a foto leva isto. */
+const val MS_DA_FOTO = 60_000L
 
 /** A Walk de [valor] min que toma o lugar da etapa [indice] (a Talk sem a IA, o Game que caiu): o preparo é o da Walk seguinte, que não terá outro. */
 fun walkNoLugar(corrente: List<Etapa>, indice: Int, valor: Int) =
@@ -113,6 +132,7 @@ fun meta(etapa: Etapa, teste: Boolean): Long = when (etapa.atividade) {
     Atividade.REPEAT -> if (teste) FRASES_TESTE else etapa.valor.toLong()
     Atividade.TALK -> if (teste) CONVERSA_TESTE_MS else minutos(etapa.valor)
     Atividade.WALK -> if (teste) CAMINHADA_TESTE_MS else minutos(etapa.valor)
+    Atividade.PHOTO -> 1L
     Atividade.GAME -> etapa.valor.toLong() // no teste também: o dono joga de verdade, o "Cancel test" encerra
 }
 
@@ -130,6 +150,7 @@ fun duracaoEstimadaMs(etapas: List<Etapa>): Long = etapas.withIndex().sumOf { (i
     when (etapa.atividade) {
         Atividade.CAMERA, Atividade.TALK -> minutos(etapa.valor)
         Atividade.WALK -> minutos(etapa.valor) + if (etapas.getOrNull(i - 1)?.atividade == Atividade.WALK) 0L else minutos(etapa.preparo)
+        Atividade.PHOTO -> MS_DA_FOTO
         Atividade.REPEAT -> etapa.valor * MS_POR_FRASE
         Atividade.GAME -> etapa.valor * MS_POR_MORTE
     }

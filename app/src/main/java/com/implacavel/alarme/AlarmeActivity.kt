@@ -151,6 +151,7 @@ private fun TelaAlarme(alarme: Alarme) {
     val duracao by AlarmeService.duracaoMs.collectAsStateWithLifecycle()
     val aviso by AlarmeService.avisoDaEscada.collectAsStateWithLifecycle()
     val desbloqueado = celularDesbloqueado()
+    val fotoAceita by AlarmeService.fotoAceita.collectAsStateWithLifecycle()
     val agora = agoraACada(1_000)
     val relogio = relogioACada(1_000)
     // O GPS e o acelerômetro da caminhada são do serviço (ligados no STOP: durante a conversa o GPS já acerta a mira)
@@ -216,6 +217,10 @@ private fun TelaAlarme(alarme: Alarme) {
                 }
             }
             partida != null -> partida?.let { key(etapa?.indice, it.mapa) { EtapaJogo(it, alarme, noTeste != null) } } // uma view por etapa: duas Game seguidas não dividem as mortes
+            etapa?.etapa?.atividade == Atividade.PHOTO -> etapa?.let { e ->
+                if (fotoAceita) TelaDoReconhecido(e.etapa.objeto, alarme.corrente.getOrNull(e.indice + 1)?.atividade)
+                else pagina(PosicaoDoHeroi.AtePe) { key(e) { EtapaFoto(e, aviso) } }
+            }
             naCamera -> EtapaOlhar(
                 metaMs = metaCamera,
                 onDefeito = { AlarmeService.encerrarSemMissao(ctx) },

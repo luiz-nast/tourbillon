@@ -270,6 +270,7 @@ fun EtapaSaudacao(hora: Int, proxima: Atividade?) {
         Text("It's time for the activity check", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
         val aviso = when (proxima) {
             Atividade.CAMERA -> "The camera starts soon"
+            Atividade.PHOTO -> "Get your object"
             Atividade.REPEAT -> "The phrases start soon"
             Atividade.TALK, Atividade.WALK -> "Preparing the morning…"
             else -> ""
@@ -360,7 +361,7 @@ fun EtapaFim(alarme: Alarme, duracaoMs: Long, onFeito: () -> Unit) {
                 alarme.corrente.forEach {
                     Row(Modifier.height(48.dp), horizontalArrangement = Arrangement.spacedBy(Espaco.conteudo), verticalAlignment = Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_visto), contentDescription = null, modifier = Modifier.size(24.dp), tint = Cores.tinta)
-                        Text("${it.atividade.rotulo} ${if (alarme.deTeste) descricao(it, true) else "${it.valor} ${it.atividade.unidade}"}", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta)
+                        Text(if (alarme.deTeste && it.atividade != Atividade.PHOTO) "${it.atividade.rotulo} ${descricao(it, true)}" else it.emTexto(), style = MaterialTheme.typography.bodyLarge, color = Cores.tinta)
                     }
                 }
             }

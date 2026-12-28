@@ -140,6 +140,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
         val atual = resto.firstOrNull()
         val feito = when (atual?.atividade) {
             Atividade.CAMERA -> p.olhadoMs
+            Atividade.PHOTO -> p.fotoMs
             Atividade.REPEAT -> p.frasesFeitas * MS_POR_FRASE
             Atividade.TALK -> p.conversadoMs
             Atividade.WALK -> p.andadoMs + minutos(atual.preparo).let { it - (p.prazoRestanteMs ?: it) } // o prazo que já passou também conta
@@ -220,6 +221,8 @@ data class Progresso(
     val mortes: Int = 0,
     val mapa: String? = null,
     val pelaChuva: Boolean = false, // a etapa de agora é a que ele escolheu no lugar da Walk, na chuva
+    val recusas: Int = 0, // fotos recusadas na Photo, e o tempo nela
+    val fotoMs: Long = 0,
 ) {
     fun paraJson(): JSONObject = JSONObject()
         .put("desde", desde)
@@ -231,6 +234,8 @@ data class Progresso(
         .put("andadoMs", andadoMs)
         .put("mortes", mortes)
         .put("pelaChuva", pelaChuva)
+        .put("recusas", recusas)
+        .put("fotoMs", fotoMs)
         .apply {
             prazoRestanteMs?.let { put("prazoRestanteMs", it) }
             mapa?.let { put("mapa", it) }
@@ -249,6 +254,8 @@ data class Progresso(
             mortes = o.optInt("mortes"),
             mapa = o.optString("mapa").ifEmpty { null },
             pelaChuva = o.optBoolean("pelaChuva"),
+            recusas = o.optInt("recusas"),
+            fotoMs = o.optLong("fotoMs"),
         )
     }
 }

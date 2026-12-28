@@ -35,6 +35,7 @@ class App : Application() {
         runCatching { Ajustes.carregar(this) }.onFailure { Log.e(TAG, "Ajustes: leitura falhou, o que faltou fica no de começo", it) }
         Alarmes.carregar(this)
         Sons.carregar(this)
+        Objetos.carregar(this)
         Notificacoes.criarCanal(this)
         // O processo morreu com um alarme tocando (celular desligado, app encerrado ou caído): ele volta na hora, e a
         // missão continua de onde estava ([Ajustes.progresso]). Um teste não volta: o dono desligou o celular pra fugir
