@@ -110,10 +110,20 @@ fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) { Text(texto) }
 }
 
-/** O botão de texto de 48 dp (Cancel, Got it, Discard): [cor] da palavra. O "Delete alarm" é do editor. */
+/** O botão de texto de 48 dp (Cancel, Got it, Discard): [cor] da palavra. */
 @Composable
 fun BotaoDeTexto(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, cor: Color = Cores.tinta) {
     TextButton(onClick = onClick, modifier = modifier.height(48.dp), colors = ButtonDefaults.textButtonColors(contentColor = cor)) {
+        Text(texto)
+    }
+}
+
+/** O "Delete alarm" e o "Delete object": a lixeira e o texto, sem recuo; o lugar e a altura vêm no [modifier]. */
+@Composable
+fun BotaoDeApagar(texto: String, onClick: () -> Unit, modifier: Modifier) {
+    TextButton(onClick, modifier, contentPadding = PaddingValues(0.dp), colors = ButtonDefaults.textButtonColors(contentColor = Cores.tinta2)) {
+        Icon(painterResource(R.drawable.ic_lixeira), contentDescription = null, Modifier.size(24.dp))
+        Spacer(Modifier.width(Espaco.pequeno))
         Text(texto)
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -27,19 +26,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -185,16 +181,7 @@ private fun TelaDoObjeto(o: Objeto, onApagar: (Objeto) -> Unit, onVoltar: () -> 
                 Text("${o.fotos.size} photos", style = tipo(MaterialTheme.typography.bodySmall), color = Cores.tinta2)
             }
             Fitas(remember(o.id, o.mudadoEm) { List(o.fotos.size) { Objetos.foto(o.id, it) } }, o.fotos.size, Modifier.padding(horizontal = Espaco.margem))
-            TextButton(
-                { confirmando = true },
-                Modifier.padding(start = Espaco.margem, top = Espaco.bloco).heightIn(min = 48.dp),
-                contentPadding = PaddingValues(0.dp),
-                colors = ButtonDefaults.textButtonColors(contentColor = Cores.tinta2),
-            ) {
-                Icon(painterResource(R.drawable.ic_lixeira), contentDescription = null, Modifier.size(24.dp))
-                Spacer(Modifier.width(Espaco.pequeno))
-                Text("Delete object")
-            }
+            BotaoDeApagar("Delete object", { confirmando = true }, Modifier.padding(start = Espaco.margem, top = Espaco.bloco).heightIn(min = 48.dp))
         }
         RodapeFixo("Save", ::salvar)
     }
