@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -27,12 +25,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.Typography
@@ -130,16 +126,7 @@ fun TelaDoEditor(
             EditorDaCorrente(corrente, { corrente = it }, onObjetos, antes = FOLGA_DO_CABECALHO)
             if (!novo) {
                 // como o .tbtn da maquete: sem recuo, a lixeira 3 dp à esquerda (ajuste óptico) e 8 dp até o texto
-                TextButton(
-                    { excluindo = true },
-                    Modifier.padding(start = Espaco.margem, top = Espaco.conteudo).offset(x = -FOLGA_DA_LIXEIRA).height(48.dp),
-                    contentPadding = PaddingValues(0.dp),
-                    colors = ButtonDefaults.textButtonColors(contentColor = Cores.tinta2),
-                ) {
-                    Icon(painterResource(R.drawable.ic_lixeira), contentDescription = null, Modifier.size(24.dp))
-                    Spacer(Modifier.width(Espaco.pequeno))
-                    Text("Delete alarm")
-                }
+                BotaoDeApagar("Delete alarm", { excluindo = true }, Modifier.padding(start = Espaco.margem, top = Espaco.conteudo).offset(x = -FOLGA_DA_LIXEIRA).height(48.dp))
             }
         }
         RodapeFixo("Save") {
@@ -160,7 +147,6 @@ fun TelaDoEditor(
             onFechar = { excluindo = false },
             topo = 202.dp,
             confirmar = { BotaoDeTexto("Delete", onExcluir, cor = Cores.destaque) },
-            cancelar = { BotaoDeTexto("Cancel", { excluindo = false }) },
         ) { Text("${base.nome} at ${base.horario} will be removed.") }
     }
     if (descartando) {
@@ -168,7 +154,6 @@ fun TelaDoEditor(
             "Discard changes?",
             onFechar = { descartando = false },
             confirmar = { BotaoDeTexto("Discard", onCancelar, cor = Cores.destaque) },
-            cancelar = { BotaoDeTexto("Cancel", { descartando = false }) },
         ) { Text("Your changes will be lost.") }
     }
 }
@@ -201,7 +186,6 @@ private fun EscolhaDaHora(hora: Int, minuto: Int, onFechar: () -> Unit, onEscolh
         "Time",
         onFechar = onFechar,
         confirmar = { BotaoDeTexto("OK", { onEscolher(relogio.hour, relogio.minute) }) },
-        cancelar = { BotaoDeTexto("Cancel", onFechar) },
     ) {
         // Os campos do Material 3 pedem o tipo dele (o display de 96 sp deste app não cabe)
         MaterialTheme(colorScheme = MaterialTheme.colorScheme, typography = Typography(), shapes = MaterialTheme.shapes) { TimeInput(state = relogio, colors = TimePickerDefaults.colors(timeSelectorUnselectedContainerColor = Cores.fundo)) }

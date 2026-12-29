@@ -34,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A linha de 72 dp (cresce com o conteúdo): o [conteudo] à esquerda e o [fim] (interruptor, seta, alça) em x=336. O divisor
@@ -107,10 +110,20 @@ fun BotaoCheio(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) { Text(texto) }
 }
 
-/** O botão de texto de 48 dp (Cancel, Got it, Discard): [cor] da palavra. O "Delete alarm" é do editor. */
+/** O botão de texto de 48 dp (Cancel, Got it, Discard): [cor] da palavra. */
 @Composable
 fun BotaoDeTexto(texto: String, onClick: () -> Unit, modifier: Modifier = Modifier, cor: Color = Cores.tinta) {
     TextButton(onClick = onClick, modifier = modifier.height(48.dp), colors = ButtonDefaults.textButtonColors(contentColor = cor)) {
+        Text(texto)
+    }
+}
+
+/** O "Delete alarm" e o "Delete object": a lixeira e o texto, sem recuo; o lugar e a altura vêm no [modifier]. */
+@Composable
+fun BotaoDeApagar(texto: String, onClick: () -> Unit, modifier: Modifier) {
+    TextButton(onClick, modifier, contentPadding = PaddingValues(0.dp), colors = ButtonDefaults.textButtonColors(contentColor = Cores.tinta2)) {
+        Icon(painterResource(R.drawable.ic_lixeira), contentDescription = null, Modifier.size(24.dp))
+        Spacer(Modifier.width(Espaco.pequeno))
         Text(texto)
     }
 }
@@ -146,10 +159,10 @@ private val ALTURA_PARA_FIXAR_NO_ALTO = 560.dp
 /**
  * O diálogo como a maquete o desenha: de 24 a W-24 (sem a largura padrão da plataforma), o scrim de tinta
  * a 32% (o escurecimento da janela é preto) e o texto do botão da direita alinhado à coluna de 24. O [conteudo] rola se não couber,
- * com os botões sempre à vista. [topo] (além da barra do sistema de 24 e da margem de 24: y da maquete menos 48) fixa o diálogo no alto, como na maquete; sem ele, ou em tela baixa, fica centrado.
+ * com os botões sempre à vista; o "Cancel" faz o mesmo que o toque fora ([onFechar]). [topo] (além da barra do sistema de 24 e da margem de 24: y da maquete menos 48) fixa o diálogo no alto, como na maquete; sem ele, ou em tela baixa, fica centrado.
  */
 @Composable
-fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> Unit, cancelar: (@Composable () -> Unit)? = null, topo: Dp? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> Unit = {}, cancelar: Boolean = true, topo: Dp? = null, conteudo: @Composable ColumnScope.() -> Unit) {
     // Dialog, não BasicAlertDialog: este limita o conteúdo a 560 dp e o scrim não cobriria a tela deitada
     Dialog(onFechar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
@@ -167,7 +180,7 @@ fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> U
                     }
                     // o botão de texto tem 12 dp de respiro de cada lado: o offset leva o texto do último à coluna de 24 e a 36 do fundo
                     Row(Modifier.fillMaxWidth().offset(Espaco.conteudo, Espaco.conteudo), horizontalArrangement = Arrangement.End) {
-                        cancelar?.invoke()
+                        if (cancelar) BotaoDeTexto("Cancel", onFechar)
                         confirmar()
                     }
                 }
@@ -224,6 +237,12 @@ fun FaixaDeAviso(estado: SnackbarHostState, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** O "Deleted." com "Undo", por 5 s (sem o limite, ficaria até o dono tocar): true se ele desfez. */
+suspend fun SnackbarHostState.desfez(): Boolean {
+    currentSnackbarData?.dismiss() // o 2º aviso não espera a vez do 1º (a espera comeria os 5 s dele)
+    return withTimeoutOrNull(5_000) { showSnackbar("Deleted.", "Undo", duration = SnackbarDuration.Indefinite) } == SnackbarResult.ActionPerformed
 }
 
 /** O interruptor do design (com [onMudou] nulo, quem o contém é que reage ao toque, como a linha do "Ring first"): ligado, trilho em tinta e a bolinha branca com o visto; desligado, trilho no fundo com contorno de 2 dp. */

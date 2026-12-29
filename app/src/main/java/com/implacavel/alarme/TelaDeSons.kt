@@ -129,7 +129,6 @@ fun TelaDeSons(escolhido: String?, onEscolher: (String?) -> Unit, paraUmAlarme: 
                     removendo = null
                 }, cor = Cores.destaque)
             },
-            cancelar = { BotaoDeTexto("Cancel", { removendo = null }) },
         ) {
             Text(
                 "${nomeDoSom(som.nome, nomes)} will be removed from the app." + when {
