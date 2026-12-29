@@ -34,8 +34,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A linha de 72 dp (cresce com o conteúdo): o [conteudo] à esquerda e o [fim] (interruptor, seta, alça) em x=336. O divisor
@@ -224,6 +227,12 @@ fun FaixaDeAviso(estado: SnackbarHostState, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** O "Deleted." com "Undo", por 5 s (sem o limite, ficaria até o dono tocar): true se ele desfez. */
+suspend fun SnackbarHostState.desfez(): Boolean {
+    currentSnackbarData?.dismiss() // o 2º aviso não espera a vez do 1º (a espera comeria os 5 s dele)
+    return withTimeoutOrNull(5_000) { showSnackbar("Deleted.", "Undo", duration = SnackbarDuration.Indefinite) } == SnackbarResult.ActionPerformed
 }
 
 /** O interruptor do design (com [onMudou] nulo, quem o contém é que reage ao toque, como a linha do "Ring first"): ligado, trilho em tinta e a bolinha branca com o visto; desligado, trilho no fundo com contorno de 2 dp. */

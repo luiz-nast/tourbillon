@@ -37,9 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,7 +74,6 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val MAX_NOME_DO_OBJETO = 40
 
@@ -102,10 +99,8 @@ fun TelaDosObjetos(escolhido: String?, onEscolher: (String) -> Unit, onVoltar: (
         apagado = o
         editando = null
         escopo.launch {
-            avisos.currentSnackbarData?.dismiss() // o 2º aviso não espera a vez do 1º
-            val resposta = withTimeoutOrNull(5_000) { avisos.showSnackbar("Deleted.", "Undo", duration = SnackbarDuration.Indefinite) }
             // mudadoEm novo: o Chiron pode já ter puxado a lápide
-            if (resposta == SnackbarResult.ActionPerformed) Objetos.guardar(o.copy(mudadoEm = System.currentTimeMillis())) else Objetos.esvaziar(o.id)
+            if (avisos.desfez()) Objetos.guardar(o.copy(mudadoEm = System.currentTimeMillis())) else Objetos.esvaziar(o.id)
             if (apagado?.id == o.id) apagado = null
         }
     }

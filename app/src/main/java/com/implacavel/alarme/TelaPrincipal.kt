@@ -32,9 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +65,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -155,12 +152,9 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
         anterior = alarmes
         salvoEntre(antes, alarmes)?.let { escolhido = diaDoSalvo(it, semana, hoje, agora) }
         val excluido = excluidoEntre(antes, alarmes) ?: return@LaunchedEffect
-        // o snackbar de 5 s: sem o limite, ficaria até o dono tocar
         // no escopo da tela, não no efeito: outra mudança na lista nesses 5 s reinicia o efeito e não pode cancelar o desfazer
         escopo.launch {
-            avisos.currentSnackbarData?.dismiss() // o 2º aviso não espera a vez do 1º (a espera comeria os 5 s dele)
-            val resposta = withTimeoutOrNull(5_000) { avisos.showSnackbar("Deleted.", "Undo", duration = SnackbarDuration.Indefinite) }
-            if (resposta == SnackbarResult.ActionPerformed) {
+            if (avisos.desfez()) {
                 // um alarme criado nesses 5 s pode ter pegado o id do excluído: salvar com o mesmo id o apagaria
                 salvarEAgendar(ctx, if (Alarmes.buscar(excluido.id) == null) excluido else excluido.copy(id = Alarmes.novoId()))
                 anterior = Alarmes.lista.value // devolver não é salvar: a semana fica onde está
