@@ -164,7 +164,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
 @Composable
 private fun EscolhaDoMapa(atual: String?, onEscolher: (String?) -> Unit, onFechar: () -> Unit) {
     val opcoes = listOf<String?>(null) + Mapa.ids
-    Dialogo("Game map", onFechar, confirmar = { BotaoDeTexto("Cancel", onFechar) }) {
+    Dialogo("Game map", onFechar) {
         ProvideTextStyle(MaterialTheme.typography.labelLarge) {
             opcoes.chunked(2).forEach { par ->
                 Row(Modifier.padding(bottom = Espaco.conteudo), horizontalArrangement = Arrangement.spacedBy(Espaco.conteudo)) {

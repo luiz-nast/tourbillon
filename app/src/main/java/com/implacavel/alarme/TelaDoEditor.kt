@@ -160,7 +160,6 @@ fun TelaDoEditor(
             onFechar = { excluindo = false },
             topo = 202.dp,
             confirmar = { BotaoDeTexto("Delete", onExcluir, cor = Cores.destaque) },
-            cancelar = { BotaoDeTexto("Cancel", { excluindo = false }) },
         ) { Text("${base.nome} at ${base.horario} will be removed.") }
     }
     if (descartando) {
@@ -168,7 +167,6 @@ fun TelaDoEditor(
             "Discard changes?",
             onFechar = { descartando = false },
             confirmar = { BotaoDeTexto("Discard", onCancelar, cor = Cores.destaque) },
-            cancelar = { BotaoDeTexto("Cancel", { descartando = false }) },
         ) { Text("Your changes will be lost.") }
     }
 }
@@ -201,7 +199,6 @@ private fun EscolhaDaHora(hora: Int, minuto: Int, onFechar: () -> Unit, onEscolh
         "Time",
         onFechar = onFechar,
         confirmar = { BotaoDeTexto("OK", { onEscolher(relogio.hour, relogio.minute) }) },
-        cancelar = { BotaoDeTexto("Cancel", onFechar) },
     ) {
         // Os campos do Material 3 pedem o tipo dele (o display de 96 sp deste app não cabe)
         MaterialTheme(colorScheme = MaterialTheme.colorScheme, typography = Typography(), shapes = MaterialTheme.shapes) { TimeInput(state = relogio, colors = TimePickerDefaults.colors(timeSelectorUnselectedContainerColor = Cores.fundo)) }

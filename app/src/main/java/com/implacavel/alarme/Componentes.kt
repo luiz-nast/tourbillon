@@ -146,10 +146,10 @@ private val ALTURA_PARA_FIXAR_NO_ALTO = 560.dp
 /**
  * O diálogo como a maquete o desenha: de 24 a W-24 (sem a largura padrão da plataforma), o scrim de tinta
  * a 32% (o escurecimento da janela é preto) e o texto do botão da direita alinhado à coluna de 24. O [conteudo] rola se não couber,
- * com os botões sempre à vista. [topo] (além da barra do sistema de 24 e da margem de 24: y da maquete menos 48) fixa o diálogo no alto, como na maquete; sem ele, ou em tela baixa, fica centrado.
+ * com os botões sempre à vista; o "Cancel" faz o mesmo que o toque fora ([onFechar]). [topo] (além da barra do sistema de 24 e da margem de 24: y da maquete menos 48) fixa o diálogo no alto, como na maquete; sem ele, ou em tela baixa, fica centrado.
  */
 @Composable
-fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> Unit, cancelar: (@Composable () -> Unit)? = null, topo: Dp? = null, conteudo: @Composable ColumnScope.() -> Unit) {
+fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> Unit = {}, cancelar: Boolean = true, topo: Dp? = null, conteudo: @Composable ColumnScope.() -> Unit) {
     // Dialog, não BasicAlertDialog: este limita o conteúdo a 560 dp e o scrim não cobriria a tela deitada
     Dialog(onFechar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
@@ -167,7 +167,7 @@ fun Dialogo(titulo: String, onFechar: () -> Unit, confirmar: @Composable () -> U
                     }
                     // o botão de texto tem 12 dp de respiro de cada lado: o offset leva o texto do último à coluna de 24 e a 36 do fundo
                     Row(Modifier.fillMaxWidth().offset(Espaco.conteudo, Espaco.conteudo), horizontalArrangement = Arrangement.End) {
-                        cancelar?.invoke()
+                        if (cancelar) BotaoDeTexto("Cancel", onFechar)
                         confirmar()
                     }
                 }

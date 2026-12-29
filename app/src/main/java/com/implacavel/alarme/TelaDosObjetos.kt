@@ -208,7 +208,6 @@ private fun TelaDoObjeto(o: Objeto, onApagar: (Objeto) -> Unit, onVoltar: () -> 
             if (usam.isEmpty()) "Delete this object?" else "Delete ${o.nome}?",
             onFechar = { confirmando = false },
             confirmar = { BotaoDeTexto("Delete", { onApagar(o) }, cor = Cores.destaque) },
-            cancelar = { BotaoDeTexto("Cancel", { confirmando = false }) },
         ) {
             Text(
                 when (usam.size) {

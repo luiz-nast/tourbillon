@@ -252,7 +252,7 @@ fun TelaPrincipal(onEditar: (Alarme) -> Unit, onAjustes: () -> Unit) = ComLinhaI
 /** Os lembretes de remédio que saíram da lista na migração: uma vez só, até o "Got it" (sem outra saída: não se fecha tocando fora). */
 @Composable
 private fun DialogoDoRemedio(avisos: List<AvisoDeRemedio>) {
-    Dialogo("Medicine reminders moved", onFechar = {}, topo = 184.dp, confirmar = { BotaoDeTexto("Got it", Ajustes::descartarAvisosDeRemedio) }) {
+    Dialogo("Medicine reminders moved", onFechar = {}, cancelar = false, topo = 184.dp, confirmar = { BotaoDeTexto("Got it", Ajustes::descartarAvisosDeRemedio) }) {
         Text("Tourbillon no longer sends medicine reminders. Recreate them in Chiron.")
         Spacer(Modifier.height(Espaco.bloco))
         avisos.forEachIndexed { i, aviso ->
