@@ -87,13 +87,13 @@ object Ajustes {
     /** O volume da música dos despertadores ([VolumeDaSubida]), escolhido em Settings. */
     val volumeDaMusica: StateFlow<VolumeDaSubida> = _volumeDaMusica.asStateFlow()
 
-    fun escolherVolumeDaMusica(novos: VolumeDaSubida) {
-        val t = novos.ajustado()
+    fun escolherVolumeDaMusica(novo: VolumeDaSubida) {
+        val v = novo.ajustado()
         prefs.edit {
-            putFloat("volumeInicio", t.volumeInicio)
-            putFloat("volumeFim", t.volumeFim)
+            putFloat("volumeInicio", v.volumeInicio)
+            putFloat("volumeFim", v.volumeFim)
         }
-        _volumeDaMusica.value = t
+        _volumeDaMusica.value = v
     }
 
     /**

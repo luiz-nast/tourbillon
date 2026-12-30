@@ -1,5 +1,5 @@
 // Telas do alarme, mostradas pela AlarmeActivity: FALAR: dizer "stop" (a música para); depois dela, a SAUDAÇÃO falada
-// (Saudacao.kt) e as etapas da corrente: OLHAR (a câmera de olhos abertos até fechar o anel, com o YouTube ao lado,
+// (Saudacao.kt) e as etapas da corrente: OLHAR (a câmera de olhos abertos até completar o tempo, com o YouTube ao lado,
 // PaginaYoutube.kt, e a câmera numa bolinha por cima dele), a REPETIÇÃO das frases, a CONVERSA com a IA e a caminhada
 // (em Caminhada.kt), e a COMEMORAÇÃO no fim. Logo depois de o celular reiniciar, antes do primeiro desbloqueio, vem antes a
 // etapa DESBLOQUEAR. Cada uma desenha só o herói: a casca (topo, rodapé, pop-up do degrau) é da AlarmeActivity. As
@@ -165,7 +165,7 @@ fun EtapaDesbloquear(alarme: Alarme, agora: ZonedDateTime) {
 /**
  * Antes da corrente: ouvir "stop" ([TelaDoAlarmeTocando]). Sem reconhecimento de voz disponível, aparece um botão no lugar; ele só
  * cala a música e passa pra corrente, que continua obrigatória. Se a pessoa já tinha olhado
- * um tanto (e saiu da tela), mostra quanto falta dos [metaMs]: o anel continua de onde parou.
+ * um tanto (e saiu da tela), mostra quanto falta dos [metaMs]: o tempo de olhos abertos continua de onde parou.
  */
 @Composable
 fun EtapaFalar(alarme: Alarme, agora: ZonedDateTime, metaMs: Long, onStop: () -> Unit) {
@@ -379,7 +379,7 @@ fun EtapaFim(alarme: Alarme, duracaoMs: Long, onFeito: () -> Unit) {
 /**
  * A etapa Camera, só a tela: a [camera] do serviço, cheia, com o progresso de olhos abertos ([AlarmeService.olhado], somado lá a
  * cada [PASSO_DA_CAMERA_MS] com a [leituraDaCamera]) até somar [metaMs] na barra do rodapé da casca e no anel da bolha do
- * YouTube. Sem olhar, o anel só para: os bipes são da escada de lá, e o anel nunca desce. Tudo segue com a tela fechada;
+ * YouTube. Sem olhar, o tempo só para: os bipes são da escada de lá, e nunca desce. Tudo segue com a tela fechada;
  * com ela aberta, a imagem aparece.
  *
  * Tocando na bolha do YouTube ou deslizando pra direita, a página do [youtube]: a câmera vira uma bolinha no canto
@@ -411,11 +411,11 @@ fun EtapaOlhar(
         pagina(PosicaoDoHeroi.Centro) { AvisoComBotao("The camera is not working.", "Turn off", onClick = onDefeito) }
         return
     }
-    // A câmera, o anel e a escada de bipes são do serviço (seguem com a tela fechada): aqui só se desenha
+    // A câmera, o tempo e a escada de bipes são do serviço (seguem com a tela fechada): aqui só se desenha
     val agora = relogioACada(500)
     val olhadoMs by AlarmeService.olhado.collectAsStateWithLifecycle()
     val aviso by AlarmeService.avisoDaEscada.collectAsStateWithLifecycle()
-    // Câmera travada vale como sem rosto: imagem velha não enche o anel (o serviço faz a mesma conta)
+    // Câmera travada vale como sem rosto: imagem velha não conta tempo (o serviço faz a mesma conta)
     val velha = agora - leituraDaCamera.quando > QUADRO_VELHO_MS
     val leitura = if (velha) Leitura.SEM_ROSTO else leituraDaCamera.leitura
     // Problema: o ícone e o texto na tinta, e o texto em Medium, como na Walk

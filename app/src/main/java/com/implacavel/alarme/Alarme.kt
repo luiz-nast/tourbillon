@@ -151,7 +151,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
     }
 
     /**
-     * Volume de alarme em [agoraMs] (epoch), numa escala até [maximo], pela subida do alarme ([subida]: a dos
+     * Volume de alarme em [agoraMs] (epoch), numa escala até [maximo], pela subida do alarme ([subida]: a do
      * [volumeDaMusica] gravado; num teste, [SUBIDA_ALARME], a de sempre, pra um teste em casa nunca tocar alto) desde que tocou ([desde]); no fim dela, fica lá. Depois de o app cair, continua de onde estava.
      * Relógio que voltou (antes de [desde]) conta como subida feita: o volume só sobe. A Sirene põe o volume nele no
      * começo e não deixa abaixar dele (subir pode).

@@ -145,7 +145,7 @@ class AlarmeService : Service() {
         /** Se os sons do fim travarem, o alarme termina assim mesmo depois disso. */
         private const val COMEMORACAO_MAX_MS = 20_000L
 
-        /** Se a voz travar, a câmera começa assim mesmo depois disso. */
+        /** Se a voz travar, a etapa começa assim mesmo depois disso. */
         internal const val SAUDACAO_MAX_MS = 20_000L
 
         /**
@@ -175,7 +175,7 @@ class AlarmeService : Service() {
         /** Falas fixas, gravadas assim que a voz fica pronta: o início e o fim, e o aviso das frases. */
         private const val FALA_DO_INICIO = "inicio"
         private const val FALA_DO_FIM = "fim"
-        private const val FALA_DE_REPETIR = "verificar" // o id nomeia o wav já gravado (fala_verificar.wav): fica
+        private const val FALA_DE_REPETIR = "repetir"
         private val FALAS_FIXAS = mapOf(FALA_DO_INICIO to FALA_INICIO, FALA_DO_FIM to FALA_FIM, FALA_DE_REPETIR to FALA_REPETIR)
 
         /** As frases da Repeat gravadas já com as falas fixas (as outras, de uma Repeat grande, gravam na vez delas). */
@@ -247,8 +247,8 @@ class AlarmeService : Service() {
         private val _olhado = MutableStateFlow(0L)
 
         /**
-         * Tempo de olhos abertos já somado no anel da etapa Camera de agora, em ms. Só sobe com a música calada e nunca
-         * desce (só zera no fim da etapa). Sair da tela traz a música de volta, mas o anel fica: depois do "stop", a câmera
+         * Tempo de olhos abertos já somado na etapa Camera de agora, em ms. Só sobe com a música calada e nunca
+         * desce (só zera no fim da etapa). Sair da tela traz a música de volta, mas o tempo fica: depois do "stop", a câmera
          * continua daqui, e a tela recriada no meio também.
          */
         val olhado: StateFlow<Long> = _olhado.asStateFlow()
@@ -324,8 +324,8 @@ class AlarmeService : Service() {
         }
 
         /**
-         * Defeito da câmera, ou a saída de emergência pelo cabo: fim do alarme, sem comemoração. O anel completo e a
-         * caminhada completa terminam aqui dentro mesmo ([concluir]), sem passar por este comando.
+         * Defeito da câmera, ou a saída de emergência pelo cabo: fim do alarme, sem comemoração. A corrente cumprida termina
+         * aqui dentro mesmo ([comecarEtapa], [concluir]), sem passar por este comando.
          */
         fun encerrarSemMissao(ctx: Context) { ctx.startService(comando(ctx, ACAO_ENCERRAR_SEM_MISSAO)) }
 
@@ -391,7 +391,7 @@ class AlarmeService : Service() {
     private var volumeAoFim: Int? = null // o volume de antes do alarme cumprido, devolvido ao fechar
     private val handler = Handler(Looper.getMainLooper())
 
-    // As etapas Talk e Walk. A posição na corrente e o progresso ficam quando a música volta, como o anel da câmera; só um
+    // As etapas Talk e Walk. A posição na corrente e o progresso ficam quando a música volta, como o tempo da câmera; só um
     // alarme novo começa do zero ([esquecerManha])
     private var talkComecou = false // a conversa da etapa Talk já abriu (a música voltou depois disso: a IA retoma, com o histórico)
     private var aberturaPedida = false // a abertura da IA desta etapa Talk já foi pedida ([pedirAbertura])
@@ -980,7 +980,7 @@ class AlarmeService : Service() {
 
     /**
      * O relógio da etapa Camera, a cada [PASSO_DA_CAMERA_MS], com a música calada: vale o quadro atual da câmera do serviço
-     * ([leituraDaCamera]; um quadro velho, câmera travada, é sem rosto); o anel ([olhado]) sobe só olhando;
+     * ([leituraDaCamera]; um quadro velho, câmera travada, é sem rosto); o tempo ([olhado]) sobe só olhando;
      * olhando é fazer a atividade ([fez]), o que zera a escada de bipes; com a meta, a etapa acaba.
      */
     private val tiqueDaCamera = object : Runnable {
@@ -1001,7 +1001,7 @@ class AlarmeService : Service() {
             }
             val velha = agora - l.quando > QUADRO_VELHO_MS
             val leitura = if (velha) Leitura.SEM_ROSTO else l.leitura
-            // Vale o quadro atual: tirou o rosto ou fechou os olhos, o anel para na hora
+            // Vale o quadro atual: tirou o rosto ou fechou os olhos, o tempo para na hora
             val olhando = leitura == Leitura.OLHANDO
             if (olhando) fez = true
             val meta = meta(etapa.etapa, deTeste())

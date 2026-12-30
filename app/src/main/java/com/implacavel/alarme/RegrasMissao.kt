@@ -58,7 +58,7 @@ fun classificarRosto(olhoEsquerdo: Float?, olhoDireito: Float?): Leitura {
 }
 
 /**
- * Tempo de olhos abertos acumulado no anel da câmera, depois de [passoMs] (o tempo real desde a
+ * Tempo de olhos abertos acumulado na câmera, depois de [passoMs] (o tempo real desde a
  * última conferência): só sobe se a pessoa está [olhando] agora. Sem isso, para na hora e nunca desce.
  */
 fun avancarOlhar(olhadoMs: Long, olhando: Boolean, passoMs: Long): Long = if (olhando) olhadoMs + passoMs else olhadoMs
@@ -67,7 +67,7 @@ fun avancarOlhar(olhadoMs: Long, olhando: Boolean, passoMs: Long): Long = if (ol
 const val MARCO_MS = 10 * 60_000L
 
 /**
- * Marco de [MARCO_MS] completado quando o anel passou de [antesMs] pra [depoisMs], em minutos (10, 30),
+ * Marco de [MARCO_MS] completado quando o tempo passou de [antesMs] pra [depoisMs], em minutos (10, 30),
  * ou null. O fim ([metaMs]) não conta: a etapa já acaba.
  */
 fun marcoCompletado(antesMs: Long, depoisMs: Long, metaMs: Long): Int? {
