@@ -1,6 +1,6 @@
 # A IA compartilhada (o lado do Tourbillon)
 
-O Gemma 4 E2B mora só aqui (uma cópia na memória, ~520 MB carregado). Outros apps do dono (hoje, o Chiron Routine)
+O Gemma 4 E2B mora só aqui (uma cópia na memória, ~520 MB carregado). Outros apps do dono (hoje, o Chiron)
 **perguntam** a ele pelo `ServicoDeIa`. O lado do Chiron está no `docs/IA-compartilhada.md` dele; os dois descrevem o
 mesmo contrato.
 

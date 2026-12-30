@@ -1,4 +1,4 @@
-// O Gemma do Tourbillon aberto pro Chiron Routine, o outro app do dono ("o mesmo modelo compartilhado entre o
+// O Gemma do Tourbillon aberto pro Chiron, o outro app do dono ("o mesmo modelo compartilhado entre o
 // Tourbillon e o Chiron"). O modelo (2,6 GB) fica só aqui; o Chiron manda a instrução dele e a frase da pessoa, e
 // recebe a resposta (uma linha JSON com a habilidade escolhida). Uma só cópia do modelo na memória.
 //

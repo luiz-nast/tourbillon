@@ -1,4 +1,4 @@
-# Tourbillon Alarm
+# Tourbillon
 
 An Android alarm clock app made to be impossible to ignore. It takes over the screen even with the phone locked and plays your music on loop at alarm volume, even in silent mode. To turn it off, you have to say **"STOP"**, and then go through the alarm's **chain of activities**, in the order the owner built it, until the celebration. Once it has rung, there is no other way out: no snoozing, no pausing, no app crash; turning the phone off cannot be blocked, but the alarm rings again as soon as the phone is back on.
 
@@ -6,7 +6,7 @@ Each alarm carries its own **chain**: a list of activities, in any order and rep
 
 - **Stack:** Kotlin with Jetpack Compose (Material 3). Camera with CameraX; face and eyes with ML Kit, on the device itself.
 - **Tested on:** Galaxy S24 FE (SM-S721B), Android 16 / One UI 8.5.
-- **Name:** Tourbillon Alarm (formerly Nightmare Alarm and Alarme Implacável). The package `com.implacavel.alarme` and the log tag `Implacavel` stay as they were, so an update keeps the alarms, the sounds and the permissions.
+- **Name:** Tourbillon (formerly Nightmare Alarm and Alarme Implacável). The package `com.implacavel.alarme` and the log tag `Implacavel` stay as they were, so an update keeps the alarms, the sounds and the permissions.
 - **Language:** user interface, spoken lines and documentation in English; code identifiers, Kotlin file names, constants, the log tag, log messages and code comments in Brazilian Portuguese, by design.
 
 ## What the app does
@@ -157,7 +157,7 @@ Code in `app/src/main/java/com/implacavel/alarme/`. Each file starts with a comm
 | `Alarme.kt` | Model and the rule for when it rings (`proximoDisparo`), `nome` for display, `deTeste` (the alarm of the test button), `corrente` (the chain of `Etapa`s), `som` (the alarm's sound in the library) and the JSON (an alarm saved without `"corrente"` is migrated on load by `migrar`); and `EmAndamento`, the snapshot of the ringing alarm (with its chain), with `juntar` (two alarms become one), the volume ramp and `volumeAgora`; and `Progresso`, the position in the chain and the progress of the current activity |
 | `Alarmes.kt` | Repository: in-memory list + saving to device-protected storage |
 | `Ajustes.kt` | Voice volume (`volumeDaVoz`, `VOLUME_DA_VOZ` by default), the music volume (`tempos`, a `Tempos`), the muted waves (`ondasMudas`), what the owner wrote about himself (`sobreMim`), his words for the recognizer (`palavras`) and the AI's notes about him from the last talk (`memoriaDaIa`, `memoriaEm`, `memoriaDaIaValida`), the snapshot of the alarm in progress (`emAndamento`) and where its mission is (`progresso`, a `Progresso` from `Alarme.kt`) |
-| `ServicoDeIa.kt` | The Gemma shared with Chiron Routine, the owner's reminders app: a bound `Messenger` service behind the signature permission `com.implacavel.alarme.permission.IA`. Chiron sends its instruction and the spoken sentence; one fresh `Conversation` per question (`ModeloLocal.perguntaAvulsa`, temperature 0.2, on the model's single thread, never alongside the morning talk). With an alarm ringing or in progress, or the cable AI test running, it answers empty at once (the alarm always comes first); the model unloads 3 min after the last question |
+| `ServicoDeIa.kt` | The Gemma shared with Chiron, the owner's reminders app: a bound `Messenger` service behind the signature permission `com.implacavel.alarme.permission.IA`. Chiron sends its instruction and the spoken sentence; one fresh `Conversation` per question (`ModeloLocal.perguntaAvulsa`, temperature 0.2, on the model's single thread, never alongside the morning talk). With an alarm ringing or in progress, or the cable AI test running, it answers empty at once (the alarm always comes first); the model unloads 3 min after the last question |
 | `FonteDeSons.kt` | The sound library opened to Mistral: list, read, add (written to a temp file, renamed in on close) and delete, only for names already in the library; signature permission `com.implacavel.alarme.permission.SONS` |
 | `ContratoDoMotor.kt` | The engine contract for outside questions, in one place (`docs/IA-compartilhada.md`): 64-token cap, sampling, the `"ate"` deadline key, and `semVez` (alarm in front, deadline passed or model on the CPU: empty answer at once, no generation) |
 | `FonteDoModo.kt` | The morning mode read by Mistral: `content://com.implacavel.alarme.modo`, one row with `etapa` (CONVERSA, CAMINHADA, CAMERA or nenhuma, from the chain's current activity; a Repeat counts as nenhuma) and `valeAte` (now + 90 s during the activity, 0 outside); same signature permission as the sounds |
@@ -288,7 +288,7 @@ Other files:
 
 ## Chiron bridge
 
-Tourbillon Alarm and Chiron Routine (same phone, same signing key) show each other's agenda, read-only, through two content providers. Both require the signature permission `io.github.luiz_nast.ponte.permission.AGENDA`, declared and used in both manifests. Without the other app installed nothing shows up and nothing breaks.
+Tourbillon and Chiron (same phone, same signing key) show each other's agenda, read-only, through two content providers. Both require the signature permission `io.github.luiz_nast.ponte.permission.AGENDA`, declared and used in both manifests. Without the other app installed nothing shows up and nothing breaks.
 
 | Side | URI | Columns |
 |---|---|---|

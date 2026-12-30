@@ -26,5 +26,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TourbillonAlarm"
+rootProject.name = "Tourbillon"
 include(":app", ":jogo", ":jogoteste")

@@ -1,6 +1,6 @@
 # Design system
 
-The look of Tourbillon Alarm, in one page. The code that carries it: `Tema.kt` (tokens, type, space, theme) and `Componentes.kt`
+The look of Tourbillon, in one page. The code that carries it: `Tema.kt` (tokens, type, space, theme) and `Componentes.kt`
 (the shared components). The mockups are in `docs/design/` (360 x 780 dp). The interface is in English.
 
 ## Rules
