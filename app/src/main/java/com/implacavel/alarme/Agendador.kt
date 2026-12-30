@@ -23,7 +23,7 @@ object Agendador {
     const val ACAO_DISPARAR = "com.implacavel.alarme.DISPARAR"
     const val ACAO_RETOMAR = "com.implacavel.alarme.RETOMAR"
     const val EXTRA_ID = "id"
-    const val EXTRA_ATIVIDADE = "atividade"
+    const val EXTRA_ETAPA = "etapa"
     const val EXTRA_DIRETO = "direto"
 
     /** Enquanto o alarme toca, a retomada fica sempre este tanto à frente: se o app morrer, ele volta em até 10 s. */
@@ -82,15 +82,15 @@ object Agendador {
             alarme.dias.isNotEmpty() && !alarme.proximoDisparo(agora.minus(Duration.ofMillis(JANELA_PERDIDO_MS))).isAfter(agora)
     }
 
-    /** Botão de teste: toca o alarme de teste ([Alarme.teste]) daqui a [segundos], com a corrente do dono ou só a [atividade] (o botão de um toque). */
-    fun agendarTeste(ctx: Context, segundos: Int, atividade: Atividade? = null, direto: Boolean = false) {
-        agendarEm(ctx, System.currentTimeMillis() + segundos * 1_000L, disparo(ctx, Alarme.ID_TESTE, atividade, direto))
+    /** Botão de teste: toca o alarme de teste ([Alarme.teste]) daqui a [segundos], com a corrente do dono ou só a [etapa] (o botão de um toque). */
+    fun agendarTeste(ctx: Context, segundos: Int, etapa: Etapa? = null, direto: Boolean = false) {
+        agendarEm(ctx, System.currentTimeMillis() + segundos * 1_000L, disparo(ctx, Alarme.ID_TESTE, etapa, direto))
     }
 
     /** O teste dos Ajustes: com "Ring first" ligado, toca em 10 s; desligado, a atividade abre em uns 5 s (o mínimo do AlarmManager), [direto]. */
-    fun agendarTesteDoDono(ctx: Context, atividade: Atividade? = null) {
+    fun agendarTesteDoDono(ctx: Context, etapa: Etapa? = null) {
         val direto = !Ajustes.tocarAntes.value
-        agendarTeste(ctx, if (direto) 5 else 10, atividade, direto)
+        agendarTeste(ctx, if (direto) 5 else 10, etapa, direto)
     }
 
     fun cancelar(ctx: Context, id: Int) {
@@ -163,8 +163,8 @@ object Agendador {
     /**
      * Código id * 2, o mesmo das versões anteriores: atualizar o app substitui os agendamentos antigos em vez de duplicar.
      */
-    private fun disparo(ctx: Context, id: Int, atividade: Atividade? = null, direto: Boolean = false): PendingIntent {
-        val intent = Intent(ctx, AlarmeReceiver::class.java).setAction(ACAO_DISPARAR).putExtra(EXTRA_ID, id).putExtra(EXTRA_ATIVIDADE, atividade?.name).putExtra(EXTRA_DIRETO, direto)
+    private fun disparo(ctx: Context, id: Int, etapa: Etapa? = null, direto: Boolean = false): PendingIntent {
+        val intent = Intent(ctx, AlarmeReceiver::class.java).setAction(ACAO_DISPARAR).putExtra(EXTRA_ID, id).putExtra(EXTRA_ETAPA, etapa?.paraJson()?.toString()).putExtra(EXTRA_DIRETO, direto)
         return PendingIntent.getBroadcast(ctx, id * 2, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 

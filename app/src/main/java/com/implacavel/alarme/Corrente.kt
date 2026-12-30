@@ -39,7 +39,7 @@ val CORRENTE_DO_TESTE_PADRAO = listOf(Atividade.CAMERA, Atividade.REPEAT, Ativid
 /** O que cada etapa pede: [padrao] e [rotulo] (a interface é em inglês). O valor é minutos, frases ou mortes ([unidade]). */
 enum class Atividade(val padrao: Int, val rotulo: String, val unidade: String) {
     CAMERA(20, "Camera", "min"),
-    PHOTO(1, "Photo", "photo"),
+    PHOTO(1, "Object", "photo"),
     REPEAT(10, "Repeat", "phrases"),
     TALK(8, "Talk", "min"),
     WALK(8, "Walk", "min"),
@@ -56,7 +56,7 @@ data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PR
         if (atividade == Atividade.PHOTO) put("o", objeto)
     }
 
-    /** "Camera 20 min", como nas listas; a Photo não tem número. */
+    /** "Camera 20 min", como nas listas; a Photo ("Object" na tela) não tem número. */
     fun emTexto() = if (atividade == Atividade.PHOTO) atividade.rotulo else "${atividade.rotulo} $valor ${atividade.unidade}"
 
     companion object {

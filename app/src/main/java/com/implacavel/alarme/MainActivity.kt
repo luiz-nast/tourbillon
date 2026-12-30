@@ -114,6 +114,7 @@ private fun Navegacao() {
                         onSons = { pilha += Tela.SonsPadrao },
                         onTeste = { pilha += Tela.Teste },
                         onIa = { pilha += Tela.Ia },
+                        onObjetos = abrirObjetos,
                         onVoltar = { voltar() },
                     )
                     Tela.Ia -> TelaDaIa(onVoltar = { voltar() })

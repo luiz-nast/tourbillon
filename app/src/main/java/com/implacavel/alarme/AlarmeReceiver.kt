@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioManager
 import android.util.Log
 import java.time.LocalTime
+import org.json.JSONObject
 
 /**
  * Recebe os disparos do [Agendador]:
@@ -17,7 +18,7 @@ class AlarmeReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.action) {
             // Sem id, nenhum alarme
-            Agendador.ACAO_DISPARAR -> disparar(ctx, intent.getIntExtra(Agendador.EXTRA_ID, Int.MIN_VALUE), intent.getStringExtra(Agendador.EXTRA_ATIVIDADE), intent.getBooleanExtra(Agendador.EXTRA_DIRETO, false))
+            Agendador.ACAO_DISPARAR -> disparar(ctx, intent.getIntExtra(Agendador.EXTRA_ID, Int.MIN_VALUE), intent.getStringExtra(Agendador.EXTRA_ETAPA), intent.getBooleanExtra(Agendador.EXTRA_DIRETO, false))
             Agendador.ACAO_RETOMAR -> {
                 val em = Ajustes.emAndamento ?: return // missão já cumprida: retomada velha
                 Log.i(TAG, "Retomada: alarme ${em.alarme.id} estava em andamento")
@@ -30,12 +31,12 @@ class AlarmeReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun disparar(ctx: Context, id: Int, atividade: String?, direto: Boolean) {
+    private fun disparar(ctx: Context, id: Int, etapa: String?, direto: Boolean) {
         Log.i(TAG, "Disparo recebido: alarme $id")
         val salvo = if (id == Alarme.ID_TESTE) null else Alarmes.buscar(id)
         val alarme = when {
             id == Alarme.ID_TESTE -> Alarme.teste(
-                atividade?.let { a -> listOf(Atividade.valueOf(a).let { Etapa(it, it.padrao) }) } ?: Ajustes.correnteDoTeste.value,
+                etapa?.let { listOfNotNull(Etapa.deJson(JSONObject(it))) } ?: Ajustes.correnteDoTeste.value,
                 direto,
             )
             salvo != null -> salvo

@@ -14,7 +14,7 @@ class FotoTest {
         assertEquals(etapa, Etapa.deJson(etapa.paraJson()))
         assertFalse(Etapa(Atividade.REPEAT, 10).paraJson().has("o"))
         assertEquals("", Etapa.deJson(JSONObject("""{"a":"CAMERA","v":20}"""))!!.objeto)
-        assertEquals("Photo", etapa.emTexto())
+        assertEquals("Object", etapa.emTexto())
     }
 
     @Test fun desisteCom5RecusasOu3Minutos() {

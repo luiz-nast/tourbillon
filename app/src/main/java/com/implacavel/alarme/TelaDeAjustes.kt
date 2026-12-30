@@ -59,9 +59,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.implacavel.alarme.jogo.Mapa
 import kotlin.math.roundToInt
 
-/** Os ajustes. [onSons], [onTeste] e [onIa] abrem as telas de sons, do teste da corrente e da IA. */
+/** Os ajustes. [onSons], [onTeste], [onIa] e [onObjetos] abrem as telas de sons, do teste da corrente, da IA e dos objetos. */
 @Composable
-fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onVoltar: () -> Unit) {
+fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onObjetos: AbrirObjetos, onVoltar: () -> Unit) {
     val ctx = LocalContext.current
     val activity = LocalActivity.current
     val sons by Sons.lista.collectAsStateWithLifecycle()
@@ -144,10 +144,13 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onV
                         Text("New voice", style = MaterialTheme.typography.bodyLarge)
                     }
                     LinhaQueAbre("Test a chain", "Run a chain with short times", onTeste, divisor = true)
-                    val testes = listOf(Atividade.GAME) + (Atividade.entries - Atividade.GAME - Atividade.PHOTO) // a Photo precisa de um objeto: só na corrente
+                    val testes = listOf(Atividade.GAME) + (Atividade.entries - Atividade.GAME)
                     testes.forEach { atividade ->
                         Linha(
-                            onClick = { testar(atividade) },
+                            onClick = {
+                                val etapa = Etapa(atividade, atividade.padrao)
+                                if (atividade == Atividade.PHOTO) onObjetos(null) { testar(etapa.copy(objeto = it)) } else testar(etapa)
+                            },
                             divisor = atividade != testes.last(),
                             fim = { Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = Cores.tinta3) },
                         ) { Text("Test ${atividade.rotulo.lowercase()}", style = MaterialTheme.typography.bodyLarge) }
@@ -184,22 +187,22 @@ fun avisoDoTeste(toca: Boolean, semLocalizacao: Boolean): String {
     return if (toca) "Rings in 10 seconds. $dica" else if (semLocalizacao) dica else "Opening in about 5 seconds"
 }
 
-/** Lança o alarme de teste (em 10 s, ou em uns 5 s sem o "Ring first") com a corrente de só aquela [Atividade], ou com a do "Test a chain" se ela vem null. */
+/** Lança o alarme de teste (em 10 s, ou em uns 5 s sem o "Ring first") com a corrente de só aquela [Etapa], ou com a do "Test a chain" se ela vem null. */
 @Composable
-internal fun lancadorDeTeste(): (Atividade?) -> Unit {
+internal fun lancadorDeTeste(): (Etapa?) -> Unit {
     val ctx = LocalContext.current
     var testeAoVoltar by remember { mutableStateOf<(() -> Unit)?>(null) } // o teste que espera o pedido da localização; null: nenhum
     val pedirLocalizacao = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         testeAoVoltar?.invoke()
         testeAoVoltar = null
     }
-    return { atividade ->
+    return { etapa ->
         // Sem a localização, a caminhada não conta: pede no diálogo agora (sem abrir as Configurações; a tela da caminhada também tem o botão de liberar).
         // Sem o "Ring first" o teste abre em uns 5 s e taparia o pedido, então ele só é agendado quando o pedido volta
-        val atividades = atividade?.let(::listOf) ?: Ajustes.correnteDoTeste.value.map { it.atividade }
+        val atividades = (etapa?.let(::listOf) ?: Ajustes.correnteDoTeste.value).map { it.atividade }
         val semLocalizacao = (Atividade.WALK in atividades || Atividade.TALK in atividades) && Poder.LOCALIZACAO.permissaoFaltando(ctx) != null
         val toca = Ajustes.tocarAntes.value
-        val agendar = { Agendador.agendarTesteDoDono(ctx, atividade) }
+        val agendar = { Agendador.agendarTesteDoDono(ctx, etapa) }
         if (semLocalizacao && !toca) testeAoVoltar = agendar else agendar()
         if (semLocalizacao) pedirLocalizacao.launch(Poder.LOCALIZACAO.pedido)
         Toast.makeText(ctx, avisoDoTeste(toca, semLocalizacao), Toast.LENGTH_LONG).show()
