@@ -13,7 +13,7 @@ data class Subida(val inicio: Float, val fim: Float, val ms: Long)
 /**
  * Alarme e teste, de começo: de 10% a 40% em 30 s, exato (mesmo com o celular mais alto). É música, pra ouvir um
  * pouco antes de acordar, e o teste é feito em casa, com a família por perto. O dono muda o começo e o fim nos
- * ajustes ([Tempos]); a subida de cada alarme fica gravada nele quando toca ([EmAndamento.subida]).
+ * ajustes ([VolumeDaSubida]); a subida de cada alarme fica gravada nele quando toca ([EmAndamento.subida]).
  */
 val SUBIDA_ALARME = Subida(0.10f, 0.40f, 30_000)
 
@@ -111,11 +111,11 @@ data class Alarme(
  * O alarme que tocou e ainda não foi cumprido, com tudo pra ele voltar igual se o app morrer: o
  * [alarme] como estava (a foto, com a corrente de quando tocou), quando tocou ([desde], epoch em ms), a [musica] (URI: o
  * som da biblioteca que o alarme toca, [Sons.uriDoAlarme]; null = o toque do celular), o [volume] de alarme de antes (a
- * Sirene o devolve no fim; veja [volumeAgora]) e os [tempos] dos ajustes na hora em que tocou (a subida do volume da
+ * Sirene o devolve no fim; veja [volumeAgora]) e o [volumeDaMusica] dos ajustes na hora em que tocou (a subida do volume da
  * música). Editar o alarme, trocar o som ou mexer nos ajustes depois não muda nada: mexer nos ajustes com o alarme
  * tocando encurtaria a missão, e isso seria uma saída.
  */
-data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?, val volume: Int, val tempos: Tempos = TEMPOS_PADRAO) {
+data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?, val volume: Int, val volumeDaMusica: VolumeDaSubida = VOLUME_DA_SUBIDA_PADRAO) {
     /**
      * Outro alarme disparou no meio, [agora] (epoch em ms), com a música dele ([musicaDoOutro]). Teste no meio de um
      * alarme não muda nada, nem o mesmo alarme disparando de novo. Alarme de verdade no meio do teste toma o lugar dele, com a corrente e a música dele,
@@ -140,7 +140,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
         val atual = resto.firstOrNull()
         val feito = when (atual?.atividade) {
             Atividade.CAMERA -> p.olhadoMs
-            Atividade.PHOTO -> p.fotoMs
+            Atividade.PHOTO -> p.objetoMs
             Atividade.REPEAT -> p.frasesFeitas * MS_POR_FRASE
             Atividade.TALK -> p.conversadoMs
             Atividade.WALK -> p.andadoMs + minutos(atual.preparo).let { it - (p.prazoRestanteMs ?: it) } // o prazo que já passou também conta
@@ -152,7 +152,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
 
     /**
      * Volume de alarme em [agoraMs] (epoch), numa escala até [maximo], pela subida do alarme ([subida]: a dos
-     * [tempos] gravados; num teste, [SUBIDA_ALARME], a de sempre, pra um teste em casa nunca tocar alto) desde que tocou ([desde]); no fim dela, fica lá. Depois de o app cair, continua de onde estava.
+     * [volumeDaMusica] gravado; num teste, [SUBIDA_ALARME], a de sempre, pra um teste em casa nunca tocar alto) desde que tocou ([desde]); no fim dela, fica lá. Depois de o app cair, continua de onde estava.
      * Relógio que voltou (antes de [desde]) conta como subida feita: o volume só sobe. A Sirene põe o volume nele no
      * começo e não deixa abaixar dele (subir pode).
      */
@@ -167,7 +167,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
     fun volumeDosAvisos(maximo: Int): Int = (maximo * subida.fim).roundToInt()
 
     /** A subida do volume deste alarme (veja [volumeAgora]). */
-    val subida: Subida get() = if (alarme.deTeste) SUBIDA_ALARME else tempos.subida
+    val subida: Subida get() = if (alarme.deTeste) SUBIDA_ALARME else volumeDaMusica.subida
 
     /**
      * Volume da voz do app: o degrau do volume de alarme logo acima da [fracao] do máximo (a escolhida em
@@ -186,7 +186,7 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
         .put("alarme", alarme.paraJson())
         .put("desde", desde)
         .put("volume", volume)
-        .put("tempos", tempos.paraJson())
+        .put("tempos", volumeDaMusica.paraJson()) // o nome gravado segue "tempos"
         .apply { if (musica != null) put("musica", musica) }
 
     companion object {
@@ -196,8 +196,8 @@ data class EmAndamento(val alarme: Alarme, val desde: Long, val musica: String?,
             desde = o.getLong("desde"),
             musica = if (o.has("musica")) o.getString("musica") else null,
             volume = o.getInt("volume"),
-            // Gravação de antes dos ajustes: os tempos de sempre
-            tempos = o.optJSONObject("tempos")?.let(Tempos::deJson) ?: TEMPOS_PADRAO,
+            // Gravação de antes dos ajustes: o volume de sempre
+            volumeDaMusica = o.optJSONObject("tempos")?.let(VolumeDaSubida::deJson) ?: VOLUME_DA_SUBIDA_PADRAO,
         )
     }
 }
@@ -221,8 +221,8 @@ data class Progresso(
     val mortes: Int = 0,
     val mapa: String? = null,
     val pelaChuva: Boolean = false, // a etapa de agora é a que ele escolheu no lugar da Walk, na chuva
-    val recusas: Int = 0, // fotos recusadas na Photo, e o tempo nela
-    val fotoMs: Long = 0,
+    val recusas: Int = 0, // fotos recusadas na etapa Object, e o tempo nela
+    val objetoMs: Long = 0,
 ) {
     fun paraJson(): JSONObject = JSONObject()
         .put("desde", desde)
@@ -235,7 +235,7 @@ data class Progresso(
         .put("mortes", mortes)
         .put("pelaChuva", pelaChuva)
         .put("recusas", recusas)
-        .put("fotoMs", fotoMs)
+        .put("fotoMs", objetoMs) // o nome gravado segue "fotoMs"
         .apply {
             prazoRestanteMs?.let { put("prazoRestanteMs", it) }
             mapa?.let { put("mapa", it) }
@@ -255,7 +255,7 @@ data class Progresso(
             mapa = o.optString("mapa").ifEmpty { null },
             pelaChuva = o.optBoolean("pelaChuva"),
             recusas = o.optInt("recusas"),
-            fotoMs = o.optLong("fotoMs"),
+            objetoMs = o.optLong("fotoMs"),
         )
     }
 }

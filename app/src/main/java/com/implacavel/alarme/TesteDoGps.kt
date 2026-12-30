@@ -123,7 +123,7 @@ class TesteDoGps : ComponentActivity() {
         gravarNoArquivo()
         Log.i(TAG, "Teste GPS: começou, $minutos min")
         setContent {
-            TemaImplacavel {
+            TemaDoTourbillon {
                 // O relógio da caminhada, como no serviço, só que sem alarme: soma e conclui no log
                 var andadoMs by remember { mutableLongStateOf(0L) }
                 var conferindoMs by remember { mutableLongStateOf(0L) }

@@ -54,10 +54,10 @@ private const val ANALISE_A_CADA_MS = 500L
 private val QUADROS_POR_SEGUNDO = Range(15, 15)
 
 /**
- * Tamanho da imagem do círculo: perto do tamanho dele na tela, em vez do Full HD que a câmera manda
+ * Tamanho da imagem do visor: perto do tamanho dele na tela, em vez do Full HD que a câmera manda
  * sozinha (menos trabalho pro celular, menos calor). A análise já usa 640x480 por padrão.
  */
-private val IMAGEM_DO_CIRCULO = ResolutionSelector.Builder()
+private val IMAGEM_DO_VISOR = ResolutionSelector.Builder()
     .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
     .build()
 
@@ -77,7 +77,7 @@ class CameraDaMissao(private val ctx: Context, private val onLeitura: (Leitura, 
     private val registro = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = registro
 
-    val preview: Preview = Preview.Builder().setTargetFrameRate(QUADROS_POR_SEGUNDO).setResolutionSelector(IMAGEM_DO_CIRCULO).build()
+    val preview: Preview = Preview.Builder().setTargetFrameRate(QUADROS_POR_SEGUNDO).setResolutionSelector(IMAGEM_DO_VISOR).build()
     private val analise = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
     private val executor = Executors.newSingleThreadExecutor()
     private val detector: FaceDetector = FaceDetection.getClient(OPCOES_ROSTO)
@@ -157,7 +157,7 @@ fun CameraOlhos(modifier: Modifier, camera: CameraDaMissao) {
     val visor = remember {
         PreviewView(ctx).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE // permite recortar em círculo
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE // permite recortar na forma do visor
         }
     }
     // A tela gira sem ser recriada (configChanges). Ler a configuração faz isto rodar de novo a cada giro

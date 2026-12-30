@@ -1,6 +1,6 @@
 // Telas do alarme, mostradas pela AlarmeActivity: FALAR: dizer "stop" (a música para); depois dela, a SAUDAÇÃO falada
 // (Saudacao.kt) e as etapas da corrente: OLHAR (a câmera de olhos abertos até fechar o anel, com o YouTube ao lado,
-// PaginaYoutube.kt, e a câmera numa bolinha por cima dele), a VERIFICAÇÃO das frases, a CONVERSA com a IA e a caminhada
+// PaginaYoutube.kt, e a câmera numa bolinha por cima dele), a REPETIÇÃO das frases, a CONVERSA com a IA e a caminhada
 // (em Caminhada.kt), e a COMEMORAÇÃO no fim. Logo depois de o celular reiniciar, antes do primeiro desbloqueio, vem antes a
 // etapa DESBLOQUEAR. Cada uma desenha só o herói: a casca (topo, rodapé, pop-up do degrau) é da AlarmeActivity. As
 // regras ficam em RegrasMissao.kt e RegrasConversa.kt; a escada de bipes e a música de volta, no AlarmeService.
@@ -104,7 +104,7 @@ import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import kotlin.math.abs
 
-/** Na etapa de falar a música alterna: alta pra acordar, baixa pra voz se destacar no microfone. */
+/** Ouvindo o STOP, a música alterna: alta pra acordar, baixa pra voz se destacar no microfone. */
 private const val MUSICA_ALTA_MS = 5_000L
 private const val MUSICA_BAIXA_MS = 4_000L
 private const val VOLUME_ESCUTA = 0.25f
@@ -163,8 +163,8 @@ fun EtapaDesbloquear(alarme: Alarme, agora: ZonedDateTime) {
 }
 
 /**
- * Etapa 1: ouvir "stop" ([TelaDoAlarmeTocando]). Sem reconhecimento de voz disponível, aparece um botão no lugar; ele só
- * cala a música e passa pra etapa da câmera, que continua obrigatória. Se a pessoa já tinha olhado
+ * Antes da corrente: ouvir "stop" ([TelaDoAlarmeTocando]). Sem reconhecimento de voz disponível, aparece um botão no lugar; ele só
+ * cala a música e passa pra corrente, que continua obrigatória. Se a pessoa já tinha olhado
  * um tanto (e saiu da tela), mostra quanto falta dos [metaMs]: o anel continua de onde parou.
  */
 @Composable
@@ -198,7 +198,7 @@ fun EtapaFalar(alarme: Alarme, agora: ZonedDateTime, metaMs: Long, onStop: () ->
         alarme, agora,
         abaixo = {
             if (ouvido.isNotBlank()) Text("Heard: \"$ouvido\"", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta3, textAlign = TextAlign.Center, maxLines = 2)
-            if (olhado > 0 && metaMs > 0) Text("Ring saved: ${tempoRestante(metaMs - olhado)} left", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
+            if (olhado > 0 && metaMs > 0) Text("Time saved: ${tempoRestante(metaMs - olhado)} left", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
             if (semVoz) {
                 Text("Speech recognition unavailable", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2)
                 // Só pra aparelho sem reconhecedor: em contorno, pra não ser o segundo uso do accent
@@ -216,12 +216,12 @@ fun EtapaFalar(alarme: Alarme, agora: ZonedDateTime, metaMs: Long, onStop: () ->
 }
 
 /**
- * A etapa Repeat ([AlarmeService.verificacao]), só o herói: a frase em title-l à esquerda (28 se passar de 3 linhas), com as
+ * A etapa Repeat ([AlarmeService.repeticao]), só o herói: a frase em title-l à esquerda (28 se passar de 3 linhas), com as
  * palavras já ditas ([palavrasDitas]) em `certo` Medium (o resto em Regular) e o cursor de 2 x 36 dp de onde continuar, e, na vez da pessoa, "Listening". Quem
- * escuta, cobra com a escada de bipes e pula a verificação sem reconhecimento de voz é o serviço: a verificação segue com a tela fechada.
+ * escuta, cobra com a escada de bipes e pula a Repeat sem reconhecimento de voz é o serviço: ela segue com a tela fechada.
  */
 @Composable
-fun EtapaVerificacao(passo: Verificacao) {
+fun EtapaRepetir(passo: Repeticao) {
     val agora = relogioACada(250)
     var pequena by remember(passo.frase) { mutableStateOf(false) }
     // 48 dp a mais em cima descem o bloco 24 dp no meio do herói: o centro óptico, não a faixa morta embaixo
@@ -377,7 +377,7 @@ fun EtapaFim(alarme: Alarme, duracaoMs: Long, onFeito: () -> Unit) {
 }
 
 /**
- * Etapa 2, só a tela: a [camera] do serviço, cheia, com o progresso de olhos abertos ([AlarmeService.olhado], somado lá a
+ * A etapa Camera, só a tela: a [camera] do serviço, cheia, com o progresso de olhos abertos ([AlarmeService.olhado], somado lá a
  * cada [PASSO_DA_CAMERA_MS] com a [leituraDaCamera]) até somar [metaMs] na barra do rodapé da casca e no anel da bolha do
  * YouTube. Sem olhar, o anel só para: os bipes são da escada de lá, e o anel nunca desce. Tudo segue com a tela fechada;
  * com ela aberta, a imagem aparece.

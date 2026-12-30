@@ -1,6 +1,6 @@
 // Regras da caminhada da manhã (etapa Walk da corrente): só conta o tempo andando a pé, na rua,
-// com GPS de verdade. Chova ou faça sol, com ou sem internet (o GPS ouve os satélites direto), não tem plano B:
-// parado, os bipes não param. Funções e classes puras (sem o Android), testadas em CaminhadaTest.
+// com GPS de verdade. Com ou sem internet (o GPS ouve os satélites direto);
+// parado, os bipes não param, e só a chuva oferece trocar a etapa por Game ou Camera. Funções e classes puras (sem o Android), testadas em CaminhadaTest.
 //
 // Como a anti-trapaça do Uber e dos apps de passos: sentidos que não se enganam juntos têm que concordar. O
 // acelerômetro sente o passo ([DetectorDePassos]); o GPS mede a velocidade pelo Doppler (o desvio da frequência dos

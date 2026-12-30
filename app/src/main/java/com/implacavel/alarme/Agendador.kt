@@ -37,7 +37,7 @@ object Agendador {
 
     /**
      * Até quanto tempo depois da hora um despertador perdido (o celular estava desligado) ainda toca quando o celular
-     * volta. 12 h: o relógio toca sem parar até a batida da missão do Turbilhão voltar, e com o celular desligado na hora
+     * volta. 12 h: o relógio toca sem parar até a batida da missão do Tourbillon voltar, e com o celular desligado na hora
      * do despertador nenhuma batida nova chegaria; tocar o perdido é o que a traz de volta (Veyron/docs/RELOGIO_IMPLACAVEL.md,
      * D4). Passado isso, acordar já não serve pra nada.
      */

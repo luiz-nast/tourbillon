@@ -1,5 +1,5 @@
 // Tela da etapa Walk da corrente, mostrada pela AlarmeActivity: o prazo pra sair de casa e a caminhada contada pelo
-// GPS e pelos passos (passos e metros, o que falta e a barra). Sem plano B: dentro de casa, sem sinal, com a localização desligada ou sem a permissão dela, o tempo
+// GPS e pelos passos (passos e metros, o que falta e a barra). Só a chuva oferece trocar por Game ou Camera. Dentro de casa, sem sinal, com a localização desligada ou sem a permissão dela, o tempo
 // não anda; parado, os bipes não param (com a localização ligada, o passo no ritmo cala, mesmo sem sinal). As regras e os tempos ficam em RegrasCaminhada.kt; a escada de bipes de quem fica parado, no AlarmeService.
 package com.implacavel.alarme
 
@@ -335,7 +335,7 @@ fun ColumnScope.EtapaCaminhada(
         if (chovendo) EscolhaDaChuva(trocas, onTrocar)
         Spacer(Modifier.height(Espaco.conteudo))
         Text(if (ondasMudas) "Sound of waves is muted" else "Sound of waves is playing", style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2)
-        // As ondas do mar tocam no prazo: quem não quer, emudece (e fica assim nas próximas manhãs)
+        // As ondas do mar tocam no prazo: quem não quer, emudece (só nesta manhã)
         if (onOndas != null) BotaoDeTexto(if (ondasMudas) "Turn waves on" else "Mute waves", { onOndas(ondasMudas) }, Modifier.offset(x = -Espaco.conteudo), Cores.tinta2)
     } else {
         Spacer(Modifier.height(Espaco.minimo)) // o status fica 4 dp mais longe do título, como na maquete

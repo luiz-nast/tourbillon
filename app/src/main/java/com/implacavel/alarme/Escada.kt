@@ -1,4 +1,4 @@
-// A escada de bipes única das cinco atividades: parado sobe, fazendo zera, sacudindo desce. Funções puras, testadas em EscadaTest.
+// A escada de bipes única das seis atividades: parado sobe, fazendo zera, sacudindo desce. Funções puras, testadas em EscadaTest.
 package com.implacavel.alarme
 
 import kotlin.math.roundToInt

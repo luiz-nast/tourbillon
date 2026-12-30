@@ -18,7 +18,7 @@ const val VOLUME_DA_VOZ_MIN = 0.10f
 const val SOBRE_MIM_MAX_LETRAS = 600
 
 /**
- * Ajustes e estado que precisam sobreviver ao processo: o volume da voz, o volume da música ([Tempos]), a corrente do
+ * Ajustes e estado que precisam sobreviver ao processo: o volume da voz, o volume da música ([VolumeDaSubida]), a corrente do
  * teste, a chave "Ring first" e o "Game map" dos testes, os avisos dos lembretes de remédio que saíram, o que o dono contou de si e o que a IA anotou dele na última conversa ([memoriaDaIa]), e o alarme em andamento (e onde a
  * missão dele está). Gravado em [prefsProtegidas], como os alarmes. Os sons ficam em [Sons].
  */
@@ -82,18 +82,18 @@ object Ajustes {
         _volumeDaVoz.value = valor
     }
 
-    private val _tempos = MutableStateFlow(TEMPOS_PADRAO)
+    private val _volumeDaMusica = MutableStateFlow(VOLUME_DA_SUBIDA_PADRAO)
 
-    /** O volume da música dos despertadores ([Tempos]), escolhido em Settings. */
-    val tempos: StateFlow<Tempos> = _tempos.asStateFlow()
+    /** O volume da música dos despertadores ([VolumeDaSubida]), escolhido em Settings. */
+    val volumeDaMusica: StateFlow<VolumeDaSubida> = _volumeDaMusica.asStateFlow()
 
-    fun escolherTempos(novos: Tempos) {
+    fun escolherVolumeDaMusica(novos: VolumeDaSubida) {
         val t = novos.ajustado()
         prefs.edit {
             putFloat("volumeInicio", t.volumeInicio)
             putFloat("volumeFim", t.volumeFim)
         }
-        _tempos.value = t
+        _volumeDaMusica.value = t
     }
 
     /**
@@ -220,7 +220,7 @@ object Ajustes {
         prefs = ctx.prefsProtegidas("ajustes")
         // coerceIn deixa NaN passar, e a conta do volume cairia na primeira fala
         _volumeDaVoz.value = (prefs.getFloat("volumeDaVoz", VOLUME_DA_VOZ).takeUnless { it.isNaN() } ?: VOLUME_DA_VOZ).coerceIn(VOLUME_DA_VOZ_MIN, 1f)
-        _tempos.value = Tempos.deJson(JSONObject(prefs.all)) // as chaves das prefs são as do JSON dos Tempos
+        _volumeDaMusica.value = VolumeDaSubida.deJson(JSONObject(prefs.all)) // as chaves das prefs são as do JSON do VolumeDaSubida
         _tocarAntes.value = prefs.getBoolean("tocarAntes", false)
         _vozNova.value = prefs.getBoolean("vozNova", false)
         runCatching { prefs.getString("mapaDoTeste", null)?.takeIf { it in Mapa.ids } }

@@ -158,7 +158,7 @@ fun TelaDoEditor(
     }
 }
 
-// Compensam o padding vertical de 8 dp da Linha, que a maquete não tem; não são tokens do ui.md.
+// Compensam o padding vertical de 8 dp da Linha, que a maquete não tem; não são tokens do docs/design.md.
 private val FOLGA_DOS_DIAS = 14.dp // do texto dos dias à palavra "Sound", os 24 entre blocos
 private val FOLGA_DO_CABECALHO = 23.dp // acima do "Chain"
 private val FOLGA_DA_LIXEIRA = 3.dp // a lixeira de "Delete alarm" sai da margem, pra o desenho dela alinhar com ela

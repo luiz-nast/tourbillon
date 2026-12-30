@@ -88,7 +88,7 @@ class AlarmeActivity : ComponentActivity() {
         // Ícones escuros nas barras, pro fundo claro; a TelaAlarme troca pra claros no Game, que é escuro
         enableEdgeToEdge(SystemBarStyle.light(TRANSPARENTE, TRANSPARENTE), SystemBarStyle.light(TRANSPARENTE, TRANSPARENTE))
         setContent {
-            TemaImplacavel {
+            TemaDoTourbillon {
                 val alarme by AlarmeService.tocando.collectAsStateWithLifecycle()
                 BackHandler { /* o botão voltar não desliga o alarme */ }
                 // Direto do fluxo: com a tela parada, o [alarme] acima não vê o fim, e ela voltaria velha no alarme seguinte
@@ -129,11 +129,11 @@ class AlarmeActivity : ComponentActivity() {
 @Composable
 private fun TelaAlarme(alarme: Alarme) {
     val ctx = LocalContext.current
-    // A etapa vem do serviço (música calada = já disse STOP, falta a câmera). Assim ela sobrevive à
-    // tela ser fechada ou recriada, e o serviço, ao religar a música, volta pra etapa de falar.
+    // A etapa vem do serviço (música calada = já disse STOP, a corrente anda). Assim ela sobrevive à
+    // tela ser fechada ou recriada, e o serviço, ao religar a música, volta pra tela do STOP.
     val silenciado by AlarmeService.silenciado.collectAsStateWithLifecycle()
     val saudando by AlarmeService.saudando.collectAsStateWithLifecycle()
-    val verificacao by AlarmeService.verificacao.collectAsStateWithLifecycle()
+    val repeticao by AlarmeService.repeticao.collectAsStateWithLifecycle()
     val conversa by AlarmeService.conversa.collectAsStateWithLifecycle()
     val caminhada by AlarmeService.caminhada.collectAsStateWithLifecycle()
     val partida by AlarmeService.partida.collectAsStateWithLifecycle()
@@ -177,7 +177,7 @@ private fun TelaAlarme(alarme: Alarme) {
     val topo = etapa?.let { "Step ${it.indice + 1} of ${alarme.corrente.size}" to it.etapa.atividade.rotulo }
     // O rodapé da casca: o que falta (ou quantas frases) e a barra; a Walk só depois do prazo pra sair, e a conversa de saída (sem meta), nunca
     val rodape = when {
-        verificacao != null -> verificacao?.let { Rodape("${it.numero} of ${it.total} phrases", null, it.numero.toFloat() / it.total.coerceAtLeast(1)) }
+        repeticao != null -> repeticao?.let { Rodape("${it.numero} of ${it.total} phrases", null, it.numero.toFloat() / it.total.coerceAtLeast(1)) }
         conversa != null -> conversa?.takeIf { it.metaMs > 0 }?.let { rodapeDoTempo(it.conversadoMs, it.metaMs) }
         caminhada != null -> caminhada?.takeIf { relogio >= it.prazoAte }?.let { rodapeDoTempo(it.andadoMs, it.metaMs) }
         naCamera -> rodapeDoTempo(olhado, metaCamera)
@@ -196,7 +196,7 @@ private fun TelaAlarme(alarme: Alarme) {
             !desbloqueado -> EtapaDesbloquear(alarme, agora)
             !silenciado -> EtapaFalar(alarme, agora, metaCamera, onStop = { AlarmeService.silenciar(ctx) })
             saudando -> pagina(PosicaoDoHeroi.Centro) { EtapaSaudacao(agora.hour, etapa?.etapa?.atividade) }
-            verificacao != null -> verificacao?.let { passo -> pagina(PosicaoDoHeroi.Centro) { EtapaVerificacao(passo) } }
+            repeticao != null -> repeticao?.let { passo -> pagina(PosicaoDoHeroi.Centro) { EtapaRepetir(passo) } }
             conversa != null -> conversa?.let { c -> pagina(PosicaoDoHeroi.Centro) { EtapaConversa(c) } }
             caminhada != null -> caminhada?.let { c ->
                 pagina(if (relogio < c.prazoAte) PosicaoDoHeroi.AtePe else PosicaoDoHeroi.Topo) {
@@ -219,7 +219,7 @@ private fun TelaAlarme(alarme: Alarme) {
             partida != null -> partida?.let { key(etapa?.indice, it.mapa) { EtapaJogo(it, alarme, noTeste != null) } } // uma view por etapa: duas Game seguidas não dividem as mortes
             etapa?.etapa?.atividade == Atividade.PHOTO -> etapa?.let { e ->
                 if (fotoAceita) TelaDoReconhecido(e.etapa.objeto, alarme.corrente.getOrNull(e.indice + 1)?.atividade)
-                else pagina(PosicaoDoHeroi.AtePe) { key(e) { EtapaFoto(e, aviso) } }
+                else pagina(PosicaoDoHeroi.AtePe) { key(e) { EtapaObjeto(e, aviso) } }
             }
             naCamera -> EtapaOlhar(
                 metaMs = metaCamera,

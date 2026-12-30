@@ -16,7 +16,7 @@ enum class Leitura { SEM_CAMERA, SEM_ROSTO, OLHOS_FECHADOS, OLHANDO }
  */
 internal fun fazendoPeloEstado(
     atividade: Atividade?,
-    verificacao: Verificacao?,
+    repeticao: Repeticao?,
     conversa: Conversa?,
     iaFalando: Boolean,
     vezComecouHaMs: Long,
@@ -26,7 +26,7 @@ internal fun fazendoPeloEstado(
     andandoNoJogo: Boolean,
     telaAberta: Boolean,
 ): Boolean = when (atividade) {
-    Atividade.REPEAT -> verificacao?.suaVez != true
+    Atividade.REPEAT -> repeticao?.suaVez != true
     Atividade.TALK -> conversa?.let { !it.suaVez || conversaAnda(iaFalando, true, vezComecouHaMs, ouviuHaMs) } ?: true
     Atividade.WALK -> !caminhando || noPrazo
     Atividade.GAME -> andandoNoJogo && telaAberta
