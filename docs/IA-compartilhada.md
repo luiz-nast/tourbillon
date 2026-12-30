@@ -1,8 +1,8 @@
 # A IA compartilhada (o lado do Tourbillon)
 
 O Gemma 4 E2B mora só aqui (uma cópia na memória, ~520 MB carregado). Outros apps do dono (hoje dois: o Chiron e o
-Nismo) **perguntam** a ele pelo `ServicoDeIa`. O lado do Chiron está no `docs/IA-compartilhada.md` dele; os dois descrevem
-o mesmo contrato. O Chiron pergunta coisas soltas; o Nismo conversa (chave `"conversa"`, abaixo).
+Nismo) **perguntam** a ele pelo `ServicoDeIa`. O lado do Chiron está no `docs/IA-compartilhada.md` dele; aquele cobre só a
+parte dele (sem `"conversa"` nem PEDACO). O Chiron pergunta coisas soltas; o Nismo conversa (chave `"conversa"`, abaixo).
 
 ## O desenho
 
@@ -20,7 +20,7 @@ o mesmo contrato. O Chiron pergunta coisas soltas; o Nismo conversa (chave `"con
 |---|---|---|
 | `1` PERGUNTAR | cliente → Tourbillon | `Bundle("instrucao": String, "prompt": String, "ate": Long opcional)` e `replyTo`. A instrução vira a do sistema; o prompt é a frase da pessoa |
 | `2` RESPOSTA | Tourbillon → cliente | à PERGUNTAR: `Bundle("texto": String)`, vazio = não deu (o cliente usa as regras dele). À OCUPADO: `Bundle("ocupado": Boolean)` |
-| `3` AQUECER | cliente → Tourbillon | `Bundle("instrucao": String)`: carrega o modelo e já lê a instrução; sem resposta. Com `"conversa"` e `replyTo`, volta RESPOSTA com `Bundle("pronto": Boolean)` quando o modelo leu tudo (false = não deu) |
+| `3` AQUECER | cliente → Tourbillon | `Bundle("instrucao": String)`: carrega o modelo e já lê a instrução; sem resposta. Com `"conversa"` e `replyTo`, volta RESPOSTA com `Bundle("pronto": Boolean)` : true = leu, ou um pedido mais novo já tomou a vez; false = não deu |
 | `4` OCUPADO | cliente → Tourbillon | "está com um alarme?" (o Chiron pergunta antes de tocar um lembrete); volta RESPOSTA com `"ocupado"` |
 | `5` PEDACO | Tourbillon → cliente | só com `"conversa"`: `Bundle("texto": String)` = tudo escrito até ali; no fim vem a RESPOSTA de sempre, inteira |
 
@@ -33,7 +33,8 @@ pessoa. Pode ser vazia. Com ela:
 - a conversa **continua aberta** depois da resposta. O próximo pedido com a mesma instrução e exatamente o que ela já
   tem (a lista anterior, mais o `prompt` e a resposta como veio) só lê a fala nova; qualquer diferença abre outra;
 - teto e sorteio próprios (tabela); a resposta sai aos pedaços (PEDACO);
-- uma pergunta que ainda está na fila quando chega outro pedido com conversa volta vazia, sem gerar;
+- um pedido que ainda está na fila quando chega outro com conversa sai sem ler nem gerar: a pergunta volta vazia, o
+  AQUECER responde "pronto";
 - se falhar antes de escrever (memória do modelo cheia), abre outra com a metade mais recente e tenta uma vez. Cheia
   depois de responder (faltando 700 tokens), ela fecha e o próximo pedido abre de novo;
 - uma pergunta do Chiron, ou a conversa da manhã, fecha a do Nismo (o modelo é um só): o pedido seguinte relê tudo.
@@ -55,12 +56,12 @@ prazo; cada app guarda a sua instrução e a leitura do JSON.
 |---|---|---|
 | Teto da resposta | 64 tokens; com `"conversa"`, 120 | `AVULSA_MAX_TOKENS`, `CONVERSA_MAX_TOKENS` |
 | Amostragem | `temperature` 0,2, `topK` 20, `topP` 0,9; com `"conversa"`, 0,4, 40 e 0,95 | `AMOSTRAGEM_AVULSA`, `AMOSTRAGEM_DA_CONVERSA` |
-| Tempo máximo de geração | o teto: 64 tokens a 17–19 tokens/s na GPU, ~4 s no pior caso | `AVULSA_MAX_TOKENS` |
+| Tempo máximo de geração | o teto, a 17–19 tokens/s na GPU: 64 tokens, ~4 s no pior caso; com `"conversa"`, 120, ~7 s | `AVULSA_MAX_TOKENS`, `CONVERSA_MAX_TOKENS` |
 | Prazo | a chave `"ate"`; vencido = RESPOSTA vazia, sem gerar | `CHAVE_DO_PRAZO`, `semVez` |
 | Cancelamento | nunca `cancelProcess()` (estraga a conversa para sempre, medido): quem desiste deixa o prazo vencer | `semVez` |
 | Alarme na frente | alarme tocando ou em andamento, ou o teste da IA pelo cabo: RESPOSTA vazia na hora | `semVez`, `ServicoDeIa.alarmeNaFrente` |
-| Modelo na CPU | a GPU não abriu (ou a CPU forçada pelo cabo): RESPOSTA vazia na hora (ler a instrução levaria 12–21 s) | `semVez` |
-| Tamanho da entrada | instrução até 8000 letras (cortada com `Log.w`), frase até 1000; com `"conversa"`, frase até 2000 e conversa até 12 000 (saem as trocas mais antigas, aos pares) | `ServicoDeIa.INSTRUCAO_MAX`, `PERGUNTA_MAX`, `FALA_MAX`, `CONVERSA_MAX` |
+| Modelo na CPU | a GPU não abriu (ou a CPU forçada pelo cabo): RESPOSTA vazia na hora (ler a instrução levaria 12–21 s), e o modelo sai da memória | `semVez` |
+| Tamanho da entrada | instrução até 8000 letras (cortada com `Log.w`), frase até 1000; com `"conversa"`, frase até 2000, e instrução mais conversa até 14 000: passou, o começo da lista sai primeiro, aos pares | `ServicoDeIa.INSTRUCAO_MAX`, `PERGUNTA_MAX`, `FALA_MAX`, `ENTRADA_MAX` |
 | Modelo parado | sai da memória 3 min depois da última pergunta, se não houver alarme | `ServicoDeIa.PARADO_MS` |
 
 **Quando cada regra é conferida** (`semVez`, na ordem: alarme, prazo, CPU): na chegada (`ServicoDeIa.atender`), no

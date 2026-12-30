@@ -31,15 +31,21 @@ const val CHAVE_DO_PRAZO = "ate"
  * abriu: ler a instrução leva 12 a 21 s, e o cliente responde pelas regras dele). Decisão do dono: conferido na
  * chegada, de novo na vez dela, na thread do modelo, e antes da reserva; antes, só o alarme e só na chegada, e as
  * perguntas abandonadas faziam fila ali. A conversa da manhã não passa por aqui: na CPU, ela segue como sempre.
- * [velho]: um pedido de conversa que já tem outro mais novo atrás.
+ * [velho]: um pedido de conversa que já tem outro mais novo atrás ([respostaDaRecusa]).
  */
 fun semVez(alarme: Boolean, ate: Long, agora: Long, naCpu: Boolean, velho: Boolean = false): String? = when {
     alarme -> "alarme na frente"
-    velho -> "pedido mais novo na fila"
+    velho -> PEDIDO_VELHO
     ate > 0 && agora > ate -> "prazo vencido"
-    naCpu -> "modelo na CPU"
+    naCpu -> MODELO_NA_CPU
     else -> null
 }
+
+private const val PEDIDO_VELHO = "pedido mais novo na fila"
+const val MODELO_NA_CPU = "modelo na CPU"
+
+/** O que volta de um pedido recusado: null = não deu. Quem só aquecia (sem [pergunta]) e perdeu a vez diz "pronto": o mais novo lê por ele. */
+fun respostaDaRecusa(motivo: String, pergunta: String?): String? = "".takeIf { motivo == PEDIDO_VELHO && pergunta == null }
 
 // Daqui pra baixo, o que só vale pro pedido com a chave "conversa" (o Nismo): a conversa continua aberta entre um pedido e outro
 
@@ -49,20 +55,25 @@ const val CONVERSA_MAX_TOKENS = 120
 /** Um sorteio só pra nota e pra fala: a biblioteca não troca no meio da resposta. */
 internal val AMOSTRAGEM_DA_CONVERSA = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.4)
 
-/** Letras: a fala da pessoa e tudo que já foi dito. */
+/** Letras da fala da pessoa. */
 const val FALA_MAX = 2_000
-const val CONVERSA_MAX = 12_000
+
+/** Letras de instrução e conversa juntas: a ~4,3 por token, mais a fala e a resposta no máximo, dá ~3850 dos 4096 tokens. */
+const val ENTRADA_MAX = 14_000
 
 /**
  * O que a conversa aberta já leu: a instrução e o que foi dito, alternando pessoa e IA ([conversa] null = a reserva do
  * Chiron, sem histórico). O próximo pedido só continua nela se trouxer exatamente isto; senão, nasce outra.
  */
-data class NaMemoria(val instrucao: String, val conversa: List<String>?)
+data class NaMemoria(val instrucao: String, val conversa: List<String>?) {
+    /** Depois de responder: o que o próximo pedido tem de trazer pra continuar. */
+    fun depoisDe(pergunta: String, resposta: String) = NaMemoria(instrucao, conversa.orEmpty() + pergunta + resposta)
+}
 
-/** Passou de [CONVERSA_MAX] letras: saem as trocas mais antigas, aos pares, e a lista segue começando pela pessoa. */
-fun cortaConversa(conversa: List<String>): List<String> {
+/** Passou de [ENTRADA_MAX]: saem as trocas mais antigas, aos pares, e a lista segue começando pela pessoa. */
+fun cortaConversa(instrucao: String, conversa: List<String>): List<String> {
     var resto = conversa
-    while (resto.sumOf { it.length } > CONVERSA_MAX) resto = resto.drop(2)
+    while (resto.isNotEmpty() && instrucao.length + resto.sumOf { it.length } > ENTRADA_MAX) resto = resto.drop(2)
     return resto
 }
 

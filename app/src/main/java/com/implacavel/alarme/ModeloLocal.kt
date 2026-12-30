@@ -154,7 +154,10 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         }
 
         /** Tira o modelo da memória, depois do que estiver em curso na thread dele. Quem precisa dele já fora espera o [Future]. */
-        fun liberar(): Future<*> = trabalho.submit {
+        fun liberar(): Future<*> = trabalho.submit { fecharModelo() }
+
+        /** Só na thread do modelo. */
+        private fun fecharModelo() {
             fecharAvulsa()
             engine?.let {
                 Log.i(TAG, "IA do celular: modelo fora da memória")
@@ -210,7 +213,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         // lendo a instrução (uns 12 s no S24 FE), enquanto a voz do Chiron fala e a pessoa responde. Uma por vez na memória.
         private var avulsa: Conversation? = null
         private var naAvulsa: NaMemoria? = null
-        // O pedido de conversa mais novo: os da fila atrás dele voltam vazios, sem gerar
+        // O pedido de conversa mais novo: os da fila atrás dele saem sem ler nem gerar
         @Volatile private var vezDaConversa = 0
 
         /** Fecha a conversa do Chiron (só na thread do modelo). A da manhã nunca divide o modelo com ela ([conversaPronta], [anotar]). */
@@ -227,7 +230,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
             avulsa = if (dito == null) {
                 carregado(app).conversa(memoria.instrucao, AMOSTRAGEM_AVULSA, AVULSA_MAX_TOKENS)
             } else {
-                carregado(app).conversa(memoria.instrucao, AMOSTRAGEM_DA_CONVERSA, CONVERSA_MAX_TOKENS, cortaConversa(dito).let { if (metade) metadeRecente(it) else it })
+                carregado(app).conversa(memoria.instrucao, AMOSTRAGEM_DA_CONVERSA, CONVERSA_MAX_TOKENS, cortaConversa(memoria.instrucao, dito).let { if (metade) metadeRecente(it) else it })
             }
             naAvulsa = memoria
         }
@@ -262,7 +265,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
             }
             val tokens = avulsa!!.getTokenCount()
             Log.i(TAG, "IA do celular: conversa respondida em ${SystemClock.elapsedRealtime() - inicio} ms, 1º pedaço em $primeiro ms (fala ${pergunta.length} letras, resposta ${texto.length}, $tokens tokens na memória)")
-            naAvulsa = NaMemoria(memoria.instrucao, dito + pergunta + texto.toString())
+            naAvulsa = memoria.depoisDe(pergunta, texto.toString())
             if (tokens > CONTEXTO_TOKENS - FOLGA_DO_CONTEXTO) fecharAvulsa() // quase cheia: a próxima nasce de novo
             return texto.toString()
         }
@@ -281,8 +284,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         fun perguntaAvulsa(ctx: Context, instrucao: String, pergunta: String?, ate: Long = 0L, conversa: List<String>? = null, aoEscrever: (String) -> Unit = {}, aoResponder: (String?) -> Unit) {
             val app = ctx.applicationContext
             val vez = if (conversa == null) 0 else ++vezDaConversa
-            // Só a pergunta perde a vez: quem só aquece lê de qualquer jeito, e responde a verdade
-            val velho = { conversa != null && pergunta != null && vez != vezDaConversa }
+            val velho = { conversa != null && vez != vezDaConversa }
             trabalho.execute {
                 val inicio = SystemClock.elapsedRealtime()
                 val motivo = semVezAgora(ate, velho()) ?: run {
@@ -290,8 +292,11 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
                     semVezAgora(ate, velho())
                 }
                 if (motivo != null) {
-                    Log.i(TAG, "IA do celular: pergunta de fora sem resposta na vez dela ($motivo)")
-                    handler.post { aoResponder(null) }
+                    Log.i(TAG, "IA do celular: pedido de fora sem resposta na vez dele ($motivo)")
+                    // Na CPU não atende ninguém: fora da memória, e passada a hora a GPU é tentada de novo. Já, e não na
+                    // fila ([liberar]): um alarme que entre nela agora não pode ter o modelo fechado por baixo
+                    if (motivo == MODELO_NA_CPU) fecharModelo()
+                    handler.post { aoResponder(respostaDaRecusa(motivo, pergunta)) }
                     return@execute
                 }
                 val texto = runCatching {

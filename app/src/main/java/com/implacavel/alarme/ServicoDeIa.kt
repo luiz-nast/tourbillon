@@ -22,8 +22,8 @@ import android.util.Log
 class ServicoDeIa : Service() {
     companion object {
         const val PERGUNTAR = 1 // Chiron → aqui: Bundle("instrucao", "prompt", opcional "ate": Long), replyTo
-        const val RESPOSTA = 2 // aqui → Chiron: Bundle("texto"); vazio = não deu
-        const val AQUECER = 3 // Chiron → aqui: Bundle("instrucao"); carrega o modelo e lê a instrução, sem resposta
+        const val RESPOSTA = 2 // aqui → cliente: Bundle("texto"), vazio = não deu; ao OCUPADO, "ocupado"; ao AQUECER com "conversa", "pronto"
+        const val AQUECER = 3 // Chiron → aqui: Bundle("instrucao"); carrega o modelo e lê a instrução; só com "conversa" há resposta ("pronto")
         const val OCUPADO = 4 // Chiron → aqui: "está com um alarme?" (antes de tocar um lembrete); volta RESPOSTA com Bundle("ocupado")
         const val PEDACO = 5 // aqui → cliente com "conversa": Bundle("texto") = tudo escrito até ali
         private const val INSTRUCAO_MAX = 8_000 // letras: uma instrução maior que isso não é do Chiron
@@ -39,7 +39,7 @@ class ServicoDeIa : Service() {
         private val soltar = Runnable {
             // Só sem alarme: a conversa da manhã usa o mesmo modelo, e quem solta no fim dela é o AlarmeService
             if (!alarmeNaFrente()) {
-                Log.i(TAG, "IA do celular: o Chiron parou de perguntar, modelo sai da memória")
+                Log.i(TAG, "IA do celular: ninguém perguntou mais, modelo sai da memória")
                 ModeloLocal.liberar()
             }
         }

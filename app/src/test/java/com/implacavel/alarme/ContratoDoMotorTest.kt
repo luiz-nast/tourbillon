@@ -1,7 +1,6 @@
 package com.implacavel.alarme
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,22 +47,26 @@ class ContratoDoMotorTest {
     }
 
     @Test
-    fun aConversaSoContinuaComExatamenteOQueEstaNaMemoria() {
-        val memoria = NaMemoria("regras", listOf("oi", "hello"))
-        assertEquals(memoria, NaMemoria("regras", listOf("oi", "hello")))
-        for (outro in listOf(NaMemoria("outras regras", memoria.conversa), NaMemoria("regras", listOf("oi", "hi")), NaMemoria("regras", null))) {
-            assertNotEquals(memoria, outro)
-        }
-        assertNotEquals(NaMemoria("regras", null), NaMemoria("regras", emptyList())) // a reserva do Chiron não serve pra conversa vazia
+    fun aConversaContinuaComAListaQueOClienteMandaDepois() {
+        val depois = NaMemoria("regras", listOf("oi", "hello")).depoisDe("tudo bem?", "yes")
+        assertEquals(NaMemoria("regras", listOf("oi", "hello", "tudo bem?", "yes")), depois)
     }
 
     @Test
     fun conversaGrandeDemaisPerdeAsTrocasMaisAntigas() {
-        val fala = "a".repeat(CONVERSA_MAX / 4)
-        val cabe = List(4) { "$it$fala".take(fala.length) }
-        assertEquals(cabe, cortaConversa(cabe))
-        assertEquals(cabe.drop(1) + "x", cortaConversa(listOf("velha", "resposta") + cabe.drop(1) + "x").takeLast(4))
-        assertEquals(cabe.drop(2) + "x" + "y", cortaConversa(cabe + "x" + "y"))
+        val fala = "a".repeat(ENTRADA_MAX / 4)
+        val cabe = List(4) { fala }
+        assertEquals(cabe, cortaConversa("", cabe))
+        assertEquals(cabe.drop(2), cortaConversa("regras", cabe)) // a instrução divide o mesmo espaço
+        assertEquals(cabe.drop(2) + "x" + "y", cortaConversa("", cabe + "x" + "y"))
+    }
+
+    @Test
+    fun aquecerQuePerdeuAVezDizProntoEAPerguntaNao() {
+        val velho = semVez(alarme = false, ate = 0L, agora = 1L, naCpu = false, velho = true)!!
+        assertEquals("", respostaDaRecusa(velho, pergunta = null))
+        assertNull(respostaDaRecusa(velho, pergunta = "oi"))
+        assertNull(respostaDaRecusa(MODELO_NA_CPU, pergunta = null))
     }
 
     @Test
