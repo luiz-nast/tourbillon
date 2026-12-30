@@ -114,8 +114,8 @@ private sealed interface ItemDoDia {
     }
 }
 
-private val DIA_CURTO = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val DIA_LONGO = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
+private val DIA_CURTO = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+private val DIA_LONGO = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
 private val DIA_E_HORA = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH)
 
 /** O tipo do tema com a linha do ui.md inteira (sem aparar a primeira e a última), só nas telas da principal, do editor e dos sons. */
@@ -313,7 +313,7 @@ private fun HoraERotulo(hora: String, rotulo: String, corHora: Color, corRotulo:
 
 /** A corrente na linha, como na maquete: o Repeat sem a unidade ("Repeat 10"), que a linha de 312 dp não comporta. */
 private fun List<Etapa>.resumoDaLinha() =
-    joinToString { if (it.atividade == Atividade.REPEAT) "Repeat ${it.valor}" else it.emTexto() }.ifEmpty { "No activities" }
+    joinToString { if (it.atividade == Atividade.REPEAT) "Repeat ${it.valor}" else it.emTexto() }.ifEmpty { "No steps" }
 
 /** A linha de um alarme: hora e rótulo, a corrente em vírgulas e o interruptor; desligado, tudo em tinta3. */
 @Composable

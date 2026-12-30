@@ -156,7 +156,7 @@ fun EtapaDesbloquear(alarme: Alarme, agora: ZonedDateTime) {
     val ctx = LocalContext.current
     val activity = LocalActivity.current
     TelaDoAlarmeTocando(alarme, agora) {
-        Text("Unlock the phone\nto do the mission", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2, textAlign = TextAlign.Center)
+        Text("Unlock the phone\nto do the activity", style = MaterialTheme.typography.bodyLarge, color = Cores.tinta2, textAlign = TextAlign.Center)
         Spacer(Modifier.height(Espaco.conteudo))
         BotaoCheio("Unlock", { AlarmeService.darTempo(ctx); desbloquear(activity) {} }, Modifier.width(160.dp))
     }
@@ -402,7 +402,7 @@ fun EtapaOlhar(
     var respostas by remember { mutableIntStateOf(0) }
     if (!lidoAoVoltar(respostas) { Poder.CAMERA.liberado(ctx) }) {
         pagina(PosicaoDoHeroi.Centro) {
-            AvisoComBotao("The camera has no permission.\nAllow it to turn off the alarm.", "Allow camera", onClick = pedirPoder(Poder.CAMERA) { respostas++ })
+            AvisoComBotao("The camera has no permission.\nAllow the camera, then finish the activity.", "Allow camera", onClick = pedirPoder(Poder.CAMERA) { respostas++ })
         }
         return
     }

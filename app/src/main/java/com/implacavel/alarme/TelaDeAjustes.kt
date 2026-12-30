@@ -156,7 +156,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onO
                         ) { Text("Test ${atividade.rotulo.lowercase()}", style = MaterialTheme.typography.bodyLarge) }
                         if (atividade == Atividade.GAME) LinhaQueAbre("Game map", mapaDoTeste?.let(Mapa::nomeDe) ?: "Random", { escolhendoMapa = true }, divisor = true)
                     }
-                    Nota("Test beeps are quiet. Back, Cancel test and Next move between the steps.")
+                    Nota("Test beeps are quiet. Back and Next move between the steps. Cancel test ends it.")
                 }
             }
         }

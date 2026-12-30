@@ -1,8 +1,8 @@
 # A IA compartilhada (o lado do Tourbillon)
 
-O Gemma 4 E2B mora só aqui (uma cópia na memória, ~520 MB carregado). Outros apps do dono (hoje dois: o Chiron
-Routine e o Nismo) **perguntam** a ele pelo `ServicoDeIa`. O lado do Chiron está no `docs/IA-compartilhada.md` dele; os
-dois descrevem o mesmo contrato. O Chiron pergunta coisas soltas; o Nismo conversa (chave `"conversa"`, abaixo).
+O Gemma 4 E2B mora só aqui (uma cópia na memória, ~520 MB carregado). Outros apps do dono (hoje dois: o Chiron e o
+Nismo) **perguntam** a ele pelo `ServicoDeIa`. O lado do Chiron está no `docs/IA-compartilhada.md` dele; os dois descrevem
+o mesmo contrato. O Chiron pergunta coisas soltas; o Nismo conversa (chave `"conversa"`, abaixo).
 
 ## O desenho
 

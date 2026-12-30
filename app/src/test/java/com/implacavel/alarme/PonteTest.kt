@@ -40,7 +40,7 @@ class PonteTest {
         assertNull(l[6])
     }
 
-    @Test fun correnteVaziaDizNoActivities() = assertEquals("No activities", linha(Alarme(4, 7, 0))[5])
+    @Test fun correnteVaziaDizNoSteps() = assertEquals("No steps", linha(Alarme(4, 7, 0))[5])
 
     @Test fun diasSaemEmOrdem() = assertEquals("1,3,7", linha(Alarme(5, 7, 0, dias = setOf(7, 1, 3)))[2])
 

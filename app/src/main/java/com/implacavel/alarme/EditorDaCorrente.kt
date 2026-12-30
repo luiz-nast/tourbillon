@@ -95,7 +95,7 @@ fun EditorDaCorrente(corrente: List<Etapa>, onMudar: (List<Etapa>) -> Unit, onOb
     )
     if (corrente.isEmpty()) {
         Text(
-            "No activities. Add one below.",
+            "No steps. Add one below.",
             style = tipo(MaterialTheme.typography.bodyLarge),
             color = Cores.tinta2,
             modifier = Modifier.padding(start = Espaco.margem, top = Espaco.bloco, end = Espaco.margem, bottom = Espaco.medio - FOLGA_DO_ADD),

@@ -36,4 +36,4 @@ if ! SAIDA=$("$ADB" install -r app/build/outputs/apk/release/app-release.apk 2>&
     exit 1
 fi
 "$ADB" shell am start -n com.implacavel.alarme/.MainActivity > /dev/null
-echo "Done! Tourbillon Alarm is open on the phone."
+echo "Done! Tourbillon is open on the phone."

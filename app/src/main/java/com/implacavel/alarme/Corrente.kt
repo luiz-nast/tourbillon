@@ -57,7 +57,7 @@ data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PR
     }
 
     /** "Camera 20 min", como nas listas; a Photo ("Object" na tela) não tem número. */
-    fun emTexto() = if (atividade == Atividade.PHOTO) atividade.rotulo else "${atividade.rotulo} $valor ${atividade.unidade}"
+    fun emTexto() = if (atividade == Atividade.PHOTO) atividade.rotulo else "${atividade.rotulo} $valor ${if (valor == 1) atividade.unidade.removeSuffix("s") else atividade.unidade}"
 
     companion object {
         /** De um JSON gravado; nome desconhecido dá null (a etapa é ignorada) e valor fora da faixa é ajustado. */

@@ -256,7 +256,7 @@ internal data class Rodape(val principal: String, val unidade: String?, val prog
 internal fun rodapeDoTempo(feitoMs: Long, metaMs: Long, conferindoMs: Long = 0) =
     metaMs.coerceAtLeast(1).let { Rodape(tempoAndado(metaMs - feitoMs + 999), "left of ${rotuloDaMeta(metaMs)}", feitoMs.toFloat() / it, conferindoMs.toFloat() / it) }
 
-private val DATA_DO_ALARME = DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.US)
+private val DATA_DO_ALARME = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US)
 
 /**
  * O alarme tocando: data, hora e rótulo no eixo central, três anéis 48 dp abaixo e, dentro do interno, o [centro]. O [abaixo] vai

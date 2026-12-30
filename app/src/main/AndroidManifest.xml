@@ -7,7 +7,7 @@
     <permission
         android:name="com.implacavel.alarme.permission.SONS"
         android:protectionLevel="signature" />
-    <!-- O Gemma é dividido com o Chiron Routine (ServicoDeIa): também só pra apps com a mesma chave -->
+    <!-- O Gemma é dividido com o Chiron (ServicoDeIa): também só pra apps com a mesma chave -->
     <permission
         android:name="com.implacavel.alarme.permission.IA"
         android:protectionLevel="signature" />

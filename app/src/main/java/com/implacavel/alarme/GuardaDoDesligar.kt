@@ -128,7 +128,7 @@ class GuardaDoDesligar : AccessibilityService() {
     private fun mostrarSobreposicao() {
         if (sobreposicao != null) return
         val aviso = TextView(this).apply {
-            text = "Alarm ringing. Finish the mission to turn it off."
+            text = "Alarm ringing. Finish the activity to turn it off."
             setTextColor(Color.WHITE)
             textSize = 24f
             gravity = Gravity.CENTER
