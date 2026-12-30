@@ -1,14 +1,14 @@
 // O volume da música dos despertadores, escolhido pelo dono em Settings (TelaDeAjustes.kt) e guardado em
-// [Ajustes.tempos]. Quando um alarme toca, a foto dele ([EmAndamento.tempos]) leva uma cópia: mexer nos ajustes com o
+// [Ajustes.volumeDaMusica]. Quando um alarme toca, a foto dele ([EmAndamento.volumeDaMusica]) leva uma cópia: mexer nos ajustes com o
 // alarme tocando não muda a subida em andamento. Quanto cada etapa pede está na corrente do alarme (Corrente.kt); os
 // botões de teste têm tempos curtos fixos (veja [meta]) e a subida de volume de sempre. Sem o Android (fora o JSON),
-// testado em TemposTest.
+// testado em VolumeDaSubidaTest.
 package com.implacavel.alarme
 
 import org.json.JSONObject
 
 /** O que o dono ajusta, com os valores de começo: a música sobe de [volumeInicio] a [volumeFim] do volume de alarme do celular ([Subida], em 30 s). */
-data class Tempos(
+data class VolumeDaSubida(
     val volumeInicio: Float = SUBIDA_ALARME.inicio,
     val volumeFim: Float = SUBIDA_ALARME.fim,
 ) {
@@ -21,9 +21,9 @@ data class Tempos(
 
     companion object {
         /** De um JSON gravado (ou das prefs, que guardam mais chaves); o que faltar vem do padrão, e tudo entra nas faixas ([ajustado]). */
-        fun deJson(o: JSONObject): Tempos {
-            val p = TEMPOS_PADRAO
-            return Tempos(
+        fun deJson(o: JSONObject): VolumeDaSubida {
+            val p = VOLUME_DA_SUBIDA_PADRAO
+            return VolumeDaSubida(
                 volumeInicio = o.optDouble("volumeInicio", p.volumeInicio.toDouble()).toFloat(),
                 volumeFim = o.optDouble("volumeFim", p.volumeFim.toDouble()).toFloat(),
             ).ajustado()
@@ -31,16 +31,16 @@ data class Tempos(
     }
 
     /** Tudo dentro da faixa (uma gravação velha ou torta não quebra nada); o fim do volume nunca abaixo do início. */
-    fun ajustado(): Tempos {
+    fun ajustado(): VolumeDaSubida {
         // coerceIn deixa NaN passar, e a conta do volume cairia na hora de tocar
         val inicio = (volumeInicio.takeUnless { it.isNaN() } ?: SUBIDA_ALARME.inicio).coerceIn(VOLUME_DA_MUSICA.start, VOLUME_DA_MUSICA.endInclusive)
         val fim = (volumeFim.takeUnless { it.isNaN() } ?: SUBIDA_ALARME.fim).coerceIn(inicio, VOLUME_DA_MUSICA.endInclusive)
-        return Tempos(volumeInicio = inicio, volumeFim = fim)
+        return VolumeDaSubida(volumeInicio = inicio, volumeFim = fim)
     }
 }
 
-/** Os tempos de quem nunca mexeu nos ajustes. */
-val TEMPOS_PADRAO = Tempos()
+/** O volume de quem nunca mexeu nos ajustes. */
+val VOLUME_DA_SUBIDA_PADRAO = VolumeDaSubida()
 
 /** A faixa do volume da música (as pontas do controle da tela). */
 val VOLUME_DA_MUSICA = 0.05f..1f

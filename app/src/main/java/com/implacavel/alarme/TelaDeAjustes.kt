@@ -66,7 +66,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onO
     val activity = LocalActivity.current
     val sons by Sons.lista.collectAsStateWithLifecycle()
     val volumeDaVoz by Ajustes.volumeDaVoz.collectAsStateWithLifecycle()
-    val tempos by Ajustes.tempos.collectAsStateWithLifecycle()
+    val volumeDaMusica by Ajustes.volumeDaMusica.collectAsStateWithLifecycle()
     val tocarAntes by Ajustes.tocarAntes.collectAsStateWithLifecycle()
     val mapaDoTeste by Ajustes.mapaDoTeste.collectAsStateWithLifecycle()
     val vozNova by Ajustes.vozNova.collectAsStateWithLifecycle()
@@ -130,7 +130,7 @@ fun TelaDeAjustes(onSons: () -> Unit, onTeste: () -> Unit, onIa: () -> Unit, onO
                     Linha(onClick = onSons, fim = { Text(quantos, style = MaterialTheme.typography.bodyMedium, color = Cores.tinta2); Seta() }) {
                         Text("Sound library", style = MaterialTheme.typography.bodyLarge)
                     }
-                    VolumeDaMusica(tempos, Ajustes::escolherTempos)
+                    VolumeDaMusica(volumeDaMusica, Ajustes::escolherVolumeDaMusica)
                     VolumeDaVoz(volumeDaVoz, Ajustes::escolherVolumeDaVoz)
                 }
                 Grupo("AI", duasLinhas = true, recuoFim = (-3).dp) { LinhaQueAbre("What the AI knows", "About you, Your words, memory", onIa) }
@@ -293,17 +293,17 @@ private fun VolumeDaVoz(volumeDaVoz: Float, onVolumeDaVoz: (Float) -> Unit) {
 }
 
 /**
- * O volume da música dos despertadores ([Tempos]): o começo e o fim da subida, um controle de duas pontas. Vale do próximo
+ * O volume da música dos despertadores ([VolumeDaSubida]): o começo e o fim da subida, um controle de duas pontas. Vale do próximo
  * alarme em diante; os testes usam sempre o padrão de 10% a 40%.
  */
 @Composable
-private fun VolumeDaMusica(tempos: Tempos, onTempos: (Tempos) -> Unit) {
-    var faixa by remember(tempos.volumeInicio, tempos.volumeFim) { mutableStateOf(tempos.volumeInicio..tempos.volumeFim) }
+private fun VolumeDaMusica(volume: VolumeDaSubida, onVolume: (VolumeDaSubida) -> Unit) {
+    var faixa by remember(volume.volumeInicio, volume.volumeFim) { mutableStateOf(volume.volumeInicio..volume.volumeFim) }
     LinhaDeVolume("Music volume", "${porcento(faixa.start)}% rising to ${porcento(faixa.endInclusive)}%", divisor = true) {
         RangeSlider(
             value = faixa,
             onValueChange = { faixa = it },
-            onValueChangeFinished = { onTempos(tempos.copy(volumeInicio = passoDoVolume(faixa.start), volumeFim = passoDoVolume(faixa.endInclusive))) },
+            onValueChangeFinished = { onVolume(volume.copy(volumeInicio = passoDoVolume(faixa.start), volumeFim = passoDoVolume(faixa.endInclusive))) },
             valueRange = VOLUME_DA_MUSICA,
             steps = ((VOLUME_DA_MUSICA.endInclusive - VOLUME_DA_MUSICA.start) / PASSO_DO_VOLUME).roundToInt() - 1,
             startThumb = { Polegar() },

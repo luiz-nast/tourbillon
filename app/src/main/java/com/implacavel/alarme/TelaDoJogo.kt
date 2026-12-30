@@ -21,10 +21,10 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.implacavel.alarme.jogo.Mapa
 import com.implacavel.alarme.jogo.tela.TelaDoJogoNova
 
-/** Só pelo cabo ([BalancoPeloCabo]): o jogo joga sozinho (mira no inimigo mais perto e atira), pra testar sem mãos. */
+/** Só pelo cabo ([TestePeloCabo]): o jogo joga sozinho (mira no inimigo mais perto e atira), pra testar sem mãos. */
 @Volatile var pilotoDeTeste = false
 
-/** Só pelo cabo ([BalancoPeloCabo]): o id do mapa do teste, no lugar do ajuste "Game map". Some em 10 min ou no fim do alarme. */
+/** Só pelo cabo ([TestePeloCabo]): o id do mapa do teste, no lugar do ajuste "Game map". Some em 10 min ou no fim do alarme. */
 @Volatile var mapaPeloCabo: String? = null
 
 /**

@@ -162,13 +162,13 @@ class EscadaTest {
     @Test
     fun oQueContaComoFazerEmCadaAtividade() {
         fun faz(
-            atividade: Atividade?, verificacao: Verificacao? = null, conversa: Conversa? = null, iaFalando: Boolean = false,
+            atividade: Atividade?, repeticao: Repeticao? = null, conversa: Conversa? = null, iaFalando: Boolean = false,
             ouviuHaMs: Long = 60_000, caminhando: Boolean = true, noPrazo: Boolean = false, andandoNoJogo: Boolean = false, telaAberta: Boolean = true,
-        ) = fazendoPeloEstado(atividade, verificacao, conversa, iaFalando, vezComecouHaMs = 60_000, ouviuHaMs, caminhando, noPrazo, andandoNoJogo, telaAberta)
+        ) = fazendoPeloEstado(atividade, repeticao, conversa, iaFalando, vezComecouHaMs = 60_000, ouviuHaMs, caminhando, noPrazo, andandoNoJogo, telaAberta)
 
-        val frase = Verificacao("I rise early", 1, 5, suaVez = false)
-        assertTrue("a voz do app fala a frase", faz(Atividade.REPEAT, verificacao = frase))
-        assertFalse("calado na vez dele", faz(Atividade.REPEAT, verificacao = frase.copy(suaVez = true)))
+        val frase = Repeticao("I rise early", 1, 5, suaVez = false)
+        assertTrue("a voz do app fala a frase", faz(Atividade.REPEAT, repeticao = frase))
+        assertFalse("calado na vez dele", faz(Atividade.REPEAT, repeticao = frase.copy(suaVez = true)))
 
         val conversa = Conversa("Good morning", suaVez = false, pensando = true, conversadoMs = 0, metaMs = 60_000)
         assertTrue("a conversa ainda não abriu", faz(Atividade.TALK))

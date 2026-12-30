@@ -13,7 +13,7 @@ import android.util.Log
 
 /**
  * Escuta o microfone sem parar até ouvir o que [aceita] (o "stop", em [disseStop]; a frase da
- * verificação, em [repetiu]). Usa o reconhecedor de voz do sistema (no Galaxy, o do Google), no
+ * Repeat, em [repetiu]). Usa o reconhecedor de voz do sistema (no Galaxy, o do Google), no
  * [idioma] pedido (null = o do sistema), de preferência offline, e recomeça sozinho depois de cada frase,
  * silêncio ou erro passageiro. [onOuviu] recebe tudo que ele ouve, ainda no meio da fala; [onPronto], que o microfone abriu. Com [juntar],
  * vale também o que ele já ouviu antes (até [PALAVRAS_JUNTAS]): a frase pode sair em pedaços, com

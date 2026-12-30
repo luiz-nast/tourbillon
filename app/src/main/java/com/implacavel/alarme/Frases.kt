@@ -48,7 +48,7 @@ val FRASES_MOTIVACIONAIS = listOf(
 )
 
 /**
- * As [quantas] frases do [dia] ([Tempos.frases]): sempre as mesmas no mesmo dia, outras no dia seguinte.
+ * As [quantas] frases do [dia]: sempre as mesmas no mesmo dia, outras no dia seguinte.
  * Passou do tamanho da base, recomeça embaralhando de novo, sem a mesma frase duas vezes seguidas na emenda.
  */
 fun frasesDoDia(dia: LocalDate, quantas: Int): List<String> {

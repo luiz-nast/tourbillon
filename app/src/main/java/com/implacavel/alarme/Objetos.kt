@@ -27,7 +27,7 @@ object Objetos {
     fun carregar(ctx: Context) {
         if (pasta != null) return
         pasta = ctx.createDeviceProtectedStorageContext().filesDir
-        // arquivo estragado: a etapa Photo vira frases, o alarme nunca fica preso
+        // arquivo estragado: a etapa Object vira frases, o alarme nunca fica preso
         _todos.value = runCatching { objetosDeJson(String(arquivo.readFully())) }
             .onFailure { if (arquivo.baseFile.exists()) Log.w(TAG, "objetos.json ilegível", it) }.getOrDefault(emptyList())
     }

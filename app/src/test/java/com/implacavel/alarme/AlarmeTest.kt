@@ -172,12 +172,12 @@ class AlarmeTest {
         assertEquals(em, EmAndamento.deJson(em.paraJson()))
         val semMusica = em.copy(musica = null)
         assertEquals(semMusica, EmAndamento.deJson(semMusica.paraJson()))
-        // Os tempos dos ajustes na hora em que tocou vão junto (a subida do volume)
-        val ajustado = em.copy(tempos = Tempos(volumeInicio = 0.25f, volumeFim = 0.80f))
+        // O volume dos ajustes na hora em que tocou vai junto (a subida)
+        val ajustado = em.copy(volumeDaMusica = VolumeDaSubida(volumeInicio = 0.25f, volumeFim = 0.80f))
         assertEquals(ajustado, EmAndamento.deJson(ajustado.paraJson()))
-        // Gravação de antes dos ajustes: os tempos de sempre
+        // Gravação de antes dos ajustes: o volume de sempre
         val antiga = em.paraJson().apply { remove("tempos") }
-        assertEquals(TEMPOS_PADRAO, EmAndamento.deJson(antiga).tempos)
+        assertEquals(VOLUME_DA_SUBIDA_PADRAO, EmAndamento.deJson(antiga).volumeDaMusica)
     }
 
     @Test
@@ -190,7 +190,7 @@ class AlarmeTest {
     @Test
     fun volumeDaMusicaSegueOsAjustesMenosNoTeste() {
         // 25% a 80% em 30 s, nos 15 degraus do S24 FE
-        val em = EmAndamento(Alarme(1, 7, 0), desde = 0, musica = null, volume = 3, tempos = Tempos(volumeInicio = 0.25f, volumeFim = 0.80f))
+        val em = EmAndamento(Alarme(1, 7, 0), desde = 0, musica = null, volume = 3, volumeDaMusica = VolumeDaSubida(volumeInicio = 0.25f, volumeFim = 0.80f))
         assertEquals(4, em.volumeAgora(maximo = 15, agoraMs = 0)) // 25% (3,75)
         assertEquals(12, em.volumeAgora(maximo = 15, agoraMs = 30_000)) // 80%
         assertEquals(12, em.volumeDosAvisos(maximo = 15))

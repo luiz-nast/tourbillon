@@ -29,10 +29,10 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** Só pelo cabo ([BalancoPeloCabo]): um balanço de mentira, desta amplitude (m/s²), somado ao acelerômetro de verdade. */
+/** Só pelo cabo ([TestePeloCabo]): um balanço de mentira, desta amplitude (m/s²), somado ao acelerômetro de verdade. */
 @Volatile var balancoDeTeste = 0f
 
-/** Só pelo cabo ([BalancoPeloCabo]): o teste toca sem som e sem vibrar. Volta sozinho no fim do alarme ([Sirene.desligar]). */
+/** Só pelo cabo ([TestePeloCabo]): o teste toca sem som e sem vibrar. Volta sozinho no fim do alarme ([Sirene.desligar]). */
 @Volatile var mudoPeloCabo = false
 
 /** O mudo do cabo só cala um alarme de teste: um de verdade que dispara no meio dele toca e vibra. */

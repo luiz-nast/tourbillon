@@ -1,6 +1,6 @@
 // Regras da caminhada da manhã (etapa Walk da corrente): só conta o tempo andando a pé, na rua,
-// com GPS de verdade. Chova ou faça sol, com ou sem internet (o GPS ouve os satélites direto), não tem plano B:
-// parado, os bipes não param. Funções e classes puras (sem o Android), testadas em CaminhadaTest.
+// com GPS de verdade. Com ou sem internet (o GPS ouve os satélites direto);
+// parado, os bipes não param, e só a chuva oferece trocar a etapa por Game ou Camera. Funções e classes puras (sem o Android), testadas em CaminhadaTest.
 //
 // Como a anti-trapaça do Uber e dos apps de passos: sentidos que não se enganam juntos têm que concordar. O
 // acelerômetro sente o passo ([DetectorDePassos]); o GPS mede a velocidade pelo Doppler (o desvio da frequência dos
@@ -119,7 +119,7 @@ private const val CONFERINDO_RECOMECA_MS = 30_000L
  * A confiança: cada segundo que o GPS confirma andando guarda um segundo (até este tanto), e os passos no ritmo
  * sem o GPS confirmar (um corredor coberto, o GPS perdendo a velocidade por um trecho) gastam dela e somam direto,
  * sem esperar. Quem só balança o celular na cama não tem confiança (nunca saiu do lugar) e não soma nada; quem andou
- * na rua 1 min e deitou pra balançar ganha no máximo esse 1 min, e o anel para: só andando de verdade o alarme desliga.
+ * na rua 1 min e deitou pra balançar ganha no máximo esse 1 min, e o tempo para: só andando de verdade o alarme desliga.
  */
 private const val CONFIANCA_MAX_MS = 90_000L
 

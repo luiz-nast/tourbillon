@@ -163,9 +163,9 @@
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
-        <!-- Um balanço de mentira, só pelo cabo: a escada de bipes descendo sem sacudir o celular. Veja BalancoPeloCabo.kt -->
+        <!-- Teste sem mãos, só pelo cabo: balanço de mentira, STOP, teste de corrente e piloto do jogo. Veja TestePeloCabo.kt -->
         <receiver
-            android:name=".BalancoPeloCabo"
+            android:name=".TestePeloCabo"
             android:exported="true"
             android:permission="android.permission.DUMP" />
 
@@ -218,7 +218,7 @@
             android:exported="true"
             android:permission="io.github.luiz_nast.ponte.permission.AGENDA" />
 
-        <!-- Os objetos da etapa Photo pro Chiron (FonteDosObjetos): só leitura, com a permissão da ponte -->
+        <!-- Os objetos da etapa Object pro Chiron (FonteDosObjetos): só leitura, com a permissão da ponte -->
         <provider
             android:name=".FonteDosObjetos"
             android:authorities="com.implacavel.alarme.objetos"

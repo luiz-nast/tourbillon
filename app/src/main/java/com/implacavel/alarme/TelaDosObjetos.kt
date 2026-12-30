@@ -1,4 +1,4 @@
-// Os objetos da etapa Photo, abertos pela corrente: a lista (escolher), a edição de cada um e o ensino. Os mesmos do
+// Os objetos da etapa Object, abertos pela corrente: a lista (escolher), a edição de cada um e o ensino. Os mesmos do
 // Chiron (Objetos.puxar).
 package com.implacavel.alarme
 

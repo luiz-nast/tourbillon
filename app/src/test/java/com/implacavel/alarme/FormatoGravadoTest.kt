@@ -27,7 +27,7 @@ class FormatoGravadoTest {
                 "desde":1700000000000,"volume":6,"tempos":{"volumeInicio":0.2,"volumeFim":0.7},"musica":"file:///sons/rock.mp3"}""",
         )
         val alarme = Alarme(3, 4, 50, "Work", setOf(1), corrente = listOf(Etapa(Atividade.WALK, 7)))
-        assertEquals(EmAndamento(alarme, 1_700_000_000_000, "file:///sons/rock.mp3", 6, Tempos(0.2f, 0.7f)), EmAndamento.deJson(foto))
+        assertEquals(EmAndamento(alarme, 1_700_000_000_000, "file:///sons/rock.mp3", 6, VolumeDaSubida(0.2f, 0.7f)), EmAndamento.deJson(foto))
     }
 
     @Test

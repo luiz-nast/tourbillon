@@ -30,7 +30,7 @@ fun textoDaSaudacao(agora: LocalTime): String =
 
 const val FALA_INICIO = "Activity starting now."
 
-const val FALA_VERIFICAR = "Let's verify that you are awake. Repeat the following sentences after me."
+const val FALA_REPETIR = "Let's verify that you are awake. Repeat the following sentences after me."
 
 const val FALA_FIM = "Congratulations, sir! The activity is done. Have a good time getting back to your activities."
 
@@ -42,7 +42,7 @@ fun falaDosMinutos(minutos: Int) = "$minutos minutes passed."
 const val FALA_CONTINUAR = "Good talk, sir. Want to keep talking a little more?"
 
 /**
- * Fim da conversa (ou, sem a IA, logo depois do bom dia): a caminhada em seguida, chova ou faça sol, com o prazo pra
+ * Fim da conversa (ou, sem a IA, logo depois do bom dia): a caminhada em seguida (só a chuva oferece trocá-la), com o prazo pra
  * sair ([prazoMs], o preparo da Walk; no teste, meio minuto; zero = já andando).
  */
 fun falaDeSair(prazoMs: Long): String {

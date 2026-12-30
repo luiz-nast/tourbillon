@@ -1,4 +1,4 @@
-// A câmera traseira da foto (na etapa Photo e no ensino): o visor com a moldura (o recorte que a rede vê) e a
+// A câmera traseira da foto (na etapa Object e no ensino): o visor com a moldura (o recorte que a rede vê) e a
 // lanterna. Solta ao sair.
 package com.implacavel.alarme
 

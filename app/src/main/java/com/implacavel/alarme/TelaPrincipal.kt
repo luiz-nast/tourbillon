@@ -118,7 +118,7 @@ private val DIA_CURTO = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH
 private val DIA_LONGO = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
 private val DIA_E_HORA = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.ENGLISH)
 
-/** O tipo do tema com a linha do ui.md inteira (sem aparar a primeira e a última), só nas telas da principal, do editor e dos sons. */
+/** O tipo do tema com a linha inteira (sem aparar a primeira e a última), só nas telas da principal, do editor e dos sons. */
 @Composable
 internal fun ComLinhaInteira(conteudo: @Composable () -> Unit) =
     ProvideTextStyle(EstiloDeTexto(lineHeightStyle = LinhaInteira), conteudo)
