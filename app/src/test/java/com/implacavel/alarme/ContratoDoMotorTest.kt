@@ -1,6 +1,7 @@
 package com.implacavel.alarme
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,5 +45,38 @@ class ContratoDoMotorTest {
     fun naCpuNaoGeraNaHora() {
         assertEquals("modelo na CPU", semVez(alarme = false, ate = 0L, agora = 1_000_000L, naCpu = true))
         assertNull(semVez(alarme = false, ate = 0L, agora = 1_000_000L, naCpu = false))
+    }
+
+    @Test
+    fun aConversaSoContinuaComExatamenteOQueEstaNaMemoria() {
+        val memoria = NaMemoria("regras", listOf("oi", "hello"))
+        assertEquals(memoria, NaMemoria("regras", listOf("oi", "hello")))
+        for (outro in listOf(NaMemoria("outras regras", memoria.conversa), NaMemoria("regras", listOf("oi", "hi")), NaMemoria("regras", null))) {
+            assertNotEquals(memoria, outro)
+        }
+        assertNotEquals(NaMemoria("regras", null), NaMemoria("regras", emptyList())) // a reserva do Chiron não serve pra conversa vazia
+    }
+
+    @Test
+    fun conversaGrandeDemaisPerdeAsTrocasMaisAntigas() {
+        val fala = "a".repeat(CONVERSA_MAX / 4)
+        val cabe = List(4) { "$it$fala".take(fala.length) }
+        assertEquals(cabe, cortaConversa(cabe))
+        assertEquals(cabe.drop(1) + "x", cortaConversa(listOf("velha", "resposta") + cabe.drop(1) + "x").takeLast(4))
+        assertEquals(cabe.drop(2) + "x" + "y", cortaConversa(cabe + "x" + "y"))
+    }
+
+    @Test
+    fun metadeRecenteSaiEmParesInteiros() {
+        assertEquals(emptyList<String>(), metadeRecente(listOf("p1", "r1")))
+        assertEquals(listOf("p2", "r2"), metadeRecente(listOf("p1", "r1", "p2", "r2")))
+        assertEquals(listOf("p3", "r3"), metadeRecente(listOf("p1", "r1", "p2", "r2", "p3", "r3")).takeLast(2))
+        assertEquals(0, metadeRecente(List(10) { "$it" }).size % 2)
+    }
+
+    @Test
+    fun pedidoDeConversaQuePerdeuAVezNaoGera() {
+        assertEquals("pedido mais novo na fila", semVez(alarme = false, ate = 0L, agora = 1L, naCpu = false, velho = true))
+        assertEquals("alarme na frente", semVez(alarme = true, ate = 0L, agora = 1L, naCpu = false, velho = true))
     }
 }

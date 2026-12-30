@@ -26,6 +26,7 @@ import com.google.ai.edge.litertlm.ThinkingConfig
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.LocalDate
 import java.util.concurrent.Executors
@@ -71,10 +72,11 @@ private val AMOSTRAGEM = SamplerConfig(topK = 64, topP = 0.95, temperature = 0.9
 /** Quem anota é mais certinho: temperatura baixa. */
 private val AMOSTRAGEM_DAS_ANOTACOES = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.3)
 
-/** Uma conversa nova do [Engine] com a [instrucao] do sistema, [amostragem] e teto de [maxTokens] por resposta, sem o modo "pensar" (só na thread do modelo). */
-private fun Engine.conversa(instrucao: String, amostragem: SamplerConfig, maxTokens: Int): Conversation = createConversation(
+/** Uma conversa nova do [Engine] com a [instrucao] do sistema (e o que já foi dito [antes], a pessoa primeiro), [amostragem] e teto de [maxTokens] por resposta, sem o modo "pensar" (só na thread do modelo). */
+private fun Engine.conversa(instrucao: String, amostragem: SamplerConfig, maxTokens: Int, antes: List<String> = emptyList()): Conversation = createConversation(
     ConversationConfig(
         systemInstruction = Contents.of(instrucao),
+        initialMessages = antes.mapIndexed { i, texto -> if (i % 2 == 0) Message.user(texto) else Message.model(texto) },
         samplerConfig = amostragem,
         prefillPrefaceOnInit = true,
         maxOutputToken = maxTokens,
@@ -207,39 +209,85 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
         // (0.16.1) não clona conversa, então a "reserva": logo depois de cada resposta, a usada fecha e a próxima já nasce
         // lendo a instrução (uns 12 s no S24 FE), enquanto a voz do Chiron fala e a pessoa responde. Uma por vez na memória.
         private var avulsa: Conversation? = null
-        private var instrucaoDaAvulsa: String? = null
+        private var naAvulsa: NaMemoria? = null
+        // O pedido de conversa mais novo: os da fila atrás dele voltam vazios, sem gerar
+        @Volatile private var vezDaConversa = 0
 
         /** Fecha a conversa do Chiron (só na thread do modelo). A da manhã nunca divide o modelo com ela ([conversaPronta], [anotar]). */
         private fun fecharAvulsa() {
             avulsa?.let { runCatching { it.close() } }
             avulsa = null
-            instrucaoDaAvulsa = null
+            naAvulsa = null
         }
 
-        /** A conversa limpa pra próxima pergunta do Chiron, já com a [instrucao] lida (só na thread do modelo). */
-        private fun reservarAvulsa(app: Context, instrucao: String) {
+        /** A conversa de fora, já com o que há em [memoria] lido pelo modelo: a limpa do Chiron ou a do Nismo, com o que já foi dito (só na thread do modelo). */
+        private fun abrirAvulsa(app: Context, memoria: NaMemoria, metade: Boolean = false) {
             fecharAvulsa()
-            avulsa = carregado(app).conversa(instrucao, AMOSTRAGEM_AVULSA, AVULSA_MAX_TOKENS)
-            instrucaoDaAvulsa = instrucao
+            val dito = memoria.conversa
+            avulsa = if (dito == null) {
+                carregado(app).conversa(memoria.instrucao, AMOSTRAGEM_AVULSA, AVULSA_MAX_TOKENS)
+            } else {
+                carregado(app).conversa(memoria.instrucao, AMOSTRAGEM_DA_CONVERSA, CONVERSA_MAX_TOKENS, cortaConversa(dito).let { if (metade) metadeRecente(it) else it })
+            }
+            naAvulsa = memoria
+        }
+
+        /**
+         * Um pedido com conversa: continua a aberta, se ela tem exatamente isto, ou abre outra; sem [pergunta], só lê.
+         * A resposta sai aos pedaços ([aoEscrever] recebe tudo escrito até ali). null = perdeu a vez ([motivo]).
+         * No log, só tamanhos e tempos. Só na thread do modelo.
+         */
+        private fun naConversa(app: Context, memoria: NaMemoria, pergunta: String?, motivo: () -> String?, aoEscrever: (String) -> Unit, metade: Boolean): String? {
+            val dito = memoria.conversa.orEmpty()
+            var inicio = SystemClock.elapsedRealtime()
+            if (avulsa == null || memoria != naAvulsa) {
+                abrirAvulsa(app, memoria, metade)
+                Log.i(TAG, "IA do celular: conversa lida em ${SystemClock.elapsedRealtime() - inicio} ms (instrução ${memoria.instrucao.length} letras, ${dito.size} falas, ${dito.sumOf { it.length }} letras, ${avulsa!!.getTokenCount()} tokens)")
+            }
+            if (pergunta == null) return ""
+            motivo()?.let {
+                Log.i(TAG, "IA do celular: conversa sem resposta ($it)")
+                return null
+            }
+            inicio = SystemClock.elapsedRealtime()
+            var primeiro = 0L
+            val texto = StringBuilder()
+            runBlocking {
+                // Sem o buffer sem limite, o fluxo da biblioteca joga fora o pedaço que não couber
+                avulsa!!.sendMessageAsync(pergunta).buffer(Channel.UNLIMITED).collect {
+                    if (texto.isEmpty()) primeiro = SystemClock.elapsedRealtime() - inicio
+                    texto.append(textoDe(it))
+                    aoEscrever(texto.toString())
+                }
+            }
+            val tokens = avulsa!!.getTokenCount()
+            Log.i(TAG, "IA do celular: conversa respondida em ${SystemClock.elapsedRealtime() - inicio} ms, 1º pedaço em $primeiro ms (fala ${pergunta.length} letras, resposta ${texto.length}, $tokens tokens na memória)")
+            naAvulsa = NaMemoria(memoria.instrucao, dito + pergunta + texto.toString())
+            if (tokens > CONTEXTO_TOKENS - FOLGA_DO_CONTEXTO) fecharAvulsa() // quase cheia: a próxima nasce de novo
+            return texto.toString()
         }
 
         /** Por que uma pergunta de fora com o prazo [ate] não vai pro modelo agora (null = vai): [semVez] com o alarme, o relógio e o backend de agora. */
-        fun semVezAgora(ate: Long): String? =
-            semVez(ServicoDeIa.alarmeNaFrente(), ate, System.currentTimeMillis(), naCpu = engine?.let { it.engineConfig.backend is Backend.CPU } ?: (SystemClock.elapsedRealtime() < soCpuAte))
+        fun semVezAgora(ate: Long, velho: Boolean = false): String? =
+            semVez(ServicoDeIa.alarmeNaFrente(), ate, System.currentTimeMillis(), naCpu = engine?.let { it.engineConfig.backend is Backend.CPU } ?: (SystemClock.elapsedRealtime() < soCpuAte), velho = velho)
 
         /**
          * Uma pergunta avulsa de outro app (o Chiron, pelo [ServicoDeIa]), com a [instrucao] dele, a [pergunta] e o prazo
          * [ate] (0 = sem). Na thread do modelo, depois do que estiver na fila (nunca junto com a conversa da manhã, que
          * fecha esta antes de abrir: [conversaDaManha]); a resposta chega na principal (null se não deu). O alarme, o
-         * prazo e a CPU são conferidos de novo na vez dela e antes da reserva ([semVezAgora]).
+         * prazo e a CPU são conferidos de novo na vez dela e antes da reserva ([semVezAgora]). Sem [pergunta], só lê (a
+         * resposta é "", ou null se não deu). Com [conversa] (o Nismo), a conversa continua aberta ([naConversa]).
          */
-        fun perguntaAvulsa(ctx: Context, instrucao: String, pergunta: String?, ate: Long = 0L, aoResponder: (String?) -> Unit) {
+        fun perguntaAvulsa(ctx: Context, instrucao: String, pergunta: String?, ate: Long = 0L, conversa: List<String>? = null, aoEscrever: (String) -> Unit = {}, aoResponder: (String?) -> Unit) {
             val app = ctx.applicationContext
+            val vez = if (conversa == null) 0 else ++vezDaConversa
+            // Só a pergunta perde a vez: quem só aquece lê de qualquer jeito, e responde a verdade
+            val velho = { conversa != null && pergunta != null && vez != vezDaConversa }
             trabalho.execute {
                 val inicio = SystemClock.elapsedRealtime()
-                val motivo = semVezAgora(ate) ?: run {
+                val motivo = semVezAgora(ate, velho()) ?: run {
                     runCatching { carregado(app) } // a 1ª carga diz se a GPU abriu (uns segundos): confere de novo depois
-                    semVezAgora(ate)
+                    semVezAgora(ate, velho())
                 }
                 if (motivo != null) {
                     Log.i(TAG, "IA do celular: pergunta de fora sem resposta na vez dela ($motivo)")
@@ -247,23 +295,37 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
                     return@execute
                 }
                 val texto = runCatching {
-                    if (avulsa == null || instrucao != instrucaoDaAvulsa) reservarAvulsa(app, instrucao)
+                    if (conversa != null) {
+                        var escreveu = false
+                        fun tentar(metade: Boolean) = naConversa(app, NaMemoria(instrucao, conversa), pergunta, { semVezAgora(ate, velho()) }, {
+                            escreveu = true
+                            handler.post { aoEscrever(it) }
+                        }, metade)
+                        return@runCatching runCatching { tentar(metade = false) }.getOrElse {
+                            // Falhou antes de escrever (o mais provável: não coube na memória do modelo): abre outra, com menos
+                            fecharAvulsa()
+                            if (escreveu || conversa.isEmpty() || semVezAgora(ate, velho()) != null) throw it
+                            Log.w(TAG, "IA do celular: a conversa falhou (${it.javaClass.simpleName}), vai a metade mais recente")
+                            tentar(metade = true)
+                        }
+                    }
+                    if (avulsa == null || naAvulsa != NaMemoria(instrucao, null)) abrirAvulsa(app, NaMemoria(instrucao, null))
                     // Sem pergunta: só aquecer (o Chiron abriu; a primeira pergunta de verdade já sai rápida)
-                    if (pergunta == null) return@runCatching null
+                    if (pergunta == null) return@runCatching ""
                     textoDe(avulsa!!.sendMessage(pergunta))
                 }.onFailure {
                     fecharAvulsa() // uma conversa que falhou não é reaproveitada
                     Log.w(TAG, "IA do celular: pergunta de fora sem resposta (${it.javaClass.simpleName}: ${it.message?.take(120)})")
                 }.getOrNull()
-                val feito = if (pergunta == null) "aquecida pro Chiron" else if (texto == null) "pergunta de fora sem resposta" else "pergunta de fora respondida"
+                val feito = if (pergunta == null) (if (conversa == null) "aquecida pro Chiron" else "conversa aquecida") else if (texto == null) "pergunta de fora sem resposta" else "pergunta de fora respondida"
                 Log.i(TAG, "IA do celular: $feito em ${SystemClock.elapsedRealtime() - inicio} ms")
                 handler.post { aoResponder(texto) }
                 // a pergunta foi pro histórico: a próxima já começa noutra, limpa
-                if (pergunta != null && avulsa != null) {
+                if (conversa == null && pergunta != null && avulsa != null) {
                     // Decisão do dono: com um alarme na frente (ou na CPU), a reserva não lê a instrução; a usada fecha
                     if (semVezAgora(0L) != null) return@execute fecharAvulsa()
                     val r = SystemClock.elapsedRealtime()
-                    runCatching { reservarAvulsa(app, instrucao) }.onFailure { fecharAvulsa() }
+                    runCatching { abrirAvulsa(app, NaMemoria(instrucao, null)) }.onFailure { fecharAvulsa() }
                     Log.i(TAG, "IA do celular: conversa reserva do Chiron pronta em ${SystemClock.elapsedRealtime() - r} ms")
                 }
             }
