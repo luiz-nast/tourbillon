@@ -21,11 +21,14 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.SamplerConfig
 import com.google.ai.edge.litertlm.ThinkingConfig
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.time.LocalDate
@@ -256,10 +259,9 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
             var primeiro = 0L
             val texto = StringBuilder()
             runBlocking {
-                // Sem o buffer sem limite, o fluxo da biblioteca joga fora o pedaço que não couber
-                avulsa!!.sendMessageAsync(pergunta).buffer(Channel.UNLIMITED).collect {
+                avulsa!!.pedacos(pergunta).collect {
                     if (texto.isEmpty()) primeiro = SystemClock.elapsedRealtime() - inicio
-                    texto.append(textoDe(it))
+                    texto.append(it)
                     aoEscrever(texto.toString())
                 }
             }
@@ -338,6 +340,19 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
 
         /** O texto de uma resposta do modelo: as partes de texto juntas. */
         internal fun textoDe(resposta: Message): String = resposta.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }
+
+        /**
+         * A resposta à [mensagem], um pedaço de texto por vez. O fluxo pronto da biblioteca (0.16.1) foi compilado com
+         * coroutines mais novas que as do app e derrubava o processo no fim de cada resposta (31/12, no celular).
+         */
+        private fun Conversation.pedacos(mensagem: String): Flow<String> = callbackFlow {
+            sendMessageAsync(mensagem, object : MessageCallback {
+                override fun onMessage(message: Message) { trySend(textoDe(message)) }
+                override fun onDone() { close() }
+                override fun onError(throwable: Throwable) { close(throwable) }
+            })
+            awaitClose()
+        }.buffer(Channel.UNLIMITED) // sem isto, o pedaço que não coubesse se perdia
 
         /** A conversa da manhã, com a [instrucao] como instrução do sistema (o modelo já lê a instrução ao criar). Só na thread do modelo. */
         internal fun conversaDaManha(engine: Engine, instrucao: String): Conversation = engine.conversa(instrucao, AMOSTRAGEM, RESPOSTA_MAX_TOKENS)
@@ -505,9 +520,7 @@ class ModeloLocal(ctx: Context, private val instrucao: String, private val abert
     /** O envio escrevendo aos pedaços, com a 1ª frase avisada na thread principal. Só na thread do modelo. */
     private fun aosPedacos(conversa: Conversation, mensagem: String, numero: Int, aoComecar: (String) -> Unit): String = try {
         val vale = { numero == pedidos && !desligado }
-        // Sem o buffer sem limite, o fluxo da biblioteca joga fora o pedaço que não couber
-        val pedacos = conversa.sendMessageAsync(mensagem).buffer(Channel.UNLIMITED).map(::textoDe)
-        respostaAosPedacos(pedacos, vale) { frase -> handler.post { if (vale()) aoComecar(frase) } }
+        respostaAosPedacos(conversa.pedacos(mensagem), vale) { frase -> handler.post { if (vale()) aoComecar(frase) } }
     } catch (e: Throwable) {
         semFluxo = true
         throw e
