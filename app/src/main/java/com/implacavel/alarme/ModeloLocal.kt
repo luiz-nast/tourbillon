@@ -1,4 +1,4 @@
-// A IA da conversa no próprio celular: o Gemma 4 E2B (Google, licença Apache 2.0) rodando no processador pelo
+// A IA da conversa no próprio celular: o Gemma 4 E2B (Google, licença Apache 2.0) rodando na GPU pelo
 // LiteRT-LM, sem internet. O arquivo do modelo (2,6 GB) não vai no APK: fica na pasta do app no celular
 // (Android/data/com.implacavel.alarme/files/), copiado uma vez pelo cabo (adb push). Direto nela, sem subpasta: uma
 // subpasta criada pelo cabo fica do usuário do adb, e o app não entra. Carregar leva uns segundos e

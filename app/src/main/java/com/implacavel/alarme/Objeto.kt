@@ -1,4 +1,4 @@
-// O objeto da etapa Photo, igual ao do Chiron (o mesmo JSON, a mesma regra e o mesmo limiar): sem Android. O que grava
+// O objeto da etapa Object, igual ao do Chiron (o mesmo JSON, a mesma regra e o mesmo limiar): sem Android. O que grava
 // está em Objetos.kt, a rede em Rede.kt.
 package com.implacavel.alarme
 

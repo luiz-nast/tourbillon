@@ -1,5 +1,5 @@
 // A corrente de atividades: o despertador deixa de ser "câmera + frases" ou "conversa + caminhada" e passa a ser uma lista
-// de etapas (câmera, frases, conversa, caminhada, jogo), cada uma com o seu valor. Aqui só o modelo, sem o Android (fora o
+// de etapas (câmera, objeto, frases, conversa, caminhada, jogo), cada uma com o seu valor. Aqui só o modelo, sem o Android (fora o
 // JSON): a etapa e o JSON dela, a migração dos alarmes antigos, as metas, a duração e a regra de dois alarmes juntos.
 // Testado em CorrenteTest.
 package com.implacavel.alarme
@@ -49,14 +49,14 @@ enum class Atividade(val padrao: Int, val rotulo: String, val unidade: String) {
 /** A faixa do valor de qualquer etapa: sem teto baixo, 1000 frases vale. */
 val FAIXA_DA_ETAPA = 1..9999
 
-/** Uma etapa da corrente: a [atividade] e o [valor] dela, sempre dentro de [FAIXA_DA_ETAPA]. O [preparo] (min, [FAIXA_DO_PREPARO]) só vale na Walk; o [objeto] (o id dele), na Photo. */
+/** Uma etapa da corrente: a [atividade] e o [valor] dela, sempre dentro de [FAIXA_DA_ETAPA]. O [preparo] (min, [FAIXA_DO_PREPARO]) só vale na Walk; o [objeto] (o id dele), na etapa Object. */
 data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PREPARO_PADRAO, val objeto: String = "") {
     fun paraJson(): JSONObject = JSONObject().put("a", atividade.name).put("v", valor).apply {
         if (atividade == Atividade.WALK) put("p", preparo)
         if (atividade == Atividade.PHOTO) put("o", objeto)
     }
 
-    /** "Camera 20 min", como nas listas; a Photo ("Object" na tela) não tem número. */
+    /** "Camera 20 min", como nas listas; a Object (PHOTO no que se grava) não tem número. */
     fun emTexto() = if (atividade == Atividade.PHOTO) atividade.rotulo else "${atividade.rotulo} $valor ${if (valor == 1) atividade.unidade.removeSuffix("s") else atividade.unidade}"
 
     companion object {
@@ -68,17 +68,17 @@ data class Etapa(val atividade: Atividade, val valor: Int, val preparo: Int = PR
     }
 }
 
-/** A Photo desiste com tantas recusas ou tanto tempo na etapa: o alarme nunca fica preso num objeto. */
-const val RECUSAS_DA_FOTO = 5
-const val PRAZO_DA_FOTO_MS = 3 * 60_000L
+/** A etapa Object desiste com tantas recusas ou tanto tempo na etapa: o alarme nunca fica preso num objeto. */
+const val RECUSAS_DO_OBJETO = 5
+const val PRAZO_DO_OBJETO_MS = 3 * 60_000L
 
-/** O que toma o lugar da Photo que desistiu, quebrou ou perdeu o objeto. */
-val NO_LUGAR_DA_FOTO = Etapa(Atividade.REPEAT, 30)
+/** O que toma o lugar da etapa Object que desistiu, quebrou ou perdeu o objeto. */
+val NO_LUGAR_DO_OBJETO = Etapa(Atividade.REPEAT, 30)
 
-fun desisteDaFoto(recusas: Int, naEtapaMs: Long) = recusas >= RECUSAS_DA_FOTO || naEtapaMs >= PRAZO_DA_FOTO_MS
+fun desisteDoObjeto(recusas: Int, naEtapaMs: Long) = recusas >= RECUSAS_DO_OBJETO || naEtapaMs >= PRAZO_DO_OBJETO_MS
 
 /** Estimativa da duração: achar o objeto e acertar a foto leva isto. */
-const val MS_DA_FOTO = 60_000L
+const val MS_DO_OBJETO = 60_000L
 
 /** A Walk de [valor] min que toma o lugar da etapa [indice] (a Talk sem a IA, o Game que caiu): o preparo é o da Walk seguinte, que não terá outro. */
 fun walkNoLugar(corrente: List<Etapa>, indice: Int, valor: Int) =
@@ -150,7 +150,7 @@ fun duracaoEstimadaMs(etapas: List<Etapa>): Long = etapas.withIndex().sumOf { (i
     when (etapa.atividade) {
         Atividade.CAMERA, Atividade.TALK -> minutos(etapa.valor)
         Atividade.WALK -> minutos(etapa.valor) + if (etapas.getOrNull(i - 1)?.atividade == Atividade.WALK) 0L else minutos(etapa.preparo)
-        Atividade.PHOTO -> MS_DA_FOTO
+        Atividade.PHOTO -> MS_DO_OBJETO
         Atividade.REPEAT -> etapa.valor * MS_POR_FRASE
         Atividade.GAME -> etapa.valor * MS_POR_MORTE
     }

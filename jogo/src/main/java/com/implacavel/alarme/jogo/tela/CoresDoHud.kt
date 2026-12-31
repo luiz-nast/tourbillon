@@ -1,7 +1,7 @@
 package com.implacavel.alarme.jogo.tela
 
 /**
- * As cores do HUD, copiadas da paleta game do alarme (`CoresDoGame` em `Tema.kt` do app; ui.md §2.2 do time C da rodada 5):
+ * As cores do HUD, copiadas da paleta game do alarme (`CoresDoGame` em `Tema.kt` do app; docs/design.md):
  * a única casca escura, sem destaque. O módulo não depende do app, então os valores moram aqui.
  */
 internal object CoresDoHud {

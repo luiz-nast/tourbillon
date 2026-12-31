@@ -8,8 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
 
-class FotoTest {
-    @Test fun etapaPhotoIdaEVoltaESoElaGravaOObjeto() {
+class ObjetoTest {
+    @Test fun etapaObjetoIdaEVoltaESoElaGravaOObjeto() {
         val etapa = Etapa(Atividade.PHOTO, 1, objeto = "a1")
         assertEquals(etapa, Etapa.deJson(etapa.paraJson()))
         assertFalse(Etapa(Atividade.REPEAT, 10).paraJson().has("o"))
@@ -20,13 +20,13 @@ class FotoTest {
     }
 
     @Test fun desisteCom5RecusasOu3Minutos() {
-        assertFalse(desisteDaFoto(4, PRAZO_DA_FOTO_MS - 1))
-        assertTrue(desisteDaFoto(5, 0))
-        assertTrue(desisteDaFoto(0, PRAZO_DA_FOTO_MS))
+        assertFalse(desisteDoObjeto(4, PRAZO_DO_OBJETO_MS - 1))
+        assertTrue(desisteDoObjeto(5, 0))
+        assertTrue(desisteDoObjeto(0, PRAZO_DO_OBJETO_MS))
     }
 
     @Test fun progressoLembraAsRecusasEOTempo() {
-        val p = Progresso(desde = 1, recusas = 3, fotoMs = 90_000)
+        val p = Progresso(desde = 1, recusas = 3, objetoMs = 90_000)
         assertEquals(p, Progresso.deJson(p.paraJson()))
     }
 

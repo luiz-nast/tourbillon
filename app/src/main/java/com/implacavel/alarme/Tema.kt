@@ -93,7 +93,7 @@ val Tipo = Typography(
     labelSmall = estilo(12, 16, 500, 0.5f),
 )
 
-/** A linha do ui.md inteira (sem aparar a primeira e a última). Cada tela aplica onde a maquete pede: [ComLinhaInteira], [TipoSemCorte] e [entrelinhaCentrada]. */
+/** A linha inteira do tipo (sem aparar a primeira e a última). Cada tela aplica onde a maquete pede: [ComLinhaInteira], [TipoSemCorte] e [entrelinhaCentrada]. */
 val LinhaInteira = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 /** Três raios: 12 (campo, botão cheio, diálogo, pop-up), 28 (chip, pílula) e o círculo (CircleShape). */
@@ -134,7 +134,7 @@ private val Claro = lightColorScheme(
 
 /** O tema do app, que nunca segue o modo claro/escuro do sistema (o dono pediu). */
 @Composable
-fun TemaImplacavel(content: @Composable () -> Unit) {
+fun TemaDoTourbillon(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = Claro, typography = Tipo, shapes = Formas, content = content)
 }
 

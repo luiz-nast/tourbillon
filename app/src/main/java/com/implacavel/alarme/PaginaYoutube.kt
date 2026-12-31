@@ -1,6 +1,6 @@
 // Página do YouTube da etapa da câmera: deslizando pra direita, a pessoa vê vídeos enquanto a câmera,
 // numa bolinha no canto (Missao.kt), continua conferindo os olhos. O navegador (WebView) fica guardado
-// pela etapa da câmera inteira: a música voltar (a etapa de falar) não perde o vídeo, só pausa.
+// pela etapa da câmera inteira: a música voltar (a tela do STOP) não perde o vídeo, só pausa.
 package com.implacavel.alarme
 
 import android.annotation.SuppressLint
@@ -51,7 +51,7 @@ class YoutubeDaMissao(private val ctx: Context) {
         caiu = web == null
     }
 
-    /** Pausa os vídeos: na etapa de falar o microfone precisa ouvir o STOP, e fora da tela a música volta. */
+    /** Pausa os vídeos: na tela do STOP o microfone precisa ouvir o STOP, e fora da tela a música volta. */
     fun pausar() {
         web?.run {
             evaluateJavascript(PAUSAR_MIDIAS, null)
@@ -81,7 +81,7 @@ class YoutubeDaMissao(private val ctx: Context) {
         webChromeClient = WebChromeClient()
         webViewClient = object : WebViewClient() {
             // Link pra outro app (app do YouTube, Play Store...) seria uma saída da tela do alarme, e outro
-            // site, um som que a pausa da etapa de falar não alcança: ficam sem efeito
+            // site, um som que a pausa da tela do STOP não alcança: ficam sem efeito
             override fun shouldOverrideUrlLoading(view: WebView, pedido: WebResourceRequest) =
                 !linkFicaNaPagina(pedido.url.toString(), pedido.isForMainFrame)
 
@@ -124,7 +124,7 @@ fun PaginaYoutube(youtube: YoutubeDaMissao) {
             // Um navegador novo (depois de cair) precisa de um AndroidView novo
             key(web) {
                 AndroidView(
-                    // O mesmo navegador volta pra tela depois da etapa de falar: sai antes de onde estava
+                    // O mesmo navegador volta pra tela depois do STOP: sai antes de onde estava
                     factory = { web.also { (it.parent as? ViewGroup)?.removeView(it) } },
                     modifier = Modifier.fillMaxSize(),
                 )

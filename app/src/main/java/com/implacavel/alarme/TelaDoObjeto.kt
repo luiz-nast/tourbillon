@@ -1,4 +1,4 @@
-// A etapa Photo no alarme, só a tela: a câmera traseira, o botão da foto e o "Got it". Quem conta as recusas e o
+// A etapa Object no alarme, só a tela: a câmera traseira, o botão da foto e o "Got it". Quem conta as recusas e o
 // tempo, e troca a etapa por frases, é o AlarmeService.
 package com.implacavel.alarme
 
@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 /** O herói da casca (até o pé): a linha do que fazer, o visor, o pop-up do degrau e o botão. */
 @Composable
-fun ColumnScope.EtapaFoto(etapa: EtapaAtual, aviso: AvisoDaEscada?) {
+fun ColumnScope.EtapaObjeto(etapa: EtapaAtual, aviso: AvisoDaEscada?) {
     val ctx = LocalContext.current
     val escopo = rememberCoroutineScope()
     val vibra = LocalHapticFeedback.current

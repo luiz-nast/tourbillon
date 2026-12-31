@@ -38,14 +38,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) Agendador.reagendarTodos(this)
         // O app é claro: ícones escuros nas barras do sistema
         enableEdgeToEdge(SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
-        setContent { TemaImplacavel { Navegacao() } }
+        setContent { TemaDoTourbillon { Navegacao() } }
     }
 }
 
 /** Depois de uma tela fechar, voltar não vale por este tempo. */
 private const val TOQUE_DUPLO_MS = 500L
 
-/** As telas: Main, Editor, Sounds, Settings, AI e Test a chain. O ux.md §1 tem o mapa de quem abre quem. */
+/** As telas: Main, Editor, Sounds, Settings, AI e Test a chain. */
 private sealed interface Tela {
     data object Principal : Tela
     class Editor(val alarme: Alarme, val novo: Boolean) : Tela

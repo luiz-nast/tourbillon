@@ -30,7 +30,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** O que a tela da etapa Photo conta ao serviço. */
+/** O que a tela da etapa Object conta ao serviço. */
 enum class ResultadoDaFoto { RECONHECEU, RECUSOU, DEFEITO }
 
 /** O "Got it" fica tanto tempo na tela. */
@@ -40,7 +40,7 @@ private const val TEMPO_DO_RECONHECIDO_MS = 2_000L
 data class EtapaAtual(val indice: Int, val etapa: Etapa)
 
 /** Um passo da etapa Repeat: a [frase] da vez ([numero] de [total]; vazia na fala de abertura), se é a [suaVez] de repetir e o que o reconhecedor do serviço já [ouvido]. */
-data class Verificacao(val frase: String, val numero: Int, val total: Int, val suaVez: Boolean, val ouvido: String = "")
+data class Repeticao(val frase: String, val numero: Int, val total: Int, val suaVez: Boolean, val ouvido: String = "")
 
 /**
  * A conversa da manhã com a IA: a [falaDaIa] mostrada, se é a [suaVez] de a pessoa falar, o que ela disse nesta vez
@@ -81,7 +81,7 @@ private typealias PedidoDaIa = (aoResponder: (String?) -> Unit) -> Unit
  * Só o teste com o "Ring first" desligado ([Alarme.pulaToque]) pula a música e o bom dia: vai direto à atividade, pelo mesmo caminho do STOP.
  *
  * Comandos pela action do Intent, cada um com uma função no companion: tocar, encerrar sem missão (defeito ou cabo),
- * desligar, tela, silenciar, volume, dar tempo, ondas, etapa (os botões do teste), cancelar teste e trocar câmera; o
+ * desligar, tela, silenciar, volume, dar tempo, ondas, etapa (os botões do teste), cancelar teste, a foto do Object e trocar na chuva; o
  * reexibir vem da notificação arrastada pro lado. A conversa (a [Escuta]), o GPS e os passos ([SentidosDaCaminhada],
  * [ContadorDaCaminhada]) são daqui, e seguem com a tela fechada.
  */
@@ -145,7 +145,7 @@ class AlarmeService : Service() {
         /** Se os sons do fim travarem, o alarme termina assim mesmo depois disso. */
         private const val COMEMORACAO_MAX_MS = 20_000L
 
-        /** Se a voz travar, a câmera começa assim mesmo depois disso. */
+        /** Se a voz travar, a etapa começa assim mesmo depois disso. */
         internal const val SAUDACAO_MAX_MS = 20_000L
 
         /**
@@ -175,8 +175,8 @@ class AlarmeService : Service() {
         /** Falas fixas, gravadas assim que a voz fica pronta: o início e o fim, e o aviso das frases. */
         private const val FALA_DO_INICIO = "inicio"
         private const val FALA_DO_FIM = "fim"
-        private const val FALA_DE_VERIFICAR = "verificar"
-        private val FALAS_FIXAS = mapOf(FALA_DO_INICIO to FALA_INICIO, FALA_DO_FIM to FALA_FIM, FALA_DE_VERIFICAR to FALA_VERIFICAR)
+        private const val FALA_DE_REPETIR = "repetir"
+        private val FALAS_FIXAS = mapOf(FALA_DO_INICIO to FALA_INICIO, FALA_DO_FIM to FALA_FIM, FALA_DE_REPETIR to FALA_REPETIR)
 
         /** As frases da Repeat gravadas já com as falas fixas (as outras, de uma Repeat grande, gravam na vez delas). */
         private const val FRASES_GRAVADAS = 10
@@ -229,10 +229,10 @@ class AlarmeService : Service() {
         /** Quanto durou o alarme cumprido, do toque ao fim da corrente (o "Total time" da comemoração); 0 até lá. */
         val duracaoMs: StateFlow<Long> = _duracaoMs.asStateFlow()
 
-        private val _verificacao = MutableStateFlow<Verificacao?>(null)
+        private val _repeticao = MutableStateFlow<Repeticao?>(null)
 
         /** A etapa Repeat em andamento (null = fora dela): a tela mostra a frase e, na vez da pessoa, o que o reconhecedor do serviço ouve. */
-        val verificacao: StateFlow<Verificacao?> = _verificacao.asStateFlow()
+        val repeticao: StateFlow<Repeticao?> = _repeticao.asStateFlow()
 
         private val _avisoDaEscada = MutableStateFlow<AvisoDaEscada?>(null)
 
@@ -247,8 +247,8 @@ class AlarmeService : Service() {
         private val _olhado = MutableStateFlow(0L)
 
         /**
-         * Tempo de olhos abertos já somado no anel da etapa Camera de agora, em ms. Só sobe com a música calada e nunca
-         * desce (só zera no fim da etapa). Sair da tela traz a música de volta, mas o anel fica: depois do "stop", a câmera
+         * Tempo de olhos abertos já somado na etapa Camera de agora, em ms. Só sobe com a música calada e nunca
+         * desce (só zera no fim da etapa). Sair da tela traz a música de volta, mas o tempo fica: depois do "stop", a câmera
          * continua daqui, e a tela recriada no meio também.
          */
         val olhado: StateFlow<Long> = _olhado.asStateFlow()
@@ -285,7 +285,7 @@ class AlarmeService : Service() {
 
         private val _leituraDaCamera = MutableStateFlow(LeituraDaCamera(Leitura.SEM_ROSTO, null, 0L))
 
-        /** O que a câmera do serviço viu por último: a tela pinta o círculo e o aviso com isto. */
+        /** O que a câmera do serviço viu por último: a tela mostra o aviso com isto. */
         val leituraDaCamera: StateFlow<LeituraDaCamera> = _leituraDaCamera.asStateFlow()
 
         private val _sentidos = MutableStateFlow<SentidosDaCaminhada?>(null)
@@ -302,10 +302,10 @@ class AlarmeService : Service() {
 
         private val _fotoAceita = MutableStateFlow(false)
 
-        /** A foto da etapa Photo foi reconhecida: a tela mostra o "Got it" até a próxima etapa. */
+        /** A foto da etapa Object foi reconhecida: a tela mostra o "Got it" até a próxima etapa. */
         val fotoAceita: StateFlow<Boolean> = _fotoAceita.asStateFlow()
 
-        /** A tela da etapa Photo de índice [etapa] conta o que deu a foto, ou o defeito. */
+        /** A tela da etapa Object de índice [etapa] conta o que deu a foto, ou o defeito. */
         fun foto(ctx: Context, etapa: Int, resultado: ResultadoDaFoto) {
             ctx.startService(comando(ctx, ACAO_FOTO).putExtra(EXTRA_ETAPA, etapa).putExtra(EXTRA_RESULTADO, resultado.name))
         }
@@ -324,8 +324,8 @@ class AlarmeService : Service() {
         }
 
         /**
-         * Defeito da câmera, ou a saída de emergência pelo cabo: fim do alarme, sem comemoração. O anel completo e a
-         * caminhada completa terminam aqui dentro mesmo ([concluir]), sem passar por este comando.
+         * Defeito da câmera, ou a saída de emergência pelo cabo: fim do alarme, sem comemoração. A corrente cumprida termina
+         * aqui dentro mesmo ([comecarEtapa], [concluir]), sem passar por este comando.
          */
         fun encerrarSemMissao(ctx: Context) { ctx.startService(comando(ctx, ACAO_ENCERRAR_SEM_MISSAO)) }
 
@@ -387,11 +387,11 @@ class AlarmeService : Service() {
     private var frases = emptyList<String>() // as frases da etapa Repeat de agora
     private var frasesFeitas = 0 // das [frases], as já repetidas
     private var vezComecou = 0L // SystemClock.elapsedRealtime em que começou a vez da pessoa na frase atual
-    private var rodadaVerificacao = 0 // muda ao começar ou cancelar: sons atrasados de uma rodada velha não avançam a nova
+    private var rodadaRepeticao = 0 // muda ao começar ou cancelar: sons atrasados de uma rodada velha não avançam a nova
     private var volumeAoFim: Int? = null // o volume de antes do alarme cumprido, devolvido ao fechar
     private val handler = Handler(Looper.getMainLooper())
 
-    // As etapas Talk e Walk. A posição na corrente e o progresso ficam quando a música volta, como o anel da câmera; só um
+    // As etapas Talk e Walk. A posição na corrente e o progresso ficam quando a música volta, como o tempo da câmera; só um
     // alarme novo começa do zero ([esquecerManha])
     private var talkComecou = false // a conversa da etapa Talk já abriu (a música voltou depois disso: a IA retoma, com o histórico)
     private var aberturaPedida = false // a abertura da IA desta etapa Talk já foi pedida ([pedirAbertura])
@@ -425,8 +425,8 @@ class AlarmeService : Service() {
     private var passosAndados = 0 // os passos e os metros do andado: sobrevivem aos sentidos, que a música voltando desliga
     private var metrosAndados = 0.0
     private var mortes = 0 // mortes do jogo na etapa Game
-    private var recusas = 0 // fotos recusadas na etapa Photo
-    private var fotoMs = 0L // tempo na etapa Photo
+    private var recusas = 0 // fotos recusadas na etapa Object
+    private var objetoMs = 0L // tempo na etapa Object
     private var mapa: String? = null // o mapa da etapa Game (null = ainda não escolhido)
     private var pelaChuva = false // a etapa de agora foi escolhida na chuva ([trocarNaChuva])
     private var jogoJaCaiu = false // o jogo da etapa Game já quebrou uma vez ([jogoFalhou]); zera a cada etapa
@@ -517,7 +517,7 @@ class AlarmeService : Service() {
             mapa = mapa,
             pelaChuva = pelaChuva,
             recusas = recusas,
-            fotoMs = fotoMs,
+            objetoMs = objetoMs,
         )
         if (p != progressoGravado) {
             Ajustes.progresso = p
@@ -542,7 +542,7 @@ class AlarmeService : Service() {
         mapa = p.mapa
         pelaChuva = p.pelaChuva
         recusas = p.recusas
-        fotoMs = p.fotoMs
+        objetoMs = p.objetoMs
         prazoAte = p.prazoRestanteMs?.let { SystemClock.elapsedRealtime() + it } ?: 0L
         progressoGravado = p
     }
@@ -694,7 +694,7 @@ class AlarmeService : Service() {
         _comemorando.value = false
         _fotoAceita.value = false
         _duracaoMs.value = 0
-        _verificacao.value = null
+        _repeticao.value = null
         _olhado.value = 0
         _conversa.value = null
         _caminhada.value = null
@@ -756,7 +756,7 @@ class AlarmeService : Service() {
         telaAberta = !alarme.pulaToque // o teste direto não tem tela cheia: a tela conta quando a AlarmeActivity avisa (onStart)
         _silenciado.value = false
         _saudando.value = false
-        _verificacao.value = null
+        _repeticao.value = null
         _conversa.value = null
         _caminhada.value = null
         _partida.value = null
@@ -900,8 +900,8 @@ class AlarmeService : Service() {
         iniciarEscada()
         when (atual.etapa.atividade) {
             Atividade.CAMERA -> comecarCamera()
-            Atividade.PHOTO -> comecarFoto(atual.etapa)
-            Atividade.REPEAT -> iniciarVerificacao()
+            Atividade.PHOTO -> comecarObjeto(atual.etapa)
+            Atividade.REPEAT -> iniciarRepeticao()
             Atividade.TALK -> iniciarTalk()
             Atividade.WALK -> irPraCaminhada()
             Atividade.GAME -> comecarJogo()
@@ -909,20 +909,20 @@ class AlarmeService : Service() {
     }
 
     /** Sem o objeto, sem a permissão, ou se o app já caiu ou foi morto sem memória neste alarme (a rede é nativa e pesada), nem começa. */
-    private fun comecarFoto(etapa: Etapa) {
+    private fun comecarObjeto(etapa: Etapa) {
         val em = Ajustes.emAndamento
-        if (Objetos.achar(etapa.objeto) == null || !Poder.CAMERA.liberado(this) || em != null && saiuSozinhoDesde(em.desde)) return desistirDaFoto()
-        handler.reagendar(tiqueDaFoto, 1_000)
+        if (Objetos.achar(etapa.objeto) == null || !Poder.CAMERA.liberado(this) || em != null && saiuSozinhoDesde(em.desde)) return desistirDoObjeto()
+        handler.reagendar(tiqueDoObjeto, 1_000)
     }
 
-    private val tiqueDaFoto = object : Runnable {
+    private val tiqueDoObjeto = object : Runnable {
         override fun run() {
-            fotoMs += 1_000
-            if (desisteDaFoto(recusas, fotoMs)) desistirDaFoto() else handler.postDelayed(this, 1_000)
+            objetoMs += 1_000
+            if (desisteDoObjeto(recusas, objetoMs)) desistirDoObjeto() else handler.postDelayed(this, 1_000)
         }
     }
 
-    private val depoisDaFoto = Runnable { proximaEtapa() }
+    private val depoisDoObjeto = Runnable { proximaEtapa() }
 
     private fun fotoTirada(etapa: Int, resultado: ResultadoDaFoto) {
         // um aviso atrasado (outra etapa, a música de volta) não vale
@@ -930,21 +930,21 @@ class AlarmeService : Service() {
         fez = true
         when (resultado) {
             ResultadoDaFoto.RECONHECEU -> {
-                Log.i(TAG, "Photo: reconhecida")
-                handler.removeCallbacks(tiqueDaFoto)
+                Log.i(TAG, "Object: reconhecida")
+                handler.removeCallbacks(tiqueDoObjeto)
                 _fotoAceita.value = true
-                handler.postDelayed(depoisDaFoto, TEMPO_DO_RECONHECIDO_MS)
+                handler.postDelayed(depoisDoObjeto, TEMPO_DO_RECONHECIDO_MS)
             }
-            ResultadoDaFoto.RECUSOU -> if (desisteDaFoto(++recusas, fotoMs)) desistirDaFoto() else salvarProgresso()
-            ResultadoDaFoto.DEFEITO -> desistirDaFoto()
+            ResultadoDaFoto.RECUSOU -> if (desisteDoObjeto(++recusas, objetoMs)) desistirDoObjeto() else salvarProgresso()
+            ResultadoDaFoto.DEFEITO -> desistirDoObjeto()
         }
     }
 
-    /** A Photo não vai sair: viram frases, e o alarme nunca fica preso nela. */
-    private fun desistirDaFoto() {
-        Log.w(TAG, "Photo: $recusas recusas, ${fotoMs / 1000} s; vira ${NO_LUGAR_DA_FOTO.valor} frases")
-        handler.removeCallbacks(tiqueDaFoto)
-        substituirEtapa(NO_LUGAR_DA_FOTO)
+    /** A etapa Object não vai sair: viram frases, e o alarme nunca fica preso nela. */
+    private fun desistirDoObjeto() {
+        Log.w(TAG, "Object: $recusas recusas, ${objetoMs / 1000} s; vira ${NO_LUGAR_DO_OBJETO.valor} frases")
+        handler.removeCallbacks(tiqueDoObjeto)
+        substituirEtapa(NO_LUGAR_DO_OBJETO)
         comecarEtapa()
     }
 
@@ -980,7 +980,7 @@ class AlarmeService : Service() {
 
     /**
      * O relógio da etapa Camera, a cada [PASSO_DA_CAMERA_MS], com a música calada: vale o quadro atual da câmera do serviço
-     * ([leituraDaCamera]; um quadro velho, câmera travada, é sem rosto); o anel ([olhado]) sobe só olhando;
+     * ([leituraDaCamera]; um quadro velho, câmera travada, é sem rosto); o tempo ([olhado]) sobe só olhando;
      * olhando é fazer a atividade ([fez]), o que zera a escada de bipes; com a meta, a etapa acaba.
      */
     private val tiqueDaCamera = object : Runnable {
@@ -1001,7 +1001,7 @@ class AlarmeService : Service() {
             }
             val velha = agora - l.quando > QUADRO_VELHO_MS
             val leitura = if (velha) Leitura.SEM_ROSTO else l.leitura
-            // Vale o quadro atual: tirou o rosto ou fechou os olhos, o anel para na hora
+            // Vale o quadro atual: tirou o rosto ou fechou os olhos, o tempo para na hora
             val olhando = leitura == Leitura.OLHANDO
             if (olhando) fez = true
             val meta = meta(etapa.etapa, deTeste())
@@ -1074,40 +1074,40 @@ class AlarmeService : Service() {
 
     /** A vez da pessoa repetir a frase: do microfone aberto, do primeiro texto ouvido ou, no máximo, de [ESPERA_DO_MICROFONE_MS]. */
     private val comecarVez = Runnable {
-        val v = _verificacao.value?.takeIf { !it.suaVez && ouvinteDaFrase != null } ?: return@Runnable
-        _verificacao.value = v.copy(suaVez = true)
+        val v = _repeticao.value?.takeIf { !it.suaVez && ouvinteDaFrase != null } ?: return@Runnable
+        _repeticao.value = v.copy(suaVez = true)
         vezComecou = SystemClock.elapsedRealtime()
     }
 
     /**
-     * Começa a etapa Repeat: o bipe leve, a voz diz [FALA_VERIFICAR] e, [PAUSA_ANTES_DAS_FRASES_MS] depois, começam as
+     * Começa a etapa Repeat: o bipe leve, a voz diz [FALA_REPETIR] e, [PAUSA_ANTES_DAS_FRASES_MS] depois, começam as
      * frases (as que as Repeat de antes não pegaram, [frasesDaEtapa]). Voltando depois da música, continua da frase em
      * que parou ([frasesFeitas]), sem o aviso.
      */
-    private fun iniciarVerificacao() {
+    private fun iniciarRepeticao() {
         val atual = _etapa.value ?: return
         frases = frasesDaEtapa(corrente(), atual.indice, deTeste(), LocalDate.now())
         Log.i(TAG, "Frases: ${frases.size}, a partir da ${frasesFeitas + 1}")
-        val rodada = ++rodadaVerificacao
+        val rodada = ++rodadaRepeticao
         if (frasesFeitas >= frases.size) return proximaEtapa()
-        _verificacao.value = Verificacao(frase = "", numero = frasesFeitas, total = frases.size, suaVez = false)
+        _repeticao.value = Repeticao(frase = "", numero = frasesFeitas, total = frases.size, suaVez = false)
         if (frasesFeitas > 0) return falarFrase(frasesFeitas)
         sirene.leve {
-            sirene.falar(voz?.fixa(FALA_DE_VERIFICAR)) {
-                if (rodada == rodadaVerificacao) handler.postDelayed({ if (rodada == rodadaVerificacao) falarFrase(0) }, PAUSA_ANTES_DAS_FRASES_MS)
+            sirene.falar(voz?.fixa(FALA_DE_REPETIR)) {
+                if (rodada == rodadaRepeticao) handler.postDelayed({ if (rodada == rodadaRepeticao) falarFrase(0) }, PAUSA_ANTES_DAS_FRASES_MS)
             }
         }
     }
 
     /** A voz fala a frase [i] (a tela também mostra); quando termina, o microfone abre pra pessoa repetir. */
     private fun falarFrase(i: Int) {
-        val rodada = rodadaVerificacao
+        val rodada = rodadaRepeticao
         val frase = frases[i]
-        _verificacao.value = Verificacao(frase, numero = i + 1, total = frases.size, suaVez = false)
+        _repeticao.value = Repeticao(frase, numero = i + 1, total = frases.size, suaVez = false)
         val dita: (File?) -> Unit = { arquivo ->
-            if (rodada == rodadaVerificacao) {
+            if (rodada == rodadaRepeticao) {
                 sirene.falar(arquivo) {
-                    if (rodada == rodadaVerificacao) ouvirFrase(frase, rodada)
+                    if (rodada == rodadaRepeticao) ouvirFrase(frase, rodada)
                 }
             }
         }
@@ -1117,9 +1117,9 @@ class AlarmeService : Service() {
 
     /**
      * A pessoa repete a [frase]: o reconhecedor do serviço escuta em inglês até ela repetir ([repetiu]), e a vez dela
-     * ([comecarVez]) começa com o microfone aberto; a tela mostra o que ele ouve ([Verificacao.ouvido]). Falar (mesmo sem acertar a frase) é o "fazendo" da Repeat: zera a escada de
-     * bipes até o prazo da frase. Sem reconhecimento de voz (ex.: inglês sem internet), a etapa é pulada. Era da tela: foi pro
-     * serviço pra Repeat seguir com a tela fechada.
+     * ([comecarVez]) começa com o microfone aberto; a tela mostra o que ele ouve ([Repeticao.ouvido]). Falar (mesmo sem acertar a frase) é o "fazendo" da Repeat: zera a escada de
+     * bipes até o prazo da frase. Sem reconhecimento de voz (ex.: inglês sem internet), a etapa é pulada. Mora no serviço pra Repeat
+     * seguir com a tela fechada.
      */
     private fun ouvirFrase(frase: String, rodada: Int) {
         pararOuvinteDaFrase()
@@ -1127,15 +1127,15 @@ class AlarmeService : Service() {
         val ouvinte = Ouvinte(
             this, "frase", aceita = { repetiu(frase, it) },
             onOuviu = { ouvido ->
-                if (rodada != rodadaVerificacao) return@Ouvinte
+                if (rodada != rodadaRepeticao) return@Ouvinte
                 comecarVez.run() // sem a vez, a frase aceita seria ignorada em [repetiuFrase] e a etapa não acabaria
-                _verificacao.value = _verificacao.value?.copy(ouvido = ouvido)
+                _repeticao.value = _repeticao.value?.copy(ouvido = ouvido)
                 // Falar na vez dele é fazer a Repeat, até o prazo da frase; o balanço não é fala
-                if (_verificacao.value?.suaVez == true && !sirene.balancando && SystemClock.elapsedRealtime() - vezComecou < PRAZO_FRASE_MS) fez = true
+                if (_repeticao.value?.suaVez == true && !sirene.balancando && SystemClock.elapsedRealtime() - vezComecou < PRAZO_FRASE_MS) fez = true
             },
-            onAceito = { if (rodada == rodadaVerificacao) repetiuFrase() },
+            onAceito = { if (rodada == rodadaRepeticao) repetiuFrase() },
             onIndisponivel = {
-                if (rodada == rodadaVerificacao && _verificacao.value != null && !cumprido) {
+                if (rodada == rodadaRepeticao && _repeticao.value != null && !cumprido) {
                     Log.w(TAG, "Frases: sem reconhecimento de voz, a etapa é pulada")
                     pararOuvinteDaFrase()
                     proximaEtapa()
@@ -1151,19 +1151,19 @@ class AlarmeService : Service() {
 
     /** A pessoa repetiu a frase da vez: o "plim" e a próxima frase, ou o fim da etapa depois da última. */
     private fun repetiuFrase() {
-        val v = _verificacao.value?.takeIf { it.suaVez } ?: return
+        val v = _repeticao.value?.takeIf { it.suaVez } ?: return
         Log.i(TAG, "Frases: ${v.numero} de ${frases.size} repetida")
         pararOuvinteDaFrase()
         frasesFeitas = v.numero
-        _verificacao.value = v.copy(suaVez = false)
-        val rodada = rodadaVerificacao
+        _repeticao.value = v.copy(suaVez = false)
+        val rodada = rodadaRepeticao
         sirene.acerto {
-            if (rodada != rodadaVerificacao) return@acerto
+            if (rodada != rodadaRepeticao) return@acerto
             if (v.numero < frases.size) falarFrase(v.numero) else proximaEtapa()
         }
     }
 
-    /** Música de volta no volume cheio; se estava calada, a corrente volta pra etapa de falar. A etapa e o progresso dela não mudam aqui. */
+    /** Música de volta no volume cheio; se estava calada, a corrente volta pra tela do STOP. A etapa e o progresso dela não mudam aqui. */
     private fun religarMusica() {
         if (cumprido) return
         // No meio da saudação: ela para (a música cala a fala) e a etapa não começa
@@ -1183,7 +1183,7 @@ class AlarmeService : Service() {
 
     // ---------------------------------------------------------------------------------------------------------
     // As etapas Talk e Walk: a conversa com a IA (o valor da Talk em minutos de conversa pura) e a caminhada (o prazo pra
-    // sair, o preparo dela, e o valor da Walk em minutos andando), chova ou faça sol. Tudo pelos relógios daqui: a IA só
+    // sair, o preparo dela, e o valor da Walk em minutos andando), só a chuva oferece trocar a caminhada. Tudo pelos relógios daqui: a IA só
     // produz o texto das falas e nunca encurta, pausa ou acaba nada.
 
     /**
@@ -2002,7 +2002,7 @@ class AlarmeService : Service() {
     }
 
     /**
-     * A escada de bipes da atividade de agora (a mesma regra nas cinco, [Escada]): começa no degrau 0, e o acelerômetro da
+     * A escada de bipes da atividade de agora (a mesma regra nas seis, [Escada]): começa no degrau 0, e o acelerômetro da
      * [Sirene] liga, só enquanto uma atividade roda.
      */
     private fun iniciarEscada() {
@@ -2050,7 +2050,7 @@ class AlarmeService : Service() {
         val sinal = fez
         fez = false
         return sinal || fazendoPeloEstado(
-            atividade(), _verificacao.value, _conversa.value, iaFalando, vezComecouHaMs = agora - vezDaConversa, ouviuHaMs = agora - ouvidoEm,
+            atividade(), _repeticao.value, _conversa.value, iaFalando, vezComecouHaMs = agora - vezDaConversa, ouviuHaMs = agora - ouvidoEm,
             caminhando = _caminhada.value != null, noPrazo = agora < prazoAte, andandoNoJogo, telaAberta,
         )
     }
@@ -2061,7 +2061,7 @@ class AlarmeService : Service() {
      */
     private fun pausarEtapa(desligarGps: Boolean = true) {
         rodadaConversa++
-        rodadaVerificacao++
+        rodadaRepeticao++
         pararEscada()
         handler.removeCallbacks(tiqueDaConversa)
         handler.removeCallbacks(fimDaVez)
@@ -2069,8 +2069,8 @@ class AlarmeService : Service() {
         voz?.cancelar()
         pararOuvinteDaFrase()
         desligarCamera()
-        handler.removeCallbacks(tiqueDaFoto)
-        handler.removeCallbacks(depoisDaFoto)
+        handler.removeCallbacks(tiqueDoObjeto)
+        handler.removeCallbacks(depoisDoObjeto)
         _fotoAceita.value = false
         handler.removeCallbacks(fimDasOndas)
         sirene.ondas(false)
@@ -2083,7 +2083,7 @@ class AlarmeService : Service() {
         iaFalando = false
         aberturaPedida = false
         esperandoAbertura = false
-        _verificacao.value = null
+        _repeticao.value = null
         _conversa.value = null
         if (talkComecou) {
             motor?.cancelar() // a conversa fica, com o histórico
@@ -2116,7 +2116,7 @@ class AlarmeService : Service() {
         metrosAndados = 0.0
         mortes = 0
         recusas = 0
-        fotoMs = 0
+        objetoMs = 0
         mapa = null
         jogoJaCaiu = false
         pelaChuva = false
@@ -2274,7 +2274,7 @@ class AlarmeService : Service() {
             c != null && atividade() == Atividade.TALK -> "Talking with the AI, ${tempoAndado(c.conversadoMs)} of ${tempoAndado(c.metaMs)}, tap to come back"
             k != null && relogio < k.prazoAte -> "Time to go out: ${tempoRestante(k.prazoAte - relogio)}, walked ${tempoAndado(k.andadoMs)} of ${tempoAndado(k.metaMs)}"
             k != null -> "Walking, ${tempoAndado(k.andadoMs)} of ${tempoAndado(k.metaMs)}, tap to come back"
-            _verificacao.value != null -> "Repeat the phrases, tap to come back"
+            _repeticao.value != null -> "Repeat the phrases, tap to come back"
             _silenciado.value && atividade() == Atividade.CAMERA -> "Look at the camera, ${tempoRestante(meta(_etapa.value!!.etapa, alarme.deTeste) - _olhado.value)} left, tap to come back"
             _silenciado.value -> "Step ${posicao + 1} of ${alarme.corrente.size}, tap to come back"
             alarme.corrente.isEmpty() -> "$agora, say STOP"

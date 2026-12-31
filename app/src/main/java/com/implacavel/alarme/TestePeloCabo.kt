@@ -1,8 +1,8 @@
-// Um balanço de mentira, só pelo cabo (permissão DUMP, como o PararPeloCabo): pra ver a escada de bipes descer sem
-// sacudir o celular. Soma ao acelerômetro de verdade uma onda de 3 vezes por segundo desta amplitude (m/s²); some
+// Teste sem mãos, só pelo cabo (permissão DUMP, como o PararPeloCabo). O principal é um balanço de mentira, pra ver a
+// escada de bipes descer sem sacudir o celular: soma ao acelerômetro de verdade uma onda de 3 vezes por segundo desta amplitude (m/s²); some
 // sozinho depois dos segundos pedidos (no máximo 60). Só vale com uma atividade rodando (o acelerômetro só fica ligado
 // nela), e a escada desce um degrau a cada 3 s, sem tocar:
-//   adb shell am broadcast -n com.implacavel.alarme/.BalancoPeloCabo --ef amplitude 25 --ei segundos 10
+//   adb shell am broadcast -n com.implacavel.alarme/.TestePeloCabo --ef amplitude 25 --ei segundos 10
 // Com o celular travado, sem os botões de teste à mão, --ez tocar true toca o teste de corrente que o dono montou nos ajustes daqui a 5 s; com
 // --ez mudo true, sem som e sem vibrar (o mudo e o piloto somem no fim do alarme ou em 10 min, o que vier antes). --ez stop true
 // é o STOP dito, pra quem não pode falar perto do celular. --ez piloto true (ou false) liga o piloto do jogo: ele mira no inimigo
@@ -19,7 +19,7 @@ import android.os.Looper
 import android.util.Log
 import com.implacavel.alarme.jogo.Mapa
 
-class BalancoPeloCabo : BroadcastReceiver() {
+class TestePeloCabo : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         if (intent.getBooleanExtra("stop", false)) return AlarmeService.silenciar(ctx)
         val tocar = intent.getBooleanExtra("tocar", false)

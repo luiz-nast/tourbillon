@@ -58,7 +58,7 @@ class AlarmeReceiver : BroadcastReceiver() {
         val agora = System.currentTimeMillis()
         val musica = Sons.uriDoAlarme(alarme)
         val antes = Ajustes.emAndamento
-        val novo = antes?.juntar(alarme, agora, musica, Ajustes.progresso) ?: EmAndamento(alarme, agora, musica, volume, Ajustes.tempos.value)
+        val novo = antes?.juntar(alarme, agora, musica, Ajustes.progresso) ?: EmAndamento(alarme, agora, musica, volume, Ajustes.volumeDaMusica.value)
         Ajustes.emAndamento = novo
         // A corrente de outro alarme começa do começo: o progresso gravado era da outra ([juntar] mantém o desde dele)
         if (antes != null && novo.alarme.id != antes.alarme.id) Ajustes.progresso = null

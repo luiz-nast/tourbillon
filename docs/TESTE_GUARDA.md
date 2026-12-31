@@ -8,7 +8,7 @@ Assistente). Depois do teste o ajuste foi apagado. O power longo foi `input keye
 
 | Passo | Resultado |
 |---|---|
-| 1. Alarme mudo pelo cabo (`BalancoPeloCabo`), 8 s | PASS: `Serviço: tocando ...` no log |
+| 1. Alarme mudo pelo cabo (`TestePeloCabo`), 8 s | PASS: `Serviço: tocando ...` no log |
 | 2. Ligar o guarda por `enabled_accessibility_services` | PASS: `guarda: ligado` em ~3 s |
 | 3. Menu de desligar com alarme tocando | PASS: log `guarda: menu de desligar com o alarme tocando`; `guarda-menu.png` mostra a sobreposição vermelha por cima; `dumpsys window` lista a janela `com.implacavel.alarme` (overlay); a AlarmeActivity voltou à frente |
 | 3b. Toque em "Power off" (698,938, limites do `uiautomator dump` do menu sem guarda) | PASS: o toque caiu na sobreposição, o emulador seguiu vivo 10 s depois (`sys.boot_completed=1`); `guarda-depois-toque.png` |

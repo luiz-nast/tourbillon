@@ -3,7 +3,7 @@
 // entre as frases (medido no S24 FE: 5 min seguidos, as 15 frases reconhecidas, sem erro; a palavra aparece uns 0,2 s
 // depois de dita). Assim cada pedaço de 20 ms passa antes pelo detector de barulho ([DetectorDeSom]): qualquer som da
 // pessoa, até um "ahn" ou um "hein" que o reconhecedor nem escreve, chega na hora. Dois microfones ao mesmo tempo não
-// dá: com o app na tela, o do app ganha e o reconhecedor recebe silêncio. A STOP e a verificação continuam no Ouvinte.
+// dá: com o app na tela, o do app ganha e o reconhecedor recebe silêncio. A STOP e a Repeat continuam no Ouvinte.
 package com.implacavel.alarme
 
 import android.annotation.SuppressLint
